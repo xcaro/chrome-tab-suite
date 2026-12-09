@@ -11,7 +11,9 @@ import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
-import { buildDuplicateModel, closeDuplicateGroups, closeTabBestEffort, focusTab } from '../usecases/dedupe-tabs.js';
+import {
+  buildDuplicateModel, closeDuplicateGroups, closeEntireDuplicateGroup, closeTabBestEffort, focusTab,
+} from '../usecases/dedupe-tabs.js';
 
 const _filter = createFilterState();
 let _snapshot;
@@ -46,6 +48,19 @@ function render() {
     windowNames,
     removeGroupWhenSingle: true,
     onFocus: focusTab,
+    headerActions: [{
+      label: '✕',
+      className: 'close-tab-btn',
+      title: 'Close all tabs in this duplicate group',
+      onClick: ({ event }) => withButtonLock(event.currentTarget, async () => {
+        try {
+          showActionResult(await closeEntireDuplicateGroup(tabs));
+          await _snapshot.refresh();
+        } catch (err) {
+          showToast('Could not close the duplicate group: ' + err.message, 'error');
+        }
+      }),
+    }],
     rowActions: tab => [{
       label: '✕',
       className: 'close-tab-btn',

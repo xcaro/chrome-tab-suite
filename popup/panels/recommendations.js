@@ -2,12 +2,13 @@ import { matchesRecommendation } from '../../core/recommendations.js';
 import { TabsService } from '../../core/tabs.js';
 import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../usecases/recommend-tabs.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
+import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showToast } from '../ui/toast.js';
 
 function buildRow(item, checked, { onChange, onClose }) {
   const row = document.createElement('div');
-  row.className = 'recommendation-row';
+  row.className = 'tabset-tab-row';
 
   const selection = document.createElement('label');
   selection.className = 'check-row recommendation-selection';
@@ -23,32 +24,35 @@ function buildRow(item, checked, { onChange, onClose }) {
   title.className = 'tab-meta-title';
   title.id = `recommendation-title-${item.id}`;
   title.textContent = item.title || item.url;
+  title.title = title.textContent;
   checkbox.setAttribute('aria-labelledby', title.id);
 
   meta.appendChild(title);
   if (item.title && item.title !== item.url) {
     const url = document.createElement('span');
     url.className = 'tab-meta-url';
-    url.textContent = item.url;
+    url.title = url.textContent = item.url;
     meta.appendChild(url);
   }
 
   const location = [item.windowLabel, item.tabPosition && `Tab ${item.tabPosition}`].filter(Boolean).join(' · ');
+  const details = document.createElement('span');
+  details.className = 'recommendation-details';
+  details.id = `recommendation-reason-${item.id}`;
   const reason = document.createElement('span');
   reason.className = 'recommendation-reason';
-  reason.id = `recommendation-reason-${item.id}`;
-  const reasonText = item.reasonCode === 'duplicate' ? item.reason : `${item.tier} · ${item.reason}`;
-  reason.textContent = location ? `${reasonText} · ${location}` : reasonText;
-  checkbox.setAttribute('aria-describedby', reason.id);
-  meta.appendChild(reason);
+  reason.dataset.priority = item.priority;
+  reason.textContent = item.reasonCode === 'duplicate' ? item.reason : `${item.tier} · ${item.reason}`;
+  details.appendChild(reason);
+  if (location) details.append(` · ${location}`);
+  checkbox.setAttribute('aria-describedby', details.id);
+  meta.appendChild(details);
 
-  const actions = document.createElement('div');
-  actions.className = 'recommendation-row-actions';
   const tabLabel = location ? `${title.textContent} · ${location}` : title.textContent;
 
   const jump = document.createElement('button');
   jump.type = 'button';
-  jump.className = 'focus-btn visible';
+  jump.className = 'focus-btn';
   jump.textContent = '↗';
   jump.title = 'Jump to tab';
   jump.setAttribute('aria-label', `Jump to ${tabLabel}`);
@@ -63,14 +67,13 @@ function buildRow(item, checked, { onChange, onClose }) {
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'close-tab-btn';
-  close.textContent = '×';
+  close.textContent = '✕';
   close.title = 'Close this tab';
   close.setAttribute('aria-label', `Close ${tabLabel}`);
   close.addEventListener('click', onClose);
 
-  actions.append(jump, close);
   selection.appendChild(meta);
-  row.append(selection, actions);
+  row.append(selection, jump, close);
   return { row, checkbox };
 }
 
@@ -97,6 +100,7 @@ export function init(filterState, snapshot) {
 
   const selected = new Map();
   const checkboxes = new Map();
+  const expandedTiers = new Set();
   let candidates = [];
   let pending = null;
   let working = false;
@@ -128,24 +132,50 @@ export function init(filterState, snapshot) {
       if (!visible.has(id) || !matchesRecommendation(visible.get(id), item)) selected.delete(id);
     }
 
+    const badge = document.getElementById('recommendationsBadge');
+    badge.textContent = next.length;
+    badge.style.display = next.length ? '' : 'none';
     checkboxes.clear();
     if (!next.length) {
       renderEmptyState(list, { title: emptyTitle });
     } else {
-      const rows = document.createDocumentFragment();
+      const groups = document.createDocumentFragment();
+      const tiers = new Map();
       for (const item of next) {
-        const { row, checkbox } = buildRow(item, selected.has(item.id), {
-          onChange: checked => {
-            if (checked) selected.set(item.id, item);
-            else selected.delete(item.id);
-            updateControls();
-          },
-          onClose: () => requestConfirmation({ tab: item }),
-        });
-        checkboxes.set(item.id, checkbox);
-        rows.appendChild(row);
+        if (!tiers.has(item.tier)) tiers.set(item.tier, []);
+        tiers.get(item.tier).push(item);
       }
-      list.replaceChildren(rows);
+      for (const [tier, items] of tiers) {
+        const marker = document.createElement('span');
+        marker.className = 'recommendation-marker';
+        marker.setAttribute('aria-hidden', 'true');
+        const group = buildExpandableGroup({
+          title: tier,
+          tabs: items,
+          countLabel: String(items.length),
+          headerIcon: marker,
+          initiallyExpanded: expandedTiers.has(tier),
+          onExpandedChange: expanded => {
+            if (expanded) expandedTiers.add(tier);
+            else expandedTiers.delete(tier);
+          },
+          renderTabRow: item => {
+            const { row, checkbox } = buildRow(item, selected.has(item.id), {
+              onChange: checked => {
+                if (checked) selected.set(item.id, item);
+                else selected.delete(item.id);
+                updateControls();
+              },
+              onClose: () => requestConfirmation({ tab: item }),
+            });
+            checkboxes.set(item.id, checkbox);
+            return row;
+          },
+        });
+        group.dataset.priority = items[0].priority;
+        groups.appendChild(group);
+      }
+      list.replaceChildren(groups);
     }
     updateControls();
   }
@@ -227,7 +257,8 @@ export function init(filterState, snapshot) {
     for (const item of candidates) {
       if (item.reasonCode !== 'duplicate') continue;
       selected.set(item.id, item);
-      checkboxes.get(item.id).checked = true;
+      const checkbox = checkboxes.get(item.id);
+      if (checkbox) checkbox.checked = true;
     }
     updateControls();
   });

@@ -60,7 +60,7 @@ test('Manager domain and path filters are applied after grouping tabs from every
   const filter = createFilterState(['example.com', 'docs']);
   const rows = await scanRecommendations(filter);
   assert.deepEqual(rows.map(({ id, reasonCode, windowLabel, tabPosition }) => [id, reasonCode, windowLabel, tabPosition]), [
-    [2, 'duplicate', 'WINDOW 2', 4], [5, 'stale', 'WINDOW 1', 7],
+    [5, 'stale', 'WINDOW 1', 7], [2, 'duplicate', 'WINDOW 2', 4],
   ]);
   const selected = rows.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
 
@@ -91,7 +91,7 @@ test('close revalidates the exact selection and reports closed, skipped, and fai
     remove: async id => { if (id === 9) throw new Error('Chrome refused'); },
   });
   const confirmed = await scan();
-  assert.deepEqual(confirmed.map(item => item.id), [2, 11, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(confirmed.map(item => item.id), [3, 4, 5, 6, 7, 8, 9, 2, 11]);
 
   assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 1, skipped: 7, failed: 1 });
   assert.deepEqual(removed, [7, 9]);

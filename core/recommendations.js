@@ -39,7 +39,7 @@ export function getRecommendations(tabs, { keepNewest = true, now = Date.now() }
         reasonCode: 'duplicate',
         tier: 'Duplicate',
         reason: `Duplicate URL · ${group.length} copies`,
-        priority: 0,
+        priority: 4,
         copyCount: group.length,
       });
     }
@@ -65,5 +65,5 @@ export function getRecommendations(tabs, { keepNewest = true, now = Date.now() }
   }
 
   stale.sort((a, b) => a.priority - b.priority || a.lastAccessed - b.lastAccessed || a.id - b.id);
-  return { recommendations: [...duplicates, ...stale], duplicateGroups };
+  return { recommendations: [...stale, ...duplicates], duplicateGroups };
 }

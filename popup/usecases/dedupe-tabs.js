@@ -32,6 +32,10 @@ export async function closeDuplicateGroups(groups, { keepNewest }) {
   return { ...result, skipped: result.skipped + confirmedIds.size - targets.length };
 }
 
+export function closeEntireDuplicateGroup(tabs) {
+  return closeMatchingTabs(tabs);
+}
+
 export function closeTabBestEffort(tab) {
   return closeMatchingTabs([tab]);
 }

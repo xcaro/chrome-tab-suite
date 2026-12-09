@@ -57,12 +57,15 @@ test('stale tiers use elapsed whole days and order by exact last access within e
     oldTab(7, 90, { lastAccessed: now - 90 * DAY_MS + 1 }),
     oldTab(8, 90, { lastAccessed: now - 90 * DAY_MS - 1, discarded: true }),
     oldTab(9, 90),
+    oldTab(10, 120, { url: 'https://example.com/shared' }),
+    oldTab(11, 120, { url: 'https://example.com/shared' }),
   ];
 
   const { recommendations } = getRecommendations(tabs, { now });
   assert.deepEqual(recommendations.map(({ id, tier, ageDays }) => [id, tier, ageDays]), [
     [4, 'Very stale', 97], [8, 'Very stale', 90], [3, 'Very stale', 90], [9, 'Very stale', 90],
     [7, 'Stale', 89], [2, 'Stale', 30], [6, 'Review', 29], [1, 'Review', 7],
+    [10, 'Duplicate', undefined],
   ]);
   assert.equal(recommendations[0].reason, 'Not accessed for 97 days');
 });

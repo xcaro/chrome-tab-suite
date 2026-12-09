@@ -10,6 +10,8 @@ export function buildExpandableGroup({
   tabs,
   countLabel = `×${tabs.length}`,
   headerActions = [],
+  headerIcon,
+  renderTabRow,
   rowActions = () => [],
   removeGroupWhenSingle = false,
   windowNames,
@@ -30,7 +32,7 @@ export function buildExpandableGroup({
 
   titleEl.title = titleEl.textContent = title ?? tabs[0]?.title ?? '';
   countEl.textContent = countLabel;
-  header.append(buildFavicon(tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl ?? null, { classPrefix }), titleEl, countEl);
+  header.append(headerIcon ?? buildFavicon(tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl ?? null, { classPrefix }), titleEl, countEl);
 
   for (const action of headerActions) {
     const btn = document.createElement('button');
@@ -83,13 +85,19 @@ export function buildExpandableGroup({
         lastWindowId = tab.windowId;
       }
 
+      const parent = windowBlock ?? tabList;
+      if (renderTabRow) {
+        parent.appendChild(renderTabRow(tab));
+        return;
+      }
+
       let row;
       const actions = rowActions(tab).map(action => ({
         ...action,
         onClick: ctx => action.onClick?.({ ...ctx, groupEl: group, countEl, removeTabRow: () => removeTabRow(row) }),
       }));
       row = buildTabRow(tab, { actions, onFocus, classPrefix });
-      (windowBlock ?? tabList).appendChild(row);
+      parent.appendChild(row);
     });
   }
 
