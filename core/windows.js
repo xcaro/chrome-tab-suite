@@ -16,10 +16,13 @@ export function windowHueForId(windowNames, windowId) {
 }
 
 export function buildWindowContext(tabs) {
-  const httpTabs = tabs.filter(isHttpTab);
-  const allWindowIds = [...new Set(httpTabs.map(t => t.windowId))].sort((a, b) => a - b);
+  const windowTabCounts = new Map();
+  for (const tab of tabs) {
+    if (isHttpTab(tab)) windowTabCounts.set(tab.windowId, (windowTabCounts.get(tab.windowId) ?? 0) + 1);
+  }
+  const allWindowIds = [...windowTabCounts.keys()].sort((a, b) => a - b);
   return {
     windowNames: new Map(allWindowIds.map((id, i) => [id, `WINDOW ${i + 1}`])),
-    windowTabCounts: new Map(allWindowIds.map(id => [id, httpTabs.filter(t => t.windowId === id).length])),
+    windowTabCounts,
   };
 }

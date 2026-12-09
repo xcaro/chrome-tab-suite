@@ -1,75 +1,93 @@
-// =============================================================
-// popup/ui/live-tab-refresh.js
-// =============================================================
-
-import { GlobalStats } from './stats.js';
-import { PanelHooks } from './nav.js';
 import { TabsService } from '../../core/tabs.js';
 
-function activePanelName() {
-  return document.querySelector('.tab-nav-btn.active')?.dataset.panel ?? 'closer';
+function relevantUpdate(changes) {
+  return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status'].some(key => key in changes);
 }
 
-export function refreshActivePanel() {
-  return PanelHooks[activePanelName()]?.();
-}
+export function createTabSnapshot({
+  readTabs = () => TabsService.all(),
+  readWindows = () => chrome.windows.getAll(),
+  onChange,
+  onError = error => console.warn('Could not refresh tabs', error),
+  debounceMs = 80,
+} = {}) {
+  let current;
+  let pending;
+  let timer;
+  let invalidated = false;
+  let disposed = false;
+  const cleanups = [];
 
-export async function refreshPopupState() {
-  await GlobalStats.refresh();
-  await refreshActivePanel();
-}
+  function refresh() {
+    if (disposed) return Promise.resolve(current);
+    clearTimeout(timer);
+    invalidated = true;
+    if (pending) return pending;
+    pending = refreshLoop().finally(() => {
+      pending = undefined;
+      if (invalidated && !disposed) schedule();
+    });
+    return pending;
+  }
 
-function tabSnapshotKey(tabs) {
-  return tabs
-    .map(tab => [
-      tab.id,
-      tab.windowId,
-      tab.index,
-      tab.url ?? '',
-      tab.title ?? '',
-      tab.favIconUrl ?? '',
-      tab.pinned ? 1 : 0,
-      tab.status ?? '',
-    ].join('|'))
-    .sort()
-    .join('\n');
-}
+  async function refreshLoop() {
+    while (invalidated && !disposed) {
+      invalidated = false;
+      try {
+        const [tabs, windows] = await Promise.all([readTabs(), readWindows()]);
+        if (!invalidated && !disposed) {
+          current = { tabs, windowCount: windows.length };
+          onChange?.(current);
+        }
+      } catch (error) {
+        onError(error);
+      }
+    }
+    return current;
+  }
 
-export function initLiveTabRefresh({ onChange = refreshPopupState, debounceMs = 80, pollMs = 1000 } = {}) {
-  let changeTimer = null;
-  let lastSnapshot = null;
+  function schedule() {
+    invalidated = true;
+    if (pending || disposed || document.hidden) return;
+    clearTimeout(timer);
+    timer = setTimeout(refresh, debounceMs);
+  }
 
-  const syncIfChanged = async () => {
-    const tabs = await TabsService.all();
-    const nextSnapshot = tabSnapshotKey(tabs);
-    if (nextSnapshot === lastSnapshot) return;
-    lastSnapshot = nextSnapshot;
-    await onChange();
+  function watch(event, listener = schedule) {
+    event.addListener(listener);
+    cleanups.push(() => event.removeListener(listener));
+  }
+
+  function watchElement(element, event, handler) {
+    element.addEventListener(event, handler);
+    cleanups.push(() => element.removeEventListener(event, handler));
+  }
+
+  return {
+    get current() { return current; },
+    refresh,
+    start() {
+      const tabs = chrome.tabs;
+      for (const event of [tabs.onCreated, tabs.onRemoved, tabs.onReplaced, tabs.onMoved,
+        tabs.onAttached, tabs.onDetached, tabs.onActivated]) {
+        watch(event);
+      }
+      watch(tabs.onUpdated, (_id, changes) => {
+        if (relevantUpdate(changes)) schedule();
+      });
+      for (const event of [chrome.windows.onCreated, chrome.windows.onRemoved, chrome.windows.onFocusChanged]) {
+        watch(event);
+      }
+      watchElement(document, 'visibilitychange', () => {
+        if (!document.hidden) schedule();
+      });
+      watchElement(window, 'focus', schedule);
+      return refresh();
+    },
+    dispose() {
+      disposed = true;
+      clearTimeout(timer);
+      cleanups.forEach(cleanup => cleanup());
+    },
   };
-
-  const scheduleSync = () => {
-    if (changeTimer) clearTimeout(changeTimer);
-    changeTimer = setTimeout(async () => {
-      changeTimer = null;
-      await syncIfChanged();
-    }, debounceMs);
-  };
-
-  syncIfChanged();
-
-  chrome.tabs.onCreated.addListener(scheduleSync);
-  chrome.tabs.onRemoved.addListener(scheduleSync);
-  chrome.tabs.onReplaced.addListener(scheduleSync);
-  chrome.tabs.onMoved.addListener(scheduleSync);
-  chrome.tabs.onAttached.addListener(scheduleSync);
-  chrome.tabs.onDetached.addListener(scheduleSync);
-  chrome.tabs.onUpdated.addListener(scheduleSync);
-  chrome.windows.onCreated.addListener(scheduleSync);
-  chrome.windows.onRemoved.addListener(scheduleSync);
-  chrome.windows.onFocusChanged.addListener(scheduleSync);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) scheduleSync();
-  });
-  window.addEventListener('focus', scheduleSync);
-  setInterval(syncIfChanged, pollMs);
 }

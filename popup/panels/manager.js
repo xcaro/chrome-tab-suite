@@ -7,16 +7,15 @@ import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { buildTabRow } from '../ui/tab-row.js';
-import { PanelHooks } from '../ui/nav.js';
-import { GlobalStats } from '../ui/stats.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import {
-  closeDomainGroup, closeTabBestEffort, closeTabsBestEffort, focusTab,
-  getManagerModel, mergeWindowsInto, moveTabsToNewWindow, sortedRoots,
+  buildManagerModel, closeDomainGroup, closeTabBestEffort, closeTabsBestEffort, focusTab,
+  mergeWindowsInto, moveTabsToNewWindow, sortedRoots,
 } from '../usecases/manage-tabs.js';
 
+let _snapshot;
 let _filter;
 let _hostOnly = false;
 let _visibleTabs = [];
@@ -74,8 +73,7 @@ async function mergeWindowsFromButton(btn) {
       const result = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
       _selectedWindows.clear();
       showActionResult(result);
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     } catch (err) {
       showToast('Could not merge windows: ' + err.message, 'error');
     }
@@ -146,8 +144,7 @@ function closeRowAction(tab) {
       const result = await closeTabBestEffort(tab);
       if (result.closed) removeTabRow?.();
       showActionResult(result);
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     },
   };
 }
@@ -162,8 +159,7 @@ function makeGroupActions(root, tabs) {
       onClick: async () => {
         try {
           showActionResult(await moveTabsToNewWindow(tabs));
-          await render();
-          await GlobalStats.refresh();
+          await _snapshot.refresh();
         } catch (err) {
           showToast('Could not move tabs: ' + err.message, 'error');
         }
@@ -177,22 +173,14 @@ function makeGroupActions(root, tabs) {
     title: `Close all "${root}" tabs`,
     onClick: async () => {
       showActionResult(await closeDomainGroup(tabs));
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     },
   });
 
   return actions;
 }
 
-async function renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowNames) {
-  const { scopedTabs, visibleTabs, tree } = await getManagerModel({
-    filterState: _filter,
-    hostOnly: _hostOnly,
-    selectedWindowIds: _selectedWindows,
-    tabsPromise: Promise.resolve(allTabs),
-  });
-
+function renderGrouped({ scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
   if (!scopedTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
   if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
 
@@ -234,15 +222,8 @@ async function renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowN
   list.replaceChildren(groups);
 }
 
-async function renderFiltered(allTabs, list, badge, btnAll, btnNewWindow) {
-  const { visibleTabs } = await getManagerModel({
-    filterState: _filter,
-    hostOnly: _hostOnly,
-    selectedWindowIds: _selectedWindows,
-    tabsPromise: Promise.resolve(allTabs),
-  });
+function renderFiltered({ visibleTabs }, list, badge, btnAll, btnNewWindow) {
 
-  _visibleTabs = visibleTabs;
   if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No matching tabs');
 
   badge.style.display = '';
@@ -257,32 +238,33 @@ async function renderFiltered(allTabs, list, badge, btnAll, btnNewWindow) {
   })));
 }
 
-async function render(tabsPromise) {
+function render() {
+  const tabs = _snapshot.current?.tabs;
+  if (!tabs) return;
   const list = document.getElementById('closerList');
   const badge = document.getElementById('closerBadge');
   const btnAll = document.getElementById('btnCloserCloseAll');
   const btnNewWindow = document.getElementById('btnNewWindow');
-  const model = await getManagerModel({
+  const model = buildManagerModel(tabs, {
     filterState: _filter,
     hostOnly: _hostOnly,
     selectedWindowIds: _selectedWindows,
-    tabsPromise,
   });
-  const { allTabs, windowContext } = model;
+  _visibleTabs = model.visibleTabs;
+  const { windowContext } = model;
   const { windowNames, windowTabCounts } = windowContext;
 
   renderWindowFilter(windowNames, windowTabCounts);
   renderMergeControls(windowNames);
-  if (_filter.hasFilters()) await renderFiltered(allTabs, list, badge, btnAll, btnNewWindow);
-  else await renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowNames);
+  if (_filter.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
+  else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
 }
 
 async function closeAll() {
   await withButtonLock('btnCloserCloseAll', async () => {
     try {
       showActionResult(await closeTabsBestEffort(_visibleTabs));
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     } catch (err) {
       showToast('Could not close tabs: ' + err.message, 'error');
     }
@@ -294,15 +276,15 @@ async function newWindow() {
     if (!_visibleTabs.length) return;
     try {
       showActionResult(await moveTabsToNewWindow(_visibleTabs));
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     } catch (err) {
       showToast('Could not move tabs: ' + err.message, 'error');
     }
   });
 }
 
-export function init(filterState) {
+export function init(filterState, snapshot) {
+  _snapshot = snapshot;
   _filter = filterState;
   const hint  = document.getElementById('closerFilterHint');
   const badge = document.getElementById('closerFilterBadge');
@@ -334,8 +316,8 @@ export function init(filterState) {
 
   document.getElementById('btnCloserCloseAll').addEventListener('click', closeAll);
   document.getElementById('btnNewWindow').addEventListener('click', newWindow);
-  PanelHooks['closer'] = tabsPromise => {
+  return () => {
     syncFilter();
-    return render(tabsPromise);
+    return render();
   };
 }

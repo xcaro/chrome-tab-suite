@@ -32,7 +32,7 @@ export function sortGroups(tree) {
     tree.set(root,
       [...buckets.entries()]
         .sort(([, a], [, b]) =>
-          Math.max(...b.map(t => t.lastAccessed || 0)) - Math.max(...a.map(t => t.lastAccessed || 0))
+          (b[0].lastAccessed || 0) - (a[0].lastAccessed || 0)
         )
         .flatMap(([, bucket]) => bucket)
     );
@@ -41,30 +41,34 @@ export function sortGroups(tree) {
 }
 
 export function sortedRoots(tree) {
-  return [...tree.keys()].sort((a, b) => {
-    const latest = g => Math.max(...tree.get(g).map(t => t.lastAccessed || 0));
-    return (latest(b) - latest(a)) || a.localeCompare(b);
-  });
+  const latestByRoot = new Map();
+  for (const [root, tabs] of tree) {
+    latestByRoot.set(root, tabs.reduce((latest, tab) => Math.max(latest, tab.lastAccessed || 0), 0));
+  }
+  return [...tree.keys()].sort((a, b) => latestByRoot.get(b) - latestByRoot.get(a) || a.localeCompare(b));
 }
 
-export async function getManagerModel({ filterState, hostOnly, selectedWindowIds, tabsPromise } = {}) {
-  const allTabs = await (tabsPromise ?? TabsService.all());
+export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWindowIds } = {}) {
   const windowContext = buildWindowContext(allTabs);
-  const baseTabs = filterState.hasFilters()
-    ? filterState.filterTabs(allTabs)
-    : allTabs.filter(isHttpTab);
-  const scopedTabs = baseTabs.filter(t => !hostOnly || isHostOnlyUrl(t.url));
-  const visibleTabs = selectedWindowIds?.size
-    ? scopedTabs.filter(t => selectedWindowIds.has(t.windowId))
-    : scopedTabs;
+  const filtered = filterState?.hasFilters();
+  const baseTabs = filtered ? filterState.filterTabs(allTabs) : allTabs.filter(isHttpTab);
+  const scopedTabs = hostOnly ? baseTabs.filter(tab => isHostOnlyUrl(tab.url)) : baseTabs;
+  const selected = !filtered && windowContext.windowNames.size > 1 && selectedWindowIds?.size
+    ? new Set([...selectedWindowIds].filter(id => windowContext.windowNames.has(id)))
+    : null;
+  const visibleTabs = selected?.size ? scopedTabs.filter(tab => selected.has(tab.windowId)) : scopedTabs;
 
   return {
     allTabs,
     scopedTabs,
     visibleTabs,
     windowContext,
-    tree: sortGroups(groupTabsByDomain(visibleTabs)),
+    tree: filtered ? null : sortGroups(groupTabsByDomain(visibleTabs)),
   };
+}
+
+export async function getManagerModel({ tabsPromise, ...options } = {}) {
+  return buildManagerModel(await (tabsPromise ?? TabsService.all()), options);
 }
 
 export function closeTabsBestEffort(tabs) {

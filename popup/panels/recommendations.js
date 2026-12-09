@@ -3,8 +3,6 @@ import { TabsService } from '../../core/tabs.js';
 import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../usecases/recommend-tabs.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { renderEmptyState } from '../ui/empty-state.js';
-import { PanelHooks } from '../ui/nav.js';
-import { GlobalStats } from '../ui/stats.js';
 import { showToast } from '../ui/toast.js';
 
 function buildRow(item, checked, { onChange, onClose }) {
@@ -84,8 +82,7 @@ function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed,
   return `${saveResult}. ${closeResult}.${revalidationFailed ? ' Could not refresh tabs after saving.' : ''}`;
 }
 
-export function init(filterState) {
-  const panel = document.getElementById('panel-recommendations');
+export function init(filterState, snapshot) {
   const list = document.getElementById('recommendationsList');
   const refresh = document.getElementById('recommendationsRefresh');
   const selectDuplicates = document.getElementById('recommendationsSelectDuplicates');
@@ -155,10 +152,10 @@ export function init(filterState) {
 
   async function render() {
     domainFilter.render();
-    if (pending || working) return;
+    if (pending || working || !snapshot.current) return;
     const version = ++scanVersion;
     try {
-      const next = await scanRecommendations(filterState);
+      const next = await scanRecommendations(filterState, snapshot.current.tabs);
       if (version !== scanVersion || pending || working) return;
       const filtered = filterState.hasFilters();
       const key = JSON.stringify([filtered, next]);
@@ -221,11 +218,11 @@ export function init(filterState) {
     } finally {
       working = false;
       updateControls();
-      await Promise.allSettled([render(), GlobalStats.refresh()]);
+      await snapshot.refresh();
     }
   });
 
-  refresh.addEventListener('click', render);
+  refresh.addEventListener('click', () => snapshot.refresh());
   selectDuplicates.addEventListener('click', () => {
     for (const item of candidates) {
       if (item.reasonCode !== 'duplicate') continue;
@@ -236,8 +233,5 @@ export function init(filterState) {
   });
   close.addEventListener('click', () => requestConfirmation());
   save.addEventListener('click', () => requestConfirmation({ saveFirst: true }));
-  chrome.tabs.onActivated.addListener(() => {
-    if (panel.classList.contains('active')) render();
-  });
-  PanelHooks.recommendations = render;
+  return render;
 }

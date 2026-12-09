@@ -5,14 +5,16 @@ import { TabsService } from '../../core/tabs.js';
 import { buildWindowContext } from '../../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
-async function scanAll() {
-  const keepNewest = await StorageService.isEnabled('keepNewest', true);
-  const tabs = await TabsService.all();
+async function scanAll(snapshotTabs) {
+  const [keepNewest, tabs] = await Promise.all([
+    StorageService.isEnabled('keepNewest', true),
+    snapshotTabs ?? TabsService.all(),
+  ]);
   return { tabs, keepNewest, ...getRecommendations(tabs, { keepNewest }) };
 }
 
-export async function scanRecommendations(filterState) {
-  const { tabs, recommendations } = await scanAll();
+export async function scanRecommendations(filterState, snapshotTabs) {
+  const { tabs, recommendations } = await scanAll(snapshotTabs);
   const visible = filterState.hasFilters() ? filterState.filterTabs(recommendations) : recommendations;
   if (!visible.length) return visible;
 

@@ -9,7 +9,7 @@ export function formatVaultDate(d = new Date()) {
 }
 
 export async function previewVaultTabs(filterState, { skipPinned = false, skipDupes = false } = {}) {
-  return collectTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
+  return collectVaultTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
 }
 
 function uniqueVaultTabs(tabs) {
@@ -22,7 +22,7 @@ function uniqueVaultTabs(tabs) {
   });
 }
 
-function collectTabs(allTabs, { filterState, skipPinned, skipDupes }) {
+export function collectVaultTabs(allTabs, { filterState, skipPinned, skipDupes }) {
   const eligible = allTabs.filter(tab => !tab.incognito && (!skipPinned || !tab.pinned));
   const matching = filterState.filterTabs(eligible);
   return skipDupes ? uniqueVaultTabs(matching) : matching;

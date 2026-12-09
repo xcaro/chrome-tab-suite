@@ -7,7 +7,10 @@ import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.
 import { TabsService } from '../../core/tabs.js';
 
 export async function scanDuplicates(filterState) {
-  const allTabs = await TabsService.all();
+  return buildDuplicateModel(await TabsService.all(), filterState);
+}
+
+export function buildDuplicateModel(allTabs, filterState) {
   const duplicateGroups = getDuplicateGroups(allTabs);
   const groups = filterState.hasFilters()
     ? duplicateGroups.filter(tabs => filterState.shouldProcess(tabs[0].url))

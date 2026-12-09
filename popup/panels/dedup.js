@@ -9,18 +9,19 @@ import { withButtonLock } from '../ui/buttons.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
-import { PanelHooks } from '../ui/nav.js';
-import { GlobalStats } from '../ui/stats.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
-import { closeDuplicateGroups, closeTabBestEffort, focusTab, scanDuplicates } from '../usecases/dedupe-tabs.js';
+import { buildDuplicateModel, closeDuplicateGroups, closeTabBestEffort, focusTab } from '../usecases/dedupe-tabs.js';
 
 const _filter = createFilterState();
+let _snapshot;
 let _keepNewest = true;
 let _visibleGroups = [];
 
-async function render(cached) {
-  const { allTabs, groups } = cached ?? await scanDuplicates(_filter);
+function render() {
+  const allTabs = _snapshot.current?.tabs;
+  if (!allTabs) return;
+  const { groups } = buildDuplicateModel(allTabs, _filter);
   _visibleGroups = groups;
   const list = document.getElementById('dupList');
   const badge = document.getElementById('dupBadge');
@@ -53,20 +54,17 @@ async function render(cached) {
         const result = await closeTabBestEffort(tab);
         if (result.closed) removeTabRow();
         showActionResult(result);
-        await render();
-        await GlobalStats.refresh();
+        await _snapshot.refresh();
       },
     }],
   })));
-  await GlobalStats.refresh();
 }
 
 async function closeAll() {
   await withButtonLock('btnDedupeClose', async () => {
     try {
       showActionResult(await closeDuplicateGroups(_visibleGroups, { keepNewest: _keepNewest }));
-      await render();
-      await GlobalStats.refresh();
+      await _snapshot.refresh();
     } catch (err) {
       showToast('Could not close duplicate tabs: ' + err.message, 'error');
     }
@@ -93,7 +91,8 @@ async function loadKeepMode() {
   applyKeepUI(newest);
 }
 
-export function init() {
+export function init(snapshot) {
+  _snapshot = snapshot;
   createDomainFilter({
     tagsEl: document.getElementById('dedupDomainTags'),
     inputEl: document.getElementById('dedupDomainInput'),
@@ -111,7 +110,7 @@ export function init() {
   document.getElementById('btnDedupeScan').addEventListener('click', () => {
     const btn = document.getElementById('btnDedupeScan');
     btn.textContent = '↻ Scanning...';
-    render().then(() => { btn.textContent = '↻ Rescan'; });
+    _snapshot.refresh().finally(() => { btn.textContent = '↻ Rescan'; });
   });
 
   const keepToggle = document.getElementById('keepModeToggle');
@@ -120,5 +119,5 @@ export function init() {
   }
 
   loadKeepMode();
-  PanelHooks['dedup'] = render;
+  return render;
 }

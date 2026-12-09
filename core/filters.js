@@ -2,7 +2,7 @@
 // core/filters.js — filter state + matching pipeline
 // =============================================================
 
-import { matchesDomainFilter, normalizeUrl, isHttpTab, isDomainToken, normDomain } from './urls.js';
+import { compileDomainFilter, normalizeUrl, isHttpTab, isDomainToken, normDomain } from './urls.js';
 
 export function createFilterState(initialFilters = []) {
   const filters = [...initialFilters];
@@ -29,13 +29,19 @@ export function createFilterState(initialFilters = []) {
     },
 
     shouldProcess(url) {
-      const norm = normalizeUrl(url);
-      if (!norm) return false;
-      return !filters.length || matchesDomainFilter(url, filters);
+      return Boolean(normalizeUrl(url)) && compileDomainFilter(filters)(url);
     },
 
     filterTabs(tabs) {
-      return tabs.filter(tab => isHttpTab(tab) && this.shouldProcess(tab.url));
+      const matches = compileDomainFilter(filters);
+      return tabs.filter(tab => {
+        if (!isHttpTab(tab)) return false;
+        try {
+          return matches(new URL(tab.url));
+        } catch {
+          return false;
+        }
+      });
     },
 
     hasFilters() {

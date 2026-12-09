@@ -38,19 +38,24 @@ export function parseFilters(filters) {
   };
 }
 
+export function compileDomainFilter(filters) {
+  if (!filters.length) return () => true;
+  const { domains, texts } = parseFilters(filters);
+  const needles = texts.map(text => text.toLowerCase());
+  return value => {
+    try {
+      const url = value instanceof URL ? value : new URL(value);
+      const host = url.hostname.toLowerCase().replace(/^www\./, '');
+      if (!domains.some(domain => host === domain || host.endsWith('.' + domain))) return false;
+      return !needles.length || needles.some(text => url.pathname.toLowerCase().includes(text));
+    } catch {
+      return false;
+    }
+  };
+}
+
 export function matchesDomainFilter(url, filters) {
-  if (!filters.length) return true;
-  try {
-    const { domains, texts } = parseFilters(filters);
-    if (!domains.length) return false;
-    const u = new URL(url);
-    const h = u.hostname.toLowerCase().replace(/^www\./, '');
-    const domainMatch = domains.some(d => h === d || h.endsWith('.' + d));
-    if (!domainMatch) return false;
-    if (!texts.length) return true;
-    const path = u.pathname.toLowerCase();
-    return texts.some(t => path.includes(t.toLowerCase()));
-  } catch { return false; }
+  return compileDomainFilter(filters)(url);
 }
 
 const _PUBLIC_SUFFIXES = new Set([

@@ -7,11 +7,10 @@ import { createFilterState } from '../../core/filters.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { buildTabRow } from '../ui/tab-row.js';
-import { PanelHooks } from '../ui/nav.js';
-import { GlobalStats } from '../ui/stats.js';
 import { showToast } from '../ui/toast.js';
-import { focusTab, formatVaultDate, previewVaultTabs, saveVault } from '../usecases/save-vault.js';
+import { collectVaultTabs, focusTab, formatVaultDate, saveVault } from '../usecases/save-vault.js';
 
+let _snapshot;
 const _filter = createFilterState();
 
 function setProgress(pct) {
@@ -34,7 +33,7 @@ function updateFolderName() {
     : formatVaultDate();
 }
 
-async function renderMatchList() {
+function renderMatchList() {
   const section = document.getElementById('vaultMatchSection');
   const list = document.getElementById('vaultMatchList');
   const badge = document.getElementById('vaultMatchBadge');
@@ -44,7 +43,10 @@ async function renderMatchList() {
 
   if (!_filter.hasFilters()) { section.style.display = 'none'; return; }
 
-  const matched = await previewVaultTabs(_filter, {
+  const tabs = _snapshot.current?.tabs;
+  if (!tabs) return;
+  const matched = collectVaultTabs(tabs, {
+    filterState: _filter,
     skipPinned: document.getElementById('skipPinned').checked,
     skipDupes: document.getElementById('skipDupes').checked,
   });
@@ -92,7 +94,7 @@ async function save() {
       return;
     }
 
-    await GlobalStats.refresh();
+    await _snapshot.refresh();
     const notes = [`Saved ${result.savedCount} tabs to "${folderName}"${result.filterNote}`];
     if (result.saveFailed) notes.push(`${result.saveFailed} failed to save`);
     if (result.closure) {
@@ -110,7 +112,8 @@ async function save() {
   }
 }
 
-export function init() {
+export function init(snapshot) {
+  _snapshot = snapshot;
   document.getElementById('folderName').value = formatVaultDate();
 
   createDomainFilter({
@@ -125,5 +128,5 @@ export function init() {
   for (const id of ['skipDupes', 'skipPinned']) {
     document.getElementById(id).addEventListener('change', renderMatchList);
   }
-  PanelHooks['vault'] = renderMatchList;
+  return renderMatchList;
 }
