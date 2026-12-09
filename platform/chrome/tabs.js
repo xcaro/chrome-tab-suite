@@ -1,14 +1,8 @@
-// =============================================================
-// core/tabs.js — Chrome tab/window operations
-// =============================================================
+import { planTabClosures } from '../../core/tab-actions.js';
 
 export const TabsService = {
   all() {
     return chrome.tabs.query({});
-  },
-
-  activeInCurrentWindow() {
-    return chrome.tabs.query({ active: true, currentWindow: true }).then(tabs => tabs[0] ?? null);
   },
 
   async focus(tabOrId) {
@@ -25,26 +19,20 @@ export const TabsService = {
     return chrome.tabs.remove(list);
   },
 
-  async closeBestEffort(ids) {
-    try { await this.close(ids); } catch { /* some tabs may already be closed */ }
+  createWindowWithTab(tab) {
+    return chrome.windows.create({ tabId: tab.id, focused: false, incognito: Boolean(tab.incognito) });
   },
 
-  async moveToNewWindow(tabs) {
-    const sorted = [...tabs].sort((a, b) => a.index - b.index);
-    const newWin = await chrome.windows.create({ tabId: sorted[0].id, focused: false });
-    const rest = sorted.slice(1).map(tab => tab.id);
-    if (rest.length) await chrome.tabs.move(rest, { windowId: newWin.id, index: -1 });
-    return newWin.id;
-  },
-
-  async mergeWindows(sourceWindowId, targetWindowId) {
-    if (sourceWindowId === targetWindowId) return 0;
-    const tabs = await chrome.tabs.query({ windowId: sourceWindowId });
-    const sortedIds = tabs
-      .sort((a, b) => a.index - b.index)
-      .map(tab => tab.id);
-    if (!sortedIds.length) return 0;
-    await chrome.tabs.move(sortedIds, { windowId: targetWindowId, index: -1 });
-    return sortedIds.length;
+  appendToWindow(tabId, windowId) {
+    return chrome.tabs.move(tabId, { windowId, index: -1 });
   },
 };
+
+export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
+  if (!targets.length) return { closed: 0, skipped: 0, failed: 0 };
+
+  const { ids, skipped } = planTabClosures(targets, liveTabs ?? await TabsService.all(), protect);
+  const outcomes = await Promise.allSettled(ids.map(id => TabsService.close(id)));
+  const closed = outcomes.filter(outcome => outcome.status === 'fulfilled').length;
+  return { closed, skipped, failed: ids.length - closed };
+}

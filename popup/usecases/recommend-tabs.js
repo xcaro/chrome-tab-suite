@@ -1,8 +1,8 @@
-import { BookmarkService } from '../../core/bookmarks.js';
+import { BookmarkService } from '../../platform/chrome/bookmarks.js';
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
 import { getSearchTabChildren } from '../../core/search-tabs.js';
-import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
-import { TabsService } from '../../core/tabs.js';
+import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { buildWindowContext } from '../../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 

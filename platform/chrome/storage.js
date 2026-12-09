@@ -1,5 +1,5 @@
 // =============================================================
-// core/storage.js — Chrome storage adapter
+// platform/chrome/storage.js — Chrome storage adapter
 // =============================================================
 
 export const StorageService = {

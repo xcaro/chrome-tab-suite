@@ -2,6 +2,7 @@
 // popup/panels/manager.js
 // =============================================================
 
+import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { windowHueForId } from '../../core/windows.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
@@ -11,20 +12,9 @@ import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import {
-  buildManagerModel, closeDomainGroup, closeTabBestEffort, closeTabsBestEffort, focusTab,
+  buildManagerModel,
   mergeWindowsInto, moveTabsToNewWindow, sortedRoots,
 } from '../usecases/manage-tabs.js';
-
-let _snapshot;
-let _filter;
-let _hostOnly = false;
-let _visibleTabs = [];
-const _selectedWindows = new Set();
-const _expandedRoots = new Set();
-
-function selectedWindowIds(windowNames) {
-  return [...windowNames.keys()].filter(id => _selectedWindows.has(id));
-}
 
 function hideMergeControls() {
   const root = document.getElementById('mergeWindowActions');
@@ -33,261 +23,268 @@ function hideMergeControls() {
   root.replaceChildren();
 }
 
-function renderMergeControls(windowNames) {
-  const selected = selectedWindowIds(windowNames);
-  const root = document.getElementById('mergeWindowActions');
-  if (!root || selected.length < 2) {
-    hideMergeControls();
-    return;
+export function init(filterState, snapshot) {
+  let hostOnly = false;
+  let visibleTabs = [];
+  const selectedWindows = new Set();
+  const expandedRoots = new Set();
+
+  function selectedWindowIds(windowNames) {
+    return [...windowNames.keys()].filter(id => selectedWindows.has(id));
   }
 
-  root.style.display = '';
-  root.replaceChildren();
-
-  selected.forEach(targetWindowId => {
-    const targetLabel = windowNames.get(targetWindowId);
-    const sourceWindowIds = selected.filter(id => id !== targetWindowId);
-    const sourceLabels = sourceWindowIds.map(id => windowNames.get(id)).join(', ');
-
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-ghost';
-    btn.dataset.targetWindowId = String(targetWindowId);
-    btn.dataset.sourceWindowIds = sourceWindowIds.join(',');
-    btn.innerHTML = `<span>⤷</span> Append into ${targetLabel}`;
-    btn.title = `Move all tabs from ${sourceLabels} into ${targetLabel}`;
-    btn.addEventListener('click', e => mergeWindowsFromButton(e.currentTarget));
-    root.appendChild(btn);
-  });
-}
-
-async function mergeWindowsFromButton(btn) {
-  const targetWindowId = Number(btn.dataset.targetWindowId);
-  const sourceWindowIds = (btn.dataset.sourceWindowIds || '')
-    .split(',')
-    .map(id => Number(id))
-    .filter(id => id && id !== targetWindowId);
-  if (!targetWindowId || !sourceWindowIds.length) return;
-
-  await withButtonLock(btn, async () => {
-    try {
-      const result = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
-      _selectedWindows.clear();
-      showActionResult(result);
-      await _snapshot.refresh();
-    } catch (err) {
-      showToast('Could not merge windows: ' + err.message, 'error');
+  function renderMergeControls(windowNames) {
+    const selected = selectedWindowIds(windowNames);
+    const root = document.getElementById('mergeWindowActions');
+    if (!root || selected.length < 2) {
+      hideMergeControls();
+      return;
     }
-  });
-}
 
-function setEmptyState(list, badge, btnAll, btnNewWindow, message) {
-  badge.style.display = btnAll.style.display = btnNewWindow.style.display = 'none';
-  btnAll.disabled = btnNewWindow.disabled = true;
-  renderEmptyState(list, {
-    icon: '✓',
-    title: message,
-    subtitle: _filter.hasFilters() ? 'No open tabs match the current filter' : 'No tabs are currently open',
-  });
-}
+    root.style.display = '';
+    root.replaceChildren();
 
-function renderWindowFilter(windowNames, windowTabCounts) {
-  const row  = document.getElementById('closerWindowFilterRow');
-  const list = document.getElementById('closerWindowTags');
-  if (!row || !list) return;
+    selected.forEach(targetWindowId => {
+      const targetLabel = windowNames.get(targetWindowId);
+      const sourceWindowIds = selected.filter(id => id !== targetWindowId);
+      const sourceLabels = sourceWindowIds.map(id => windowNames.get(id)).join(', ');
 
-  if (_filter.hasFilters() || windowNames.size < 2) {
-    row.style.display = 'none';
-    _selectedWindows.clear();
-    return;
+      const btn = document.createElement('button');
+      btn.className = 'btn btn-ghost';
+      btn.dataset.targetWindowId = String(targetWindowId);
+      btn.dataset.sourceWindowIds = sourceWindowIds.join(',');
+      btn.innerHTML = `<span>⤷</span> Append into ${targetLabel}`;
+      btn.title = `Move all tabs from ${sourceLabels} into ${targetLabel}`;
+      btn.addEventListener('click', e => mergeWindowsFromButton(e.currentTarget));
+      root.appendChild(btn);
+    });
   }
 
-  for (const winId of _selectedWindows) {
-    if (!windowNames.has(winId)) _selectedWindows.delete(winId);
+  async function mergeWindowsFromButton(btn) {
+    const targetWindowId = Number(btn.dataset.targetWindowId);
+    const sourceWindowIds = (btn.dataset.sourceWindowIds || '')
+      .split(',')
+      .map(id => Number(id))
+      .filter(id => id && id !== targetWindowId);
+    if (!targetWindowId || !sourceWindowIds.length) return;
+
+    await withButtonLock(btn, async () => {
+      try {
+        const result = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
+        selectedWindows.clear();
+        showActionResult(result);
+        await snapshot.refresh();
+      } catch (err) {
+        showToast('Could not merge windows: ' + err.message, 'error');
+      }
+    });
   }
 
-  row.style.display = '';
-  const tags = new Map();
-  for (const tag of [...list.children]) {
-    const winId = Number(tag.dataset.windowId);
-    if (windowNames.has(winId)) tags.set(winId, tag);
-    else tag.remove();
+  function setEmptyState(list, badge, btnAll, btnNewWindow, message) {
+    badge.style.display = btnAll.style.display = btnNewWindow.style.display = 'none';
+    btnAll.disabled = btnNewWindow.disabled = true;
+    renderEmptyState(list, {
+      icon: '✓',
+      title: message,
+      subtitle: filterState.hasFilters() ? 'No open tabs match the current filter' : 'No tabs are currently open',
+    });
   }
 
-  let index = 0;
-  for (const [winId, label] of windowNames) {
-    let tag = tags.get(winId);
-    if (!tag) {
-      tag = document.createElement('button');
-      tag.type = 'button';
-      tag.className = 'tag window-tag';
-      tag.dataset.windowId = String(winId);
-      tag.addEventListener('click', () => {
-        _selectedWindows.has(winId) ? _selectedWindows.delete(winId) : _selectedWindows.add(winId);
-        render();
+  function renderWindowFilter(windowNames, windowTabCounts) {
+    const row  = document.getElementById('closerWindowFilterRow');
+    const list = document.getElementById('closerWindowTags');
+    if (!row || !list) return;
+
+    if (filterState.hasFilters() || windowNames.size < 2) {
+      row.style.display = 'none';
+      selectedWindows.clear();
+      return;
+    }
+
+    for (const winId of selectedWindows) {
+      if (!windowNames.has(winId)) selectedWindows.delete(winId);
+    }
+
+    row.style.display = '';
+    const tags = new Map();
+    for (const tag of [...list.children]) {
+      const winId = Number(tag.dataset.windowId);
+      if (windowNames.has(winId)) tags.set(winId, tag);
+      else tag.remove();
+    }
+
+    let index = 0;
+    for (const [winId, label] of windowNames) {
+      let tag = tags.get(winId);
+      if (!tag) {
+        tag = document.createElement('button');
+        tag.type = 'button';
+        tag.className = 'tag window-tag';
+        tag.dataset.windowId = String(winId);
+        tag.addEventListener('click', () => {
+          selectedWindows.has(winId) ? selectedWindows.delete(winId) : selectedWindows.add(winId);
+          render();
+        });
+      }
+      const selected = selectedWindows.has(winId);
+      const count = windowTabCounts.get(winId);
+      const text = count ? `${label} (${count})` : label;
+      if (tag.textContent !== text) tag.textContent = text;
+      tag.classList.toggle('window-tag-active', selected);
+      tag.setAttribute('aria-pressed', String(selected));
+      tag.style.setProperty('--w-hue', windowHueForId(windowNames, winId));
+      tag.title = `${selected ? 'Deselect' : 'Select'} ${label}`;
+      if (list.children[index] !== tag) list.insertBefore(tag, list.children[index] ?? null);
+      index++;
+    }
+  }
+
+  function closeRowAction(tab) {
+    return {
+      label: '✕', className: 'close-tab-btn', title: 'Close this tab',
+      onClick: async ({ removeTabRow } = {}) => {
+        const result = await closeMatchingTabs([tab]);
+        if (result.closed) removeTabRow?.();
+        showActionResult(result);
+        await snapshot.refresh();
+      },
+    };
+  }
+
+  function makeGroupActions(root, tabs) {
+    const actions = [];
+    if (tabs.length > 1) {
+      actions.push({
+        label: '⧉',
+        className: 'tab-group-btn',
+        title: `Move "${root}" tabs to new window`,
+        onClick: async () => {
+          try {
+            showActionResult(await moveTabsToNewWindow(tabs));
+            await snapshot.refresh();
+          } catch (err) {
+            showToast('Could not move tabs: ' + err.message, 'error');
+          }
+        },
       });
     }
-    const selected = _selectedWindows.has(winId);
-    const count = windowTabCounts.get(winId);
-    const text = count ? `${label} (${count})` : label;
-    if (tag.textContent !== text) tag.textContent = text;
-    tag.classList.toggle('window-tag-active', selected);
-    tag.setAttribute('aria-pressed', String(selected));
-    tag.style.setProperty('--w-hue', windowHueForId(windowNames, winId));
-    tag.title = `${selected ? 'Deselect' : 'Select'} ${label}`;
-    if (list.children[index] !== tag) list.insertBefore(tag, list.children[index] ?? null);
-    index++;
-  }
-}
 
-function closeRowAction(tab) {
-  return {
-    label: '✕', className: 'close-tab-btn', title: 'Close this tab',
-    onClick: async ({ removeTabRow } = {}) => {
-      const result = await closeTabBestEffort(tab);
-      if (result.closed) removeTabRow?.();
-      showActionResult(result);
-      await _snapshot.refresh();
-    },
-  };
-}
-
-function makeGroupActions(root, tabs) {
-  const actions = [];
-  if (tabs.length > 1) {
     actions.push({
-      label: '⧉',
+      label: '✕',
       className: 'tab-group-btn',
-      title: `Move "${root}" tabs to new window`,
+      title: `Close all "${root}" tabs`,
       onClick: async () => {
-        try {
-          showActionResult(await moveTabsToNewWindow(tabs));
-          await _snapshot.refresh();
-        } catch (err) {
-          showToast('Could not move tabs: ' + err.message, 'error');
-        }
+        showActionResult(await closeMatchingTabs(tabs));
+        await snapshot.refresh();
       },
     });
+
+    return actions;
   }
 
-  actions.push({
-    label: '✕',
-    className: 'tab-group-btn',
-    title: `Close all "${root}" tabs`,
-    onClick: async () => {
-      showActionResult(await closeDomainGroup(tabs));
-      await _snapshot.refresh();
-    },
-  });
+  function renderGrouped({ scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
+    if (!scopedTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
+    if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
 
-  return actions;
-}
+    badge.style.display = '';
+    badge.textContent = visibleTabs.length;
+    btnAll.style.display = btnNewWindow.style.display = 'none';
+    const groups = document.createDocumentFragment();
 
-function renderGrouped({ scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
-  if (!scopedTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
-  if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
+    for (const root of sortedRoots(tree)) {
+      const tabs = tree.get(root);
+      const winCount = new Set(tabs.map(t => t.windowId)).size;
+      const group = buildExpandableGroup({
+        classPrefix: 'manager',
+        title: root,
+        tabs,
+        countLabel: tabs.length > 1 ? `${tabs.length}` : '',
+        headerActions: makeGroupActions(root, tabs),
+        rowActions: tab => [closeRowAction(tab)],
+        windowNames,
+        onFocus: TabsService.focus,
+        initiallyExpanded: expandedRoots.has(root),
+        onExpandedChange: expanded => {
+          if (expanded) expandedRoots.add(root);
+          else expandedRoots.delete(root);
+        },
+      });
 
-  badge.style.display = '';
-  badge.textContent = visibleTabs.length;
-  btnAll.style.display = btnNewWindow.style.display = 'none';
-  const groups = document.createDocumentFragment();
+      if (tabs.length > 1) {
+        const countEl = group.querySelector('.manager-count');
+        const winBadge = document.createElement('span');
+        winBadge.className = 'manager-count win-count-badge';
+        winBadge.textContent = `${winCount}w`;
+        winBadge.title = `${winCount} window${winCount > 1 ? 's' : ''}`;
+        countEl?.after(winBadge);
+      }
 
-  for (const root of sortedRoots(tree)) {
-    const tabs = tree.get(root);
-    const winCount = new Set(tabs.map(t => t.windowId)).size;
-    const group = buildExpandableGroup({
+      groups.appendChild(group);
+    }
+    list.replaceChildren(groups);
+  }
+
+  function renderFiltered({ visibleTabs }, list, badge, btnAll, btnNewWindow) {
+
+    if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No matching tabs');
+
+    badge.style.display = '';
+    badge.textContent = visibleTabs.length;
+    btnAll.disabled = btnNewWindow.disabled = hostOnly;
+    btnAll.style.display = btnNewWindow.style.display = hostOnly ? 'none' : '';
+    list.innerHTML = '';
+    visibleTabs.forEach(tab => list.appendChild(buildTabRow(tab, {
+      actions: [closeRowAction(tab)],
+      onFocus: TabsService.focus,
       classPrefix: 'manager',
-      title: root,
-      tabs,
-      countLabel: tabs.length > 1 ? `${tabs.length}` : '',
-      headerActions: makeGroupActions(root, tabs),
-      rowActions: tab => [closeRowAction(tab)],
-      windowNames,
-      onFocus: focusTab,
-      initiallyExpanded: _expandedRoots.has(root),
-      onExpandedChange: expanded => {
-        if (expanded) _expandedRoots.add(root);
-        else _expandedRoots.delete(root);
-      },
-    });
-
-    if (tabs.length > 1) {
-      const countEl = group.querySelector('.manager-count');
-      const winBadge = document.createElement('span');
-      winBadge.className = 'manager-count win-count-badge';
-      winBadge.textContent = `${winCount}w`;
-      winBadge.title = `${winCount} window${winCount > 1 ? 's' : ''}`;
-      countEl?.after(winBadge);
-    }
-
-    groups.appendChild(group);
+    })));
   }
-  list.replaceChildren(groups);
-}
 
-function renderFiltered({ visibleTabs }, list, badge, btnAll, btnNewWindow) {
+  function render() {
+    const tabs = snapshot.current?.tabs;
+    if (!tabs) return;
+    const list = document.getElementById('closerList');
+    const badge = document.getElementById('closerBadge');
+    const btnAll = document.getElementById('btnCloserCloseAll');
+    const btnNewWindow = document.getElementById('btnNewWindow');
+    const model = buildManagerModel(tabs, {
+      filterState,
+      hostOnly,
+      selectedWindowIds: selectedWindows,
+    });
+    visibleTabs = model.visibleTabs;
+    const { windowContext } = model;
+    const { windowNames, windowTabCounts } = windowContext;
 
-  if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No matching tabs');
+    renderWindowFilter(windowNames, windowTabCounts);
+    renderMergeControls(windowNames);
+    if (filterState.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
+    else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
+  }
 
-  badge.style.display = '';
-  badge.textContent = visibleTabs.length;
-  btnAll.disabled = btnNewWindow.disabled = _hostOnly;
-  btnAll.style.display = btnNewWindow.style.display = _hostOnly ? 'none' : '';
-  list.innerHTML = '';
-  visibleTabs.forEach(tab => list.appendChild(buildTabRow(tab, {
-    actions: [closeRowAction(tab)],
-    onFocus: focusTab,
-    classPrefix: 'manager',
-  })));
-}
+  async function closeAll() {
+    await withButtonLock('btnCloserCloseAll', async () => {
+      try {
+        showActionResult(await closeMatchingTabs(visibleTabs));
+        await snapshot.refresh();
+      } catch (err) {
+        showToast('Could not close tabs: ' + err.message, 'error');
+      }
+    });
+  }
 
-function render() {
-  const tabs = _snapshot.current?.tabs;
-  if (!tabs) return;
-  const list = document.getElementById('closerList');
-  const badge = document.getElementById('closerBadge');
-  const btnAll = document.getElementById('btnCloserCloseAll');
-  const btnNewWindow = document.getElementById('btnNewWindow');
-  const model = buildManagerModel(tabs, {
-    filterState: _filter,
-    hostOnly: _hostOnly,
-    selectedWindowIds: _selectedWindows,
-  });
-  _visibleTabs = model.visibleTabs;
-  const { windowContext } = model;
-  const { windowNames, windowTabCounts } = windowContext;
+  async function newWindow() {
+    await withButtonLock('btnNewWindow', async () => {
+      if (!visibleTabs.length) return;
+      try {
+        showActionResult(await moveTabsToNewWindow(visibleTabs));
+        await snapshot.refresh();
+      } catch (err) {
+        showToast('Could not move tabs: ' + err.message, 'error');
+      }
+    });
+  }
 
-  renderWindowFilter(windowNames, windowTabCounts);
-  renderMergeControls(windowNames);
-  if (_filter.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
-  else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
-}
-
-async function closeAll() {
-  await withButtonLock('btnCloserCloseAll', async () => {
-    try {
-      showActionResult(await closeTabsBestEffort(_visibleTabs));
-      await _snapshot.refresh();
-    } catch (err) {
-      showToast('Could not close tabs: ' + err.message, 'error');
-    }
-  });
-}
-
-async function newWindow() {
-  await withButtonLock('btnNewWindow', async () => {
-    if (!_visibleTabs.length) return;
-    try {
-      showActionResult(await moveTabsToNewWindow(_visibleTabs));
-      await _snapshot.refresh();
-    } catch (err) {
-      showToast('Could not move tabs: ' + err.message, 'error');
-    }
-  });
-}
-
-export function init(filterState, snapshot) {
-  _snapshot = snapshot;
-  _filter = filterState;
   const hint  = document.getElementById('closerFilterHint');
   const badge = document.getElementById('closerFilterBadge');
   const label = document.getElementById('closerListLabel');
@@ -296,7 +293,7 @@ export function init(filterState, snapshot) {
     tagsEl: document.getElementById('closerDomainTags'),
     inputEl: document.getElementById('closerDomainInput'),
     addBtn: document.getElementById('closerAddDomainBtn'),
-    filterState: _filter,
+    filterState,
     onChange: () => {
       syncFilter();
       render();
@@ -305,14 +302,14 @@ export function init(filterState, snapshot) {
 
   function syncFilter() {
     domainFilter.render();
-    const hasFilter = _filter.hasFilters();
+    const hasFilter = filterState.hasFilters();
     hint.style.display = hasFilter ? '' : 'none';
     badge.style.display = hasFilter ? '' : 'none';
     if (label) label.textContent = hasFilter ? 'Matched tabs' : 'All tabs';
   }
 
   document.getElementById('closerHostOnlyToggle').addEventListener('change', e => {
-    _hostOnly = e.target.checked;
+    hostOnly = e.target.checked;
     render();
   });
 

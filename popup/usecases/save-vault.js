@@ -1,6 +1,5 @@
-import { BookmarkService } from '../../core/bookmarks.js';
-import { closeMatchingTabs } from '../../core/tab-actions.js';
-import { TabsService } from '../../core/tabs.js';
+import { BookmarkService } from '../../platform/chrome/bookmarks.js';
+import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { smartTitle } from '../../core/titles.js';
 import { normalizeUrl, parseDomainLevels } from '../../core/urls.js';
 
@@ -113,8 +112,4 @@ export async function saveVault({ filterState, folderName, skipDupes, closeTabs,
 
 export function saveSelectedVaultTabs(tabs) {
   return saveBookmarks(tabs, { folderName: formatVaultDate(), skipDupes: true });
-}
-
-export function focusTab(tab) {
-  return TabsService.focus(tab);
 }

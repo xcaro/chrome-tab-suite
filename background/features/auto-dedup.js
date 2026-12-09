@@ -1,6 +1,6 @@
 import { duplicateKey, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
-import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
-import { TabsService } from '../../core/tabs.js';
+import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { getBackgroundPreferences } from '../preferences.js';
 
 const pendingByKey = new Map();

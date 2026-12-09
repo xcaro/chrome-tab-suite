@@ -1,4 +1,4 @@
-import { StorageService } from '../core/storage.js';
+import { StorageService } from '../platform/chrome/storage.js';
 
 export function registerActionMode({ onError = error => console.warn('Could not apply display mode', error) } = {}) {
   let pending = Promise.resolve();

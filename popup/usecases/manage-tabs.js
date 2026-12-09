@@ -2,8 +2,8 @@
 // popup/usecases/manage-tabs.js
 // =============================================================
 
-import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
-import { TabsService } from '../../core/tabs.js';
+import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { TabsService } from '../../platform/chrome/tabs.js';
 import { isHttpTab, isHostOnlyUrl, parseDomainLevels } from '../../core/urls.js';
 import { buildWindowContext } from '../../core/windows.js';
 
@@ -67,26 +67,10 @@ export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWind
   };
 }
 
-export async function getManagerModel({ tabsPromise, ...options } = {}) {
-  return buildManagerModel(await (tabsPromise ?? TabsService.all()), options);
-}
-
-export function closeTabsBestEffort(tabs) {
-  return closeMatchingTabs(tabs);
-}
-
-export function closeTabBestEffort(tab) {
-  return closeMatchingTabs([tab]);
-}
-
-export function closeDomainGroup(tabs) {
-  return closeMatchingTabs(tabs);
-}
-
 async function appendTabs(tabs, targetWindowId, result) {
   for (const tab of tabs) {
     try {
-      const moved = await chrome.tabs.move(tab.id, { windowId: targetWindowId, index: -1 });
+      const moved = await TabsService.appendToWindow(tab.id, targetWindowId);
       if (moved?.windowId === targetWindowId) result.moved++;
       else result.failed++;
     } catch {
@@ -99,7 +83,7 @@ export async function moveTabsToNewWindow(tabs) {
   const current = new Map((await TabsService.all()).map(tab => [tab.id, tab]));
   const matches = tabs.map(tab => {
     const live = current.get(tab.id);
-    if (live?.url !== tab.url || live.windowId !== tab.windowId || hasPendingNavigation(live)) return null;
+    if (!live || live.url !== tab.url || live.windowId !== tab.windowId || hasPendingNavigation(live)) return null;
     return live;
   }).filter(Boolean).sort((a, b) => a.windowId - b.windowId || a.index - b.index);
   const result = { moved: 0, skipped: tabs.length - matches.length, failed: 0 };
@@ -110,7 +94,7 @@ export async function moveTabsToNewWindow(tabs) {
   result.skipped += rest.length - compatible.length;
   let target;
   try {
-    target = await chrome.windows.create({ tabId: first.id, focused: false, incognito: Boolean(first.incognito) });
+    target = await TabsService.createWindowWithTab(first);
   } catch {
     result.failed = compatible.length + 1;
     return result;
@@ -128,8 +112,4 @@ export async function mergeWindowsInto({ sourceWindowIds, targetWindowId }) {
   const result = { moved: 0, skipped: selected.length - compatible.length, failed: 0 };
   await appendTabs(compatible.sort((a, b) => a.windowId - b.windowId || a.index - b.index), targetWindowId, result);
   return result;
-}
-
-export function focusTab(tab) {
-  return TabsService.focus(tab);
 }

@@ -2,40 +2,9 @@
 // popup/panels/settings.js
 // =============================================================
 
-import { StorageService } from '../../core/storage.js';
+import { StorageService } from '../../platform/chrome/storage.js';
 import { showToast } from '../ui/toast.js';
 import { setToggleLabel } from '../ui/toggles.js';
-
-async function loadSettings() {
-  const { uiMode, theme } = await StorageService.getUiPreferences();
-  const uiModeSelect = document.getElementById('settingsUiMode');
-  if (uiModeSelect) uiModeSelect.value = uiMode;
-  document.body.dataset.uiMode = uiMode;
-
-  const themeSelect = document.getElementById('settingsTheme');
-  if (themeSelect) themeSelect.value = theme;
-  applyTheme(theme);
-}
-
-const _darkMq = window.matchMedia('(prefers-color-scheme: dark)');
-let _systemThemeListener = null;
-
-export function applyTheme(theme) {
-  const prefersDark = _darkMq.matches;
-  const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
-  document.body.classList.toggle('light-mode', !useDark);
-
-  if (_systemThemeListener) {
-    _darkMq.removeEventListener('change', _systemThemeListener);
-    _systemThemeListener = null;
-  }
-  if (theme === 'system') {
-    _systemThemeListener = e => {
-      document.body.classList.toggle('light-mode', !e.matches);
-    };
-    _darkMq.addEventListener('change', _systemThemeListener);
-  }
-}
 
 async function loadAutoDetect() {
   const on = await StorageService.isEnabled('autoDetect', false);
@@ -46,6 +15,37 @@ async function loadAutoDetect() {
 }
 
 export function init() {
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  let systemThemeListener = null;
+
+  async function loadSettings() {
+    const { uiMode, theme } = await StorageService.getUiPreferences();
+    const uiModeSelect = document.getElementById('settingsUiMode');
+    if (uiModeSelect) uiModeSelect.value = uiMode;
+    document.body.dataset.uiMode = uiMode;
+
+    const themeSelect = document.getElementById('settingsTheme');
+    if (themeSelect) themeSelect.value = theme;
+    applyTheme(theme);
+  }
+
+  function applyTheme(theme) {
+    const prefersDark = darkQuery.matches;
+    const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
+    document.body.classList.toggle('light-mode', !useDark);
+
+    if (systemThemeListener) {
+      darkQuery.removeEventListener('change', systemThemeListener);
+      systemThemeListener = null;
+    }
+    if (theme === 'system') {
+      systemThemeListener = e => {
+        document.body.classList.toggle('light-mode', !e.matches);
+      };
+      darkQuery.addEventListener('change', systemThemeListener);
+    }
+  }
+
   const uiModeSelect = document.getElementById('settingsUiMode');
   if (uiModeSelect) {
     uiModeSelect.addEventListener('change', async () => {

@@ -1,5 +1,5 @@
 // =============================================================
-// core/bookmarks.js — Chrome bookmarks adapter
+// platform/chrome/bookmarks.js — Chrome bookmarks adapter
 // =============================================================
 
 export const BookmarkService = {

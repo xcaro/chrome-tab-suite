@@ -6,7 +6,7 @@
 
 import { getBackgroundPreferences } from '../preferences.js';
 import { countDuplicateGroups } from '../../core/duplicates.js';
-import { TabsService } from '../../core/tabs.js';
+import { TabsService } from '../../platform/chrome/tabs.js';
 
 const BADGE_COLOR = '#E0462A';
 

@@ -1,4 +1,4 @@
-import { StorageService } from '../core/storage.js';
+import { StorageService } from '../platform/chrome/storage.js';
 
 const defaults = { autoDetect: false, keepNewest: true, enabledFeatures: {} };
 const changes = {};

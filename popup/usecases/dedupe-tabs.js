@@ -3,12 +3,8 @@
 // =============================================================
 
 import { getDuplicateGroups, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
-import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
-import { TabsService } from '../../core/tabs.js';
-
-export async function scanDuplicates(filterState) {
-  return buildDuplicateModel(await TabsService.all(), filterState);
-}
+import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 
 export function buildDuplicateModel(allTabs, filterState) {
   const duplicateGroups = getDuplicateGroups(allTabs);
@@ -34,12 +30,4 @@ export async function closeDuplicateGroups(groups, { keepNewest }) {
 
 export function closeEntireDuplicateGroup(tabs) {
   return closeMatchingTabs(tabs);
-}
-
-export function closeTabBestEffort(tab) {
-  return closeMatchingTabs([tab]);
-}
-
-export function focusTab(tab) {
-  return TabsService.focus(tab);
 }
