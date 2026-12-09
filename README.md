@@ -32,6 +32,12 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Can auto-detect and close duplicates as new tabs finish loading.
 - Shows duplicate count on the extension badge.
 
+### Recommendations
+
+- Reviews duplicate and inactive tabs before closing a confirmed selection.
+- Can save selected tabs to Vault before closing.
+- Inactivity recommendations use the last-access timestamp available in Chrome 121 and later.
+
 ### Settings
 
 - Opens either as a side panel or popup.

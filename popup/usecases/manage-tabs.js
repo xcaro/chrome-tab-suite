@@ -11,7 +11,7 @@ export function groupTabsByDomain(tabs) {
   const tree = new Map();
   for (const tab of tabs) {
     try {
-      const host = new URL(tab.url).hostname.replace(/^www\./, '');
+      const host = new URL(tab.url).hostname;
       const { root } = parseDomainLevels(host);
       if (!tree.has(root)) tree.set(root, []);
       tree.get(root).push(tab);

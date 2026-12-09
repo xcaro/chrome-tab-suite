@@ -2,7 +2,7 @@
 // core/filters.js — filter state + matching pipeline
 // =============================================================
 
-import { compileDomainFilter, normalizeUrl, isHttpTab, isDomainToken, normDomain } from './urls.js';
+import { compileDomainFilter, normalizeUrl, normalizeUrlScope, isHttpTab, isDomainToken, normDomain } from './urls.js';
 
 export function createFilterState(initialFilters = []) {
   const filters = [...initialFilters];
@@ -15,7 +15,7 @@ export function createFilterState(initialFilters = []) {
         const trimmed = token.trim();
         if (!trimmed) continue;
         const domain = normDomain(trimmed);
-        const value = isDomainToken(domain) ? domain : trimmed.toLowerCase();
+        const value = normalizeUrlScope(trimmed) ?? (isDomainToken(domain) ? domain : trimmed.toLowerCase());
         if (value && !filters.includes(value)) filters.push(value);
       }
     },

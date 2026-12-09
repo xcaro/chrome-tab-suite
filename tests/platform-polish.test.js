@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { registerActionMode } from '../background/action-mode.js';
+import { createFilterState } from '../core/filters.js';
+import { parseDomainLevels } from '../core/urls.js';
+
+test('pasted addresses keep the path and optional query or fragment', () => {
+  const filter = createFilterState();
+  filter.add('https://github.com/org/Repo?tab=readme#intro');
+  assert.equal(filter.shouldProcess('https://github.com/org/Repo?tab=readme#intro'), true);
+  assert.equal(filter.shouldProcess('https://github.com/org/Repo?tab=readme#different'), false);
+  assert.equal(filter.shouldProcess('https://github.com/org/other'), false);
+  assert.equal(filter.shouldProcess('https://github.com/org/repo?tab=readme#intro'), false);
+});
+
+test('domain grouping handles private, wildcard, and exception PSL rules', () => {
+  assert.equal(parseDomainLevels('img.project.blogspot.com').root, 'project.blogspot.com');
+  assert.equal(parseDomainLevels('a.example.foo.ck').root, 'example.foo.ck');
+  assert.equal(parseDomainLevels('a.www.ck').root, 'www.ck');
+  assert.equal(parseDomainLevels('www.example.com.').sub, null);
+});
+
+test('toolbar applies native side panel behavior and scopes preference updates to sync storage', async t => {
+  let listener;
+  let mode = 'sidepanel';
+  const changes = [];
+  globalThis.chrome = {
+    storage: {
+      sync: { get: async () => ({ uiMode: mode }) },
+      onChanged: { addListener(fn) { listener = fn; } },
+    },
+    runtime: { onStartup: { addListener() {} } },
+    sidePanel: { setPanelBehavior: async options => changes.push(options.openPanelOnActionClick) },
+    action: { setPopup: async options => changes.push(options.popup) },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  await registerActionMode();
+  mode = 'popup';
+  await listener({ uiMode: { newValue: mode } }, 'local');
+  await listener({ uiMode: { newValue: mode } }, 'sync');
+  assert.deepEqual(changes, [true, '', false, 'popup/app.html']);
+});
+
+test('the declared Chrome baseline has valid extension entry points', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url)));
+  assert.equal(manifest.minimum_chrome_version, '114');
+  for (const entry of [manifest.background.service_worker, manifest.side_panel.default_path, ...Object.values(manifest.icons)]) {
+    assert.ok(readFileSync(new URL('../' + entry, import.meta.url)).length);
+  }
+});

@@ -7,7 +7,7 @@ test('filter state normalizes and dedupes added tokens', () => {
   const filter = createFilterState();
   filter.add('https://www.GitHub.com/foo, Actions, github.com');
 
-  assert.deepEqual(filter.filters, ['github.com', 'actions']);
+  assert.deepEqual(filter.filters, ['https://www.github.com/foo', 'actions', 'github.com']);
   assert.equal(filter.hasFilters(), true);
 });
 

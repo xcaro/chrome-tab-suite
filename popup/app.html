@@ -110,7 +110,7 @@
       <div class="action-pad">
         <div id="mergeWindowActions" style="display:none;"></div>
         <button class="btn btn-ghost" id="btnNewWindow" disabled>
-          <span>⧉</span> New tab
+          <span>⧉</span> New window
         </button>
         <button class="btn btn-accent" id="btnCloserCloseAll" disabled>
           <span>✕</span> Close all
@@ -226,7 +226,7 @@
             <div class="footer-sub on" id="keepModeLabel">Newest</div>
           </div>
           <label class="toggle accent" title="Toggle keep newest / oldest">
-            <input type="checkbox" id="keepModeToggle" checked />
+            <input type="checkbox" id="keepModeToggle" aria-label="Keep newest tab" checked />
             <div class="toggle-track"></div>
             <div class="toggle-thumb"></div>
           </label>
@@ -289,7 +289,7 @@
             <div class="setting-title">Display mode</div>
             <div class="setting-desc">How the extension opens when you click the icon</div>
           </div>
-          <select id="settingsUiMode" class="setting-select">
+          <select id="settingsUiMode" aria-label="Display mode" class="setting-select">
             <option value="sidepanel">Side panel</option>
             <option value="popup">Popup</option>
           </select>
@@ -299,7 +299,7 @@
             <div class="setting-title">Theme</div>
             <div class="setting-desc">Color theme for the extension</div>
           </div>
-          <select id="settingsTheme" class="setting-select">
+          <select id="settingsTheme" aria-label="Theme" class="setting-select">
             <option value="system">Follow system</option>
             <option value="dark">Dark</option>
             <option value="light">Light</option>
@@ -318,7 +318,7 @@
           <div class="setting-toggle-wrap">
             <div class="footer-sub off" id="settingsAutoStatus">off</div>
             <label class="toggle">
-              <input type="checkbox" id="settingsAutoDetect" />
+              <input type="checkbox" id="settingsAutoDetect" aria-label="Automatically close duplicate tabs" />
               <div class="toggle-track"></div>
               <div class="toggle-thumb"></div>
             </label>

@@ -117,7 +117,8 @@ function renderWindowFilter(windowNames, windowTabCounts) {
   for (const [winId, label] of windowNames) {
     let tag = tags.get(winId);
     if (!tag) {
-      tag = document.createElement('div');
+      tag = document.createElement('button');
+      tag.type = 'button';
       tag.className = 'tag window-tag';
       tag.dataset.windowId = String(winId);
       tag.addEventListener('click', () => {
@@ -130,6 +131,7 @@ function renderWindowFilter(windowNames, windowTabCounts) {
     const text = count ? `${label} (${count})` : label;
     if (tag.textContent !== text) tag.textContent = text;
     tag.classList.toggle('window-tag-active', selected);
+    tag.setAttribute('aria-pressed', String(selected));
     tag.style.setProperty('--w-hue', windowHueForId(windowNames, winId));
     tag.title = `${selected ? 'Deselect' : 'Select'} ${label}`;
     if (list.children[index] !== tag) list.insertBefore(tag, list.children[index] ?? null);

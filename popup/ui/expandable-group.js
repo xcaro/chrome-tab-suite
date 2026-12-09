@@ -22,7 +22,10 @@ export function buildExpandableGroup({
   const header   = document.createElement('div'); header.className = `${classPrefix}-header`;
   const titleEl  = document.createElement('div'); titleEl.className = `${classPrefix}-title`;
   const countEl  = document.createElement('div'); countEl.className = `${classPrefix}-count`;
-  const chevron  = document.createElement('div'); chevron.className = `${classPrefix}-chevron`; chevron.textContent = '▸';
+  const chevron = document.createElement('button');
+  chevron.type = 'button';
+  chevron.className = `${classPrefix}-chevron group-toggle`;
+  chevron.setAttribute('aria-label', `Toggle ${title ?? tabs[0]?.title ?? 'tab group'}`);
   const tabList  = document.createElement('div'); tabList.className = `${classPrefix}-tab-list`;
 
   titleEl.title = titleEl.textContent = title ?? tabs[0]?.title ?? '';
@@ -95,6 +98,7 @@ export function buildExpandableGroup({
     if (expanded) renderRows();
     tabList.classList.toggle('open', expanded);
     chevron.textContent = expanded ? '▾' : '▸';
+    chevron.setAttribute('aria-expanded', String(expanded));
     header.classList.toggle('expanded', expanded);
   }
 
