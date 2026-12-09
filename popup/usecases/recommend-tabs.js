@@ -1,3 +1,4 @@
+import { BookmarkService } from '../../core/bookmarks.js';
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
 import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
@@ -12,10 +13,20 @@ export async function scanRecommendations(filterState, snapshotTabs) {
 
   const { windowNames } = buildWindowContext(tabs);
   const tabsById = new Map(tabs.map(tab => [tab.id, tab]));
+  const urls = new Set(visible.filter(item => !tabsById.get(item.id).incognito).map(item => item.url));
+  const bookmarked = new Set();
+  await Promise.all([...urls].map(async url => {
+    try {
+      if (await BookmarkService.hasUrl(url)) bookmarked.add(url);
+    } catch {
+      // A bookmark lookup is optional context for an inactivity recommendation.
+    }
+  }));
   return visible.map(item => {
-    const { windowId, index } = tabsById.get(item.id);
+    const { windowId, index, incognito } = tabsById.get(item.id);
     return {
       ...item,
+      bookmarked: !incognito && bookmarked.has(item.url),
       windowLabel: windowNames.get(windowId),
       tabPosition: Number.isInteger(index) && index >= 0 ? index + 1 : null,
     };

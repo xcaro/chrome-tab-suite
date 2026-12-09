@@ -3,6 +3,11 @@
 // =============================================================
 
 export const BookmarkService = {
+  async hasUrl(url) {
+    const matches = await chrome.bookmarks.search({ url });
+    return matches.some(bookmark => bookmark.url === url);
+  },
+
   createFolder(parentId, title) {
     return chrome.bookmarks.create({ parentId, title });
   },

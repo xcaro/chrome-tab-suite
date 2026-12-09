@@ -486,6 +486,12 @@ body.light-mode .window-block .manager-tab-row:hover { background: hsla(var(--w-
 }
 body.light-mode .recommendation-marker { color: var(--reason-color-light); }
 .recommendation-selection { flex: 1; min-width: 0; gap: 8px; }
+.tabset-tab-row.has-bookmark { position: relative; padding-right: 28px; }
+.recommendation-bookmark {
+  position: absolute; top: 0; right: 8px; width: 11px; height: 17px;
+  background: var(--accent-dim); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
+  cursor: default;
+}
 .recommendation-selection .tab-meta > span { display: block; }
 .recommendation-details { color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 3px; }
 .recommendation-reason {

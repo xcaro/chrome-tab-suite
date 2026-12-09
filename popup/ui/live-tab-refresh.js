@@ -75,6 +75,9 @@ export function createTabSnapshot({
       watch(tabs.onUpdated, (_id, changes) => {
         if (relevantUpdate(changes)) schedule();
       });
+      for (const event of [chrome.bookmarks.onCreated, chrome.bookmarks.onChanged, chrome.bookmarks.onRemoved]) {
+        watch(event);
+      }
       for (const event of [chrome.windows.onCreated, chrome.windows.onRemoved, chrome.windows.onFocusChanged]) {
         watch(event);
       }

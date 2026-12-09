@@ -46,6 +46,17 @@ function buildRow(item, checked, { onChange, onClose }) {
   details.appendChild(reason);
   if (location) details.append(` · ${location}`);
   checkbox.setAttribute('aria-describedby', details.id);
+  if (item.bookmarked) {
+    const ribbon = document.createElement('span');
+    ribbon.className = 'recommendation-bookmark';
+    ribbon.id = `recommendation-bookmark-${item.id}`;
+    ribbon.title = 'This URL is bookmarked';
+    ribbon.setAttribute('role', 'img');
+    ribbon.setAttribute('aria-label', ribbon.title);
+    checkbox.setAttribute('aria-describedby', `${details.id} ${ribbon.id}`);
+    row.classList.add('has-bookmark');
+    row.appendChild(ribbon);
+  }
   meta.appendChild(details);
 
   const tabLabel = location ? `${title.textContent} · ${location}` : title.textContent;

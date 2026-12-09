@@ -17,7 +17,8 @@ test('tab and window events coalesce and activation refreshes the latest snapsho
   const tabs = Object.fromEntries(['Created', 'Removed', 'Replaced', 'Moved', 'Attached',
     'Detached', 'Activated', 'Updated'].map(name => ['on' + name, browserEvent()]));
   const windows = Object.fromEntries(['Created', 'Removed', 'FocusChanged'].map(name => ['on' + name, browserEvent()]));
-  globalThis.chrome = { tabs, windows };
+  const bookmarks = Object.fromEntries(['Created', 'Changed', 'Removed'].map(name => ['on' + name, browserEvent()]));
+  globalThis.chrome = { tabs, windows, bookmarks };
   globalThis.document = new EventTarget();
   globalThis.window = new EventTarget();
   t.after(() => {
@@ -44,7 +45,11 @@ test('tab and window events coalesce and activation refreshes the latest snapsho
   assert.equal(reads, 2);
   assert.deepEqual(snapshots.map(item => item.tabs[0].lastAccessed), [1, 2]);
   assert.equal(snapshot.current.windowCount, 1);
+  bookmarks.onChanged.emit();
+  await delay(20);
+  assert.equal(reads, 3);
   snapshot.dispose();
+  assert.equal(bookmarks.onChanged.listeners.size, 0);
   assert.equal(tabs.onActivated.listeners.size, 0);
   assert.equal(windows.onFocusChanged.listeners.size, 0);
 });

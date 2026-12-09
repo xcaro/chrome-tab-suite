@@ -12,7 +12,7 @@ function tab(id, fields = {}) {
   return { id, url: `https://example.com/${id}`, lastAccessed: now - 96 * DAY_MS, ...fields };
 }
 
-function mockChrome(t, { snapshots, remove = async () => {}, create }) {
+function mockChrome(t, { snapshots, remove = async () => {}, create, search = async () => [] }) {
   const removed = [];
   const queries = [];
 
@@ -32,7 +32,7 @@ function mockChrome(t, { snapshots, remove = async () => {}, create }) {
         return remove(ids[0]);
       },
     },
-    bookmarks: { create },
+    bookmarks: { create, search },
   };
   t.after(() => { delete globalThis.chrome; });
   return { removed, queries };
@@ -42,6 +42,22 @@ async function scan(filter = createFilterState()) {
   const items = await scanRecommendations(filter);
   return items.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
 }
+
+test('bookmark ribbons require an exact public URL and lookup failures leave rows usable', async t => {
+  const tabs = [
+    tab(1, { url: docs }), tab(2, { url: docs }), tab(3, { url: docs, incognito: true }),
+    tab(4, { incognito: true }), tab(5), tab(6),
+  ];
+  const searches = [];
+  mockChrome(t, { snapshots: [tabs], search: async ({ url }) => {
+    searches.push(url);
+    if (url === tabs[5].url) throw new Error('Lookup failed');
+    return [{ url: docs }];
+  } });
+  const rows = await scanRecommendations(createFilterState());
+  assert.deepEqual(searches, [docs, tabs[4].url, tabs[5].url]);
+  assert.deepEqual(rows.map(item => item.bookmarked), [true, true, false, false, false, false]);
+});
 
 test('Manager domain and path filters are applied to recommendations across windows', async t => {
   const tabs = [
