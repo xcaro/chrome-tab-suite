@@ -493,6 +493,24 @@ body.light-mode .recommendation-marker { color: var(--reason-color-light); }
   cursor: default;
 }
 .recommendation-selection .tab-meta > span { display: block; }
+.tabset-tab-row.has-children {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px;
+}
+.recommendation-children {
+  grid-column: 1 / -1; margin-left: 22px; font-size: 11px; color: var(--muted); cursor: default;
+}
+.recommendation-children summary { cursor: pointer; padding: 3px 0; }
+.recommendation-children summary:hover { color: var(--text); }
+.recommendation-children ul { list-style: none; margin: 3px 0 2px 4px; border-left: 1px solid var(--border); }
+.recommendation-children li { position: relative; padding: 3px 0 3px 12px; }
+.recommendation-children li::before {
+  content: ''; position: absolute; top: 10px; left: 0; width: 8px; border-top: 1px solid var(--border);
+}
+.recommendation-children button {
+  display: block; max-width: 100%; background: none; border: none; text-align: left; cursor: pointer;
+}
+.recommendation-children button:hover { text-decoration: underline; }
+.recommendation-children li span { display: block; overflow-wrap: anywhere; }
 .recommendation-details { color: var(--muted); font-size: 11px; line-height: 1.5; margin-top: 3px; }
 .recommendation-reason {
   color: var(--reason-color-dark, var(--muted));

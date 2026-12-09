@@ -122,6 +122,41 @@ test('close skips a tab with a pending navigation to a different URL', async t =
   assert.deepEqual(removed, []);
 });
 
+test('search disclosures include only direct open children and never expand the confirmed selection', async t => {
+  const parent = tab(1, { url: 'https://www.google.com.vn/search?q=side+panel' });
+  const tabs = [
+    parent,
+    tab(2, { openerTabId: 1, lastAccessed: now - DAY_MS, active: true }),
+    tab(3, { openerTabId: 1, lastAccessed: now - 2 * DAY_MS }),
+    tab(4, { openerTabId: 2 }), tab(5, { openerTabId: 1, incognito: true }),
+    tab(6, { openerTabId: 1, lastAccessed: undefined }),
+  ];
+  const { removed } = mockChrome(t, {
+    snapshots: [tabs, tabs, tabs, tabs], create: async () => ({ id: 'saved' }),
+  });
+  const [row] = await scanRecommendations(createFilterState(['google.com.vn']));
+  assert.deepEqual(row.children.map(child => child.id), [2, 3, 6]);
+  assert.equal(row.children[0].host, 'example.com');
+  assert.equal(row.children[2].lastAccessed, null);
+  assert.equal((await closeRecommendedTabs([row])).closed, 1);
+  assert.equal((await saveAndCloseRecommendedTabs([row])).closed, 1);
+  assert.deepEqual(removed, [1, 1]);
+});
+
+test('search context requires a recognized results URL and a more recently accessed child', async t => {
+  const urls = [
+    'https://www.bing.com/search?q=tabs', 'https://duckduckgo.com/?q=tabs',
+    'https://www.google.com/search?q=tabs', 'https://google.com.example.org/search?q=tabs',
+    'https://google.com/search', 'https://bing.com/account?q=tabs',
+  ];
+  const tabs = urls.flatMap((url, i) => [
+    tab(i, { url }), tab(i + 10, { openerTabId: i, lastAccessed: i === 2 ? now - 97 * DAY_MS : now }),
+  ]);
+  mockChrome(t, { snapshots: [tabs] });
+  const rows = await scanRecommendations(createFilterState());
+  assert.deepEqual(rows.filter(row => row.children.length).map(row => row.id), [0, 1]);
+});
+
 test('Vault closes only successful, still-eligible saves from the confirmed selection', async t => {
   const initial = [
     tab(1, { url: docs, active: true }), tab(2, { url: docs, title: 'Duplicate A' }),

@@ -1,7 +1,7 @@
 import { TabsService } from '../../core/tabs.js';
 
 function relevantUpdate(changes) {
-  return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status'].some(key => key in changes);
+  return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status', 'openerTabId'].some(key => key in changes);
 }
 
 export function createTabSnapshot({

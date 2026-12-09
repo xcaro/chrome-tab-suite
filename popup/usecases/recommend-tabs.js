@@ -1,5 +1,6 @@
 import { BookmarkService } from '../../core/bookmarks.js';
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
+import { getSearchTabChildren } from '../../core/search-tabs.js';
 import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
 import { buildWindowContext } from '../../core/windows.js';
@@ -7,12 +8,14 @@ import { saveSelectedVaultTabs } from './save-vault.js';
 
 export async function scanRecommendations(filterState, snapshotTabs) {
   const tabs = snapshotTabs ?? await TabsService.all();
-  const recommendations = getRecommendations(tabs);
+  const now = Date.now();
+  const recommendations = getRecommendations(tabs, { now });
   const visible = filterState.hasFilters() ? filterState.filterTabs(recommendations) : recommendations;
   if (!visible.length) return visible;
 
   const { windowNames } = buildWindowContext(tabs);
   const tabsById = new Map(tabs.map(tab => [tab.id, tab]));
+  const children = getSearchTabChildren(tabs, visible, now);
   const urls = new Set(visible.filter(item => !tabsById.get(item.id).incognito).map(item => item.url));
   const bookmarked = new Set();
   await Promise.all([...urls].map(async url => {
@@ -26,6 +29,7 @@ export async function scanRecommendations(filterState, snapshotTabs) {
     const { windowId, index, incognito } = tabsById.get(item.id);
     return {
       ...item,
+      children: children.get(item.id) ?? [],
       bookmarked: !incognito && bookmarked.has(item.url),
       windowLabel: windowNames.get(windowId),
       tabPosition: Number.isInteger(index) && index >= 0 ? index + 1 : null,

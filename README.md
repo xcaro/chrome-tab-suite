@@ -37,6 +37,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Reviews inactive tabs by last access: Review (7+ days), Stale (30+ days), and Very stale (90+ days). Active and pinned tabs are excluded.
 - Can save selected tabs to Vault before closing.
 - A ribbon marks public tab URLs that already have a matching bookmark.
+- Inactive Google (.com, .com.vn, .co.uk), Bing, and DuckDuckGo search pages can show the tabs they opened when at least one was active more recently. Expand the list to jump to a child tab. Selection and closure apply to the parent row.
 - Inactivity recommendations use the last-access timestamp available in Chrome 121 and later.
 
 ### Settings

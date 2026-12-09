@@ -6,7 +6,49 @@ import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showToast } from '../ui/toast.js';
 
-function buildRow(item, checked, { onChange, onClose }) {
+async function jumpToTab(id) {
+  try {
+    await TabsService.focus(id);
+  } catch {
+    showToast('Could not jump to the tab', 'error');
+  }
+}
+
+const accessTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+
+function buildChildren(item, expanded) {
+  const details = document.createElement('details');
+  details.className = 'recommendation-children';
+  details.dataset.parentId = item.id;
+  details.open = expanded;
+  const summary = document.createElement('summary');
+  const count = item.children.length;
+  summary.textContent = `${count} open ${count === 1 ? 'tab' : 'tabs'} from this search`;
+  const list = document.createElement('ul');
+  for (const child of item.children) {
+    const entry = document.createElement('li');
+    const jump = document.createElement('button');
+    jump.type = 'button';
+    jump.className = 'tab-meta-title';
+    jump.title = `Jump to ${child.title}`;
+    jump.textContent = child.title;
+    jump.addEventListener('click', () => jumpToTab(child.id));
+    const meta = document.createElement('span');
+    let lastActive = 'Last access unknown';
+    if (child.lastAccessed) {
+      const days = Math.floor((Date.now() - child.lastAccessed) / 86_400_000);
+      lastActive = days < 1 ? 'Active in the last day' : `Last active ${days} ${days === 1 ? 'day' : 'days'} ago`;
+      meta.title = accessTime.format(child.lastAccessed);
+    }
+    meta.textContent = `${child.host} · ${lastActive}`;
+    entry.append(jump, meta);
+    list.appendChild(entry);
+  }
+  details.append(summary, list);
+  return details;
+}
+
+function buildRow(item, checked, { onChange, onClose, childrenExpanded }) {
   const row = document.createElement('div');
   row.className = 'tabset-tab-row';
 
@@ -67,13 +109,7 @@ function buildRow(item, checked, { onChange, onClose }) {
   jump.textContent = '↗';
   jump.title = 'Jump to tab';
   jump.setAttribute('aria-label', `Jump to ${tabLabel}`);
-  jump.addEventListener('click', async () => {
-    try {
-      await TabsService.focus(item.id);
-    } catch {
-      showToast('Could not jump to the tab', 'error');
-    }
-  });
+  jump.addEventListener('click', () => jumpToTab(item.id));
 
   const close = document.createElement('button');
   close.type = 'button';
@@ -85,6 +121,10 @@ function buildRow(item, checked, { onChange, onClose }) {
 
   selection.appendChild(meta);
   row.append(selection, jump, close);
+  if (item.children.length) {
+    row.classList.add('has-children');
+    row.appendChild(buildChildren(item, childrenExpanded));
+  }
   return { row, checkbox };
 }
 
@@ -144,6 +184,8 @@ export function init(filterState, snapshot) {
     if (!next.length) {
       renderEmptyState(list, { title: emptyTitle });
     } else {
+      const expandedParents = new Set([...list.querySelectorAll('.recommendation-children[open]')]
+        .map(details => Number(details.dataset.parentId)));
       const groups = document.createDocumentFragment();
       const tiers = new Map();
       for (const item of next) {
@@ -166,6 +208,7 @@ export function init(filterState, snapshot) {
           },
           renderTabRow: item => {
             const { row, checkbox } = buildRow(item, selected.has(item.id), {
+              childrenExpanded: expandedParents.has(item.id),
               onChange: checked => {
                 if (checked) selected.set(item.id, item);
                 else selected.delete(item.id);
