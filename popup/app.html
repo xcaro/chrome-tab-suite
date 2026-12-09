@@ -35,6 +35,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V4a2 2 0 0 1 2-2h12"/><line x1="15" y1="11" x2="21" y2="11"/></svg>
       </span>Dedup
     </button>
+    <button class="tab-nav-btn" data-panel="recommendations">
+      <span class="nav-icon" aria-hidden="true">☷</span>Recommendations
+    </button>
     <button class="tab-nav-btn" data-panel="settings">
       <span class="nav-icon">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" width="14" height="14"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -238,6 +241,40 @@
     </div>
   </div><!-- /panel-dedup -->
 
+  <div class="panel" id="panel-recommendations">
+    <div class="panel-scroll">
+      <div class="section">
+        <label class="section-label" for="recommendationsDomainInput">Filter by domain</label>
+        <div class="input-row">
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true">🌐</span>
+            <input type="text" id="recommendationsDomainInput" placeholder="domain or search text..." />
+          </div>
+          <button class="icon-btn" id="recommendationsAddDomainBtn" aria-label="Add filter">+</button>
+        </div>
+        <div class="tag-list" id="recommendationsDomainTags"></div>
+      </div>
+      <div id="recommendationsList" class="recommendations-list">
+        <p class="empty-state">Loading recommendations…</p>
+      </div>
+    </div>
+
+    <div class="panel-footer">
+      <div class="action-pad">
+        <div class="recommendations-status">
+          <p id="recommendationsSelection" role="status">0 selected</p>
+          <p id="recommendationsResult" role="status"></p>
+        </div>
+        <div class="recommendations-actions">
+          <button class="btn btn-ghost" id="recommendationsRefresh">Refresh</button>
+          <button class="btn btn-ghost" id="recommendationsSelectDuplicates" disabled>Select duplicates</button>
+        </div>
+        <button class="btn btn-accent" id="recommendationsClose" disabled>Close selected</button>
+        <button class="btn btn-ghost" id="recommendationsSave" disabled>Save selected to Vault &amp; Close</button>
+      </div>
+    </div>
+  </div><!-- /panel-recommendations -->
+
   <!-- ══════════════════════════════════════════
        PANEL 4 — SETTINGS
   ══════════════════════════════════════════ -->
@@ -291,6 +328,17 @@
 
     </div><!-- /panel-scroll -->
   </div><!-- /panel-settings -->
+
+  <dialog id="recommendationsConfirm" class="recommendations-dialog" aria-labelledby="recommendationsConfirmTitle" aria-describedby="recommendationsConfirmNote">
+    <form method="dialog">
+      <h2 id="recommendationsConfirmTitle"></h2>
+      <p id="recommendationsConfirmNote"></p>
+      <div class="recommendations-actions">
+        <button class="btn btn-ghost" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-accent" value="confirm" id="recommendationsConfirmAction"></button>
+      </div>
+    </form>
+  </dialog>
 
   <div class="toast" id="toast"></div>
 

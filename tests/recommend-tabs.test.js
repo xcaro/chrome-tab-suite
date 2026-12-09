@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { createFilterState } from '../core/filters.js';
+import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../popup/usecases/recommend-tabs.js';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const now = Date.now();
+const docs = 'https://docs.example.com/docs/guide';
+
+function tab(id, fields = {}) {
+  return { id, url: `https://example.com/${id}`, lastAccessed: now - 96 * DAY_MS, ...fields };
+}
+
+function mockChrome(t, { snapshots, remove = async () => {}, create, keepNewest = false }) {
+  const removed = [];
+  const queries = [];
+
+  globalThis.chrome = {
+    storage: { local: { get: async defaults => {
+      assert.deepEqual(defaults, { keepNewest: true });
+      return { keepNewest };
+    } } },
+    tabs: {
+      query: async options => {
+        assert.deepEqual(options, {});
+        const snapshot = snapshots[queries.length];
+        queries.push(snapshot);
+        if (snapshot instanceof Error) throw snapshot;
+        assert.ok(snapshot, 'Unexpected tab query');
+        return snapshot;
+      },
+      remove: async ids => {
+        assert.equal(ids.length, 1);
+        removed.push(ids[0]);
+        return remove(ids[0]);
+      },
+    },
+    bookmarks: { create },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  return { removed, queries };
+}
+
+async function scan(filter = createFilterState()) {
+  const items = await scanRecommendations(filter);
+  return items.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
+}
+
+test('Manager domain and path filters are applied after grouping tabs from every window', async t => {
+  const tabs = [
+    tab(1, { url: docs, windowId: 1 }),
+    tab(2, { url: docs, windowId: 2, index: 3 }),
+    tab(3, { url: 'https://docs.example.com/other?path=docs' }),
+    tab(4, { url: 'https://unrelated.test/docs/guide' }),
+    tab(5, { url: 'https://example.com/docs/unique', windowId: 1, index: 6 }),
+  ];
+  mockChrome(t, { snapshots: [tabs, tabs, tabs] });
+
+  const filter = createFilterState(['example.com', 'docs']);
+  const rows = await scanRecommendations(filter);
+  assert.deepEqual(rows.map(({ id, reasonCode, windowLabel, tabPosition }) => [id, reasonCode, windowLabel, tabPosition]), [
+    [2, 'duplicate', 'WINDOW 2', 4], [5, 'stale', 'WINDOW 1', 7],
+  ]);
+  const selected = rows.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
+
+  // Model a view that also hides the keeper's window. Equal normalized URLs
+  // have the same domain and path, so those tokens alone cannot hide one copy.
+  const filterTabs = filter.filterTabs.bind(filter);
+  filter.filterTabs = items => filterTabs(items).filter(item => item.id !== 1);
+  assert.deepEqual(await scan(filter), selected);
+  assert.deepEqual(await closeRecommendedTabs(selected), { closed: 2, skipped: 0, failed: 0 });
+});
+
+test('close revalidates the exact selection and reports closed, skipped, and failed tabs', async t => {
+  const initial = [
+    tab(1, { url: docs, active: true }), tab(2, { url: docs }), tab(3), tab(4), tab(5),
+    tab(6, { url: 'https://example.com:443/6' }), tab(7), tab(8), tab(9),
+    tab(10, { url: 'https://example.com/10', active: true }),
+    tab(11, { url: 'https://example.com/10' }),
+  ];
+  const fresh = [
+    initial[0], { ...initial[1], pinned: true },
+    { ...initial[2], url: 'https://example.com/updated' },
+    { ...initial[3], active: true, windowId: 2 },
+    tab(6), tab(7, { lastAccessed: now - 8 * DAY_MS }), tab(8), tab(9),
+    tab(12, { url: initial[7].url, active: true }), initial[10], tab(13),
+  ];
+  const { removed } = mockChrome(t, {
+    snapshots: [initial, fresh],
+    remove: async id => { if (id === 9) throw new Error('Chrome refused'); },
+  });
+  const confirmed = await scan();
+  assert.deepEqual(confirmed.map(item => item.id), [2, 11, 3, 4, 5, 6, 7, 8, 9]);
+
+  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 1, skipped: 7, failed: 1 });
+  assert.deepEqual(removed, [7, 9]);
+});
+
+test('a surviving duplicate is kept when the original keeper disappears', async t => {
+  const initial = [tab(1, { url: docs }), tab(2, { url: docs }), tab(3, { url: docs })];
+  const { removed } = mockChrome(t, { snapshots: [initial, initial.slice(1)] });
+  const confirmed = await scan();
+  assert.deepEqual(confirmed.map(item => item.id), [2, 3]);
+
+  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 1, skipped: 1, failed: 0 });
+  assert.deepEqual(removed, [3]);
+});
+
+test('close skips a tab with a pending navigation to a different URL', async t => {
+  const old = tab(1);
+  const { removed } = mockChrome(t, { snapshots: [[old], [{ ...old, pendingUrl: docs }]] });
+
+  assert.deepEqual(await closeRecommendedTabs(await scan()), { closed: 0, skipped: 1, failed: 0 });
+  assert.deepEqual(removed, []);
+});
+
+test('Vault closes only successful, still-eligible saves from the confirmed selection', async t => {
+  const initial = [
+    tab(1, { url: docs, active: true }), tab(2, { url: docs, title: 'Duplicate A' }),
+    tab(3, { url: docs, title: 'Duplicate B' }), tab(4), tab(5), tab(6), tab(7), tab(8),
+  ];
+  const beforeSaving = initial.slice(0, -1);
+  const afterSaving = beforeSaving.map(item => item.id === 5 ? { ...item, pinned: true } : item);
+  const created = [];
+  const { removed, queries } = mockChrome(t, {
+    snapshots: [initial, beforeSaving, afterSaving],
+    create: async bookmark => {
+      created.push(bookmark);
+      if (!bookmark.url) return { id: 'folder' };
+      if (bookmark.url === initial[3].url) throw new Error('Bookmark save failed');
+      return { id: `bookmark-${created.length}` };
+    },
+  });
+  const confirmed = (await scan()).filter(item => item.id !== 7);
+
+  assert.deepEqual(await saveAndCloseRecommendedTabs(confirmed), {
+    closed: 2, skipped: 2, failed: 0, saved: 3, saveSkipped: 1, saveFailed: 1, revalidationFailed: false,
+  });
+  assert.equal(queries.length, 3);
+  assert.match(created[0].title, /^Tabs - \d{4}\/\d{2}\/\d{2}$/);
+  assert.equal(created[0].parentId, '1');
+  assert.equal(created[1].title, 'Duplicate A');
+  assert.deepEqual(created.slice(1).map(item => item.url), [docs, tab(4).url, tab(5).url, tab(6).url]);
+  assert.deepEqual(removed, [2, 6]);
+});
+
+test('Vault leaves saved tabs open if the tab query fails after saving', async t => {
+  const initial = [tab(1)];
+  const { removed } = mockChrome(t, {
+    snapshots: [initial, initial, new Error('Tab query failed')],
+    create: async () => ({ id: 'saved' }),
+  });
+
+  assert.deepEqual(await saveAndCloseRecommendedTabs(await scan()), {
+    closed: 0, skipped: 1, failed: 0, saved: 1, saveSkipped: 0, saveFailed: 0, revalidationFailed: true,
+  });
+  assert.deepEqual(removed, []);
+});

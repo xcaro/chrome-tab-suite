@@ -4,7 +4,7 @@
 
 import { BookmarkService } from '../../core/bookmarks.js';
 import { TabsService } from '../../core/tabs.js';
-import { resolveAllTitles } from '../../core/titles.js';
+import { resolveAllTitles, smartTitle } from '../../core/titles.js';
 import { isHttpTab, normalizeUrl, parseDomainLevels } from '../../core/urls.js';
 
 export function formatVaultDate(d = new Date()) {
@@ -16,19 +16,30 @@ export async function previewVaultTabs(filterState) {
   return filterState.filterTabs(allTabs);
 }
 
+function uniqueVaultTabs(tabs) {
+  const seen = new Set();
+  return tabs.filter(tab => {
+    const key = normalizeUrl(tab.url) ?? tab.url;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function collectTabs(allTabs, { filterState, skipPinned, skipDupes }) {
   let tabs = allTabs;
   if (skipPinned) tabs = tabs.filter(t => !t.pinned);
   tabs = tabs.filter(isHttpTab);
   if (filterState.hasFilters()) tabs = filterState.filterTabs(tabs);
-  if (skipDupes) {
-    const seen = new Set();
-    tabs = tabs.filter(t => {
-      const key = normalizeUrl(t.url) ?? t.url;
-      return seen.has(key) ? false : (seen.add(key), true);
-    });
-  }
-  return tabs;
+  return skipDupes ? uniqueVaultTabs(tabs) : tabs;
+}
+
+function createFlatBookmarks(tabs, titles, parentId, onSaved) {
+  return tabs.map(async (tab, index) => {
+    const title = await titles[index];
+    await BookmarkService.createBookmark(parentId, title, tab.url);
+    onSaved?.();
+  });
 }
 
 async function saveTabs(tabs, titles, parentId, { grouped, onProgress }) {
@@ -37,9 +48,7 @@ async function saveTabs(tabs, titles, parentId, { grouped, onProgress }) {
   const tick = () => onProgress?.(50 + Math.round((++done / total) * 45));
 
   if (!grouped) {
-    await Promise.all(tabs.map((tab, i) =>
-      BookmarkService.createBookmark(parentId, titles[i], tab.url).then(tick)
-    ));
+    await Promise.all(createFlatBookmarks(tabs, titles, parentId, tick));
     return;
   }
 
@@ -73,7 +82,7 @@ async function saveTabs(tabs, titles, parentId, { grouped, onProgress }) {
 }
 
 export async function saveVault({ filterState, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
-  let tabs = collectTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
+  const tabs = collectTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
   if (!tabs.length) return { savedCount: 0, skippedActiveCount: 0, filterNote: '' };
 
   onProgress?.(20);
@@ -100,6 +109,26 @@ export async function saveVault({ filterState, folderName, skipDupes, closeTabs,
     skippedActiveCount,
     filterNote: filterState.hasFilters() ? ` (${filterState.filters.join(', ')})` : '',
   };
+}
+
+export async function saveSelectedVaultTabs(tabs) {
+  const candidates = uniqueVaultTabs(tabs);
+  const outcomes = new Map(tabs.map(tab => [tab.id, 'duplicate']));
+  if (!candidates.length) return outcomes;
+
+  let folder;
+  try {
+    folder = await BookmarkService.createFolder('1', formatVaultDate());
+  } catch {
+    for (const tab of candidates) outcomes.set(tab.id, 'failed');
+    return outcomes;
+  }
+
+  const results = await Promise.allSettled(createFlatBookmarks(candidates, candidates.map(smartTitle), folder.id));
+  results.forEach((result, index) => {
+    outcomes.set(candidates[index].id, result.status === 'fulfilled' ? 'saved' : 'failed');
+  });
+  return outcomes;
 }
 
 export function focusTab(tab) {

@@ -2,7 +2,6 @@
 // popup/panels/manager.js
 // =============================================================
 
-import { createFilterState } from '../../core/filters.js';
 import { windowHueForId } from '../../core/windows.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
@@ -17,7 +16,7 @@ import {
   getManagerModel, mergeWindowsInto, moveTabsToNewWindow, sortedRoots,
 } from '../usecases/manage-tabs.js';
 
-const _filter = createFilterState();
+let _filter;
 let _hostOnly = false;
 let _selectedWindows = new Set();
 
@@ -295,24 +294,30 @@ async function newWindow() {
   });
 }
 
-export function init() {
+export function init(filterState) {
+  _filter = filterState;
   const hint  = document.getElementById('closerFilterHint');
   const badge = document.getElementById('closerFilterBadge');
   const label = document.getElementById('closerListLabel');
 
-  createDomainFilter({
+  const domainFilter = createDomainFilter({
     tagsEl: document.getElementById('closerDomainTags'),
     inputEl: document.getElementById('closerDomainInput'),
     addBtn: document.getElementById('closerAddDomainBtn'),
     filterState: _filter,
     onChange: () => {
-      const hasFilter = _filter.hasFilters();
-      hint.style.display = hasFilter ? '' : 'none';
-      badge.style.display = hasFilter ? '' : 'none';
-      if (label) label.textContent = hasFilter ? 'Matched tabs' : 'All tabs';
+      syncFilter();
       render();
     },
   });
+
+  function syncFilter() {
+    domainFilter.render();
+    const hasFilter = _filter.hasFilters();
+    hint.style.display = hasFilter ? '' : 'none';
+    badge.style.display = hasFilter ? '' : 'none';
+    if (label) label.textContent = hasFilter ? 'Matched tabs' : 'All tabs';
+  }
 
   document.getElementById('closerHostOnlyToggle').addEventListener('change', e => {
     _hostOnly = e.target.checked;
@@ -321,5 +326,8 @@ export function init() {
 
   document.getElementById('btnCloserCloseAll').addEventListener('click', closeAll);
   document.getElementById('btnNewWindow').addEventListener('click', newWindow);
-  PanelHooks['closer'] = render;
+  PanelHooks['closer'] = tabsPromise => {
+    syncFilter();
+    return render(tabsPromise);
+  };
 }
