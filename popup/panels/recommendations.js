@@ -4,6 +4,7 @@ import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations 
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
+import { markActiveTab } from '../ui/tab-row.js';
 import { showToast } from '../ui/toast.js';
 
 async function jumpToTab(id) {
@@ -41,6 +42,7 @@ function buildChildren(item, expanded) {
       meta.title = accessTime.format(child.lastAccessed);
     }
     meta.textContent = `${child.host} · ${lastActive}`;
+    markActiveTab(child, entry, meta);
     entry.append(jump, meta);
     list.appendChild(entry);
   }

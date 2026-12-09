@@ -23,6 +23,16 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   return makeImg(favIconUrl, fallback);
 }
 
+export function markActiveTab(tab, row, subtitle) {
+  if (!tab.active) return;
+  row.classList.add('active-tab');
+  const label = document.createElement('small');
+  label.className = 'active-tab-label';
+  label.textContent = 'Active';
+  label.title = 'Active in this window';
+  subtitle.prepend(label, ' ');
+}
+
 export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset' } = {}) {
   const row = document.createElement('div');
   row.className = `${classPrefix}-tab-row`;
@@ -40,6 +50,7 @@ export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset'
   metaTitle.title = tab.title || fullUrl; metaTitle.textContent = tab.title || displayUrl;
   const metaUrl   = document.createElement('div'); metaUrl.className = 'tab-meta-url';
   metaUrl.title = fullUrl; metaUrl.textContent = displayUrl;
+  markActiveTab(tab, row, metaUrl);
   meta.append(metaTitle, metaUrl);
 
   const focusBtn     = document.createElement('button');

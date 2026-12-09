@@ -2,6 +2,7 @@
 // popup/panels/dedup.js
 // =============================================================
 
+import { duplicateKey } from '../../core/duplicates.js';
 import { createFilterState } from '../../core/filters.js';
 import { StorageService } from '../../core/storage.js';
 import { buildWindowContext } from '../../core/windows.js';
@@ -16,6 +17,7 @@ import {
 } from '../usecases/dedupe-tabs.js';
 
 const _filter = createFilterState();
+const _expandedGroups = new Set();
 let _snapshot;
 let _keepNewest = true;
 let _visibleGroups = [];
@@ -42,12 +44,22 @@ function render() {
   badge.textContent = groups.length;
   btnClose.disabled = false;
   list.innerHTML = '';
-  groups.forEach(tabs => list.appendChild(buildExpandableGroup({
+  for (const tabs of groups) list.appendChild(buildDuplicateGroup(tabs, windowNames));
+}
+
+function buildDuplicateGroup(tabs, windowNames) {
+  const key = duplicateKey(tabs[0]);
+  return buildExpandableGroup({
     classPrefix: 'dedup',
     tabs,
     windowNames,
     removeGroupWhenSingle: true,
     onFocus: focusTab,
+    initiallyExpanded: _expandedGroups.has(key),
+    onExpandedChange: expanded => {
+      if (expanded) _expandedGroups.add(key);
+      else _expandedGroups.delete(key);
+    },
     headerActions: [{
       label: '✕',
       className: 'close-tab-btn',
@@ -72,7 +84,7 @@ function render() {
         await _snapshot.refresh();
       },
     }],
-  })));
+  });
 }
 
 async function closeAll() {

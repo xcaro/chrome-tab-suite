@@ -425,6 +425,16 @@ body.light-mode .window-block .manager-tab-row:hover { background: hsla(var(--w-
 .dedup-tab-row:hover .focus-btn,
 .manager-tab-row:hover .focus-btn { opacity: 1; }
 
+.active-tab {
+  background-color: var(--accent-bg);
+  box-shadow: inset 3px 0 var(--accent-dim);
+}
+.active-tab-label {
+  color: var(--accent);
+  font: 700 10px Arial, sans-serif;
+}
+body.light-mode .active-tab-label { color: #785819; }
+
 .tab-meta { flex: 1; min-width: 0; }
 .tab-meta-title {
   font-size: 11px; font-weight: 500; color: var(--text);

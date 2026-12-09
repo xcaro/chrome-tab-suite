@@ -135,7 +135,7 @@ test('search disclosures include only direct open children and never expand the 
     snapshots: [tabs, tabs, tabs, tabs], create: async () => ({ id: 'saved' }),
   });
   const [row] = await scanRecommendations(createFilterState(['google.com.vn']));
-  assert.deepEqual(row.children.map(child => child.id), [2, 3, 6]);
+  assert.deepEqual(row.children.map(child => [child.id, child.active]), [[2, true], [3, false], [6, false]]);
   assert.equal(row.children[0].host, 'example.com');
   assert.equal(row.children[2].lastAccessed, null);
   assert.equal((await closeRecommendedTabs([row])).closed, 1);

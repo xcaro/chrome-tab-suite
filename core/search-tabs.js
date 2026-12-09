@@ -32,7 +32,9 @@ export function getSearchTabChildren(tabs, candidates, now) {
     const accessed = tab.lastAccessed;
     const lastAccessed = Number.isFinite(accessed) && accessed > 0 && accessed <= now ? accessed : null;
     if (!children.has(parent.id)) children.set(parent.id, []);
-    children.get(parent.id).push({ id: tab.id, title: tab.title || url.href, host: url.hostname, lastAccessed });
+    children.get(parent.id).push({
+      id: tab.id, title: tab.title || url.href, host: url.hostname, lastAccessed, active: Boolean(tab.active),
+    });
   }
 
   for (const [id, list] of children) {
