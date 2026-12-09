@@ -12,15 +12,11 @@ function tab(id, fields = {}) {
   return { id, url: `https://example.com/${id}`, lastAccessed: now - 96 * DAY_MS, ...fields };
 }
 
-function mockChrome(t, { snapshots, remove = async () => {}, create, keepNewest = false }) {
+function mockChrome(t, { snapshots, remove = async () => {}, create }) {
   const removed = [];
   const queries = [];
 
   globalThis.chrome = {
-    storage: { local: { get: async defaults => {
-      assert.deepEqual(defaults, { keepNewest: true });
-      return { keepNewest };
-    } } },
     tabs: {
       query: async options => {
         assert.deepEqual(options, {});
@@ -47,7 +43,7 @@ async function scan(filter = createFilterState()) {
   return items.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
 }
 
-test('Manager domain and path filters are applied after grouping tabs from every window', async t => {
+test('Manager domain and path filters are applied to recommendations across windows', async t => {
   const tabs = [
     tab(1, { url: docs, windowId: 1 }),
     tab(2, { url: docs, windowId: 2, index: 3 }),
@@ -55,21 +51,16 @@ test('Manager domain and path filters are applied after grouping tabs from every
     tab(4, { url: 'https://unrelated.test/docs/guide' }),
     tab(5, { url: 'https://example.com/docs/unique', windowId: 1, index: 6 }),
   ];
-  mockChrome(t, { snapshots: [tabs, tabs, tabs] });
+  mockChrome(t, { snapshots: [tabs, tabs] });
 
   const filter = createFilterState(['example.com', 'docs']);
   const rows = await scanRecommendations(filter);
   assert.deepEqual(rows.map(({ id, reasonCode, windowLabel, tabPosition }) => [id, reasonCode, windowLabel, tabPosition]), [
-    [5, 'stale', 'WINDOW 1', 7], [2, 'duplicate', 'WINDOW 2', 4],
+    [1, 'stale', 'WINDOW 1', null], [2, 'stale', 'WINDOW 2', 4], [5, 'stale', 'WINDOW 1', 7],
   ]);
   const selected = rows.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
 
-  // Model a view that also hides the keeper's window. Equal normalized URLs
-  // have the same domain and path, so those tokens alone cannot hide one copy.
-  const filterTabs = filter.filterTabs.bind(filter);
-  filter.filterTabs = items => filterTabs(items).filter(item => item.id !== 1);
-  assert.deepEqual(await scan(filter), selected);
-  assert.deepEqual(await closeRecommendedTabs(selected), { closed: 2, skipped: 0, failed: 0 });
+  assert.deepEqual(await closeRecommendedTabs(selected), { closed: 3, skipped: 0, failed: 0 });
 });
 
 test('close revalidates the exact selection and reports closed, skipped, and failed tabs', async t => {
@@ -91,20 +82,20 @@ test('close revalidates the exact selection and reports closed, skipped, and fai
     remove: async id => { if (id === 9) throw new Error('Chrome refused'); },
   });
   const confirmed = await scan();
-  assert.deepEqual(confirmed.map(item => item.id), [3, 4, 5, 6, 7, 8, 9, 2, 11]);
+  assert.deepEqual(confirmed.map(item => item.id), [2, 3, 4, 5, 6, 7, 8, 9, 11]);
 
-  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 1, skipped: 7, failed: 1 });
-  assert.deepEqual(removed, [7, 9]);
+  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 3, skipped: 5, failed: 1 });
+  assert.deepEqual(removed, [7, 8, 9, 11]);
 });
 
-test('a surviving duplicate is kept when the original keeper disappears', async t => {
+test('close honors every confirmed stale tab even when another copy disappears', async t => {
   const initial = [tab(1, { url: docs }), tab(2, { url: docs }), tab(3, { url: docs })];
   const { removed } = mockChrome(t, { snapshots: [initial, initial.slice(1)] });
   const confirmed = await scan();
-  assert.deepEqual(confirmed.map(item => item.id), [2, 3]);
+  assert.deepEqual(confirmed.map(item => item.id), [1, 2, 3]);
 
-  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 1, skipped: 1, failed: 0 });
-  assert.deepEqual(removed, [3]);
+  assert.deepEqual(await closeRecommendedTabs(confirmed), { closed: 2, skipped: 1, failed: 0 });
+  assert.deepEqual(removed, [2, 3]);
 });
 
 test('close skips a tab with a pending navigation to a different URL', async t => {

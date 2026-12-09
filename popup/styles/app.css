@@ -500,7 +500,6 @@ body.light-mode .recommendation-reason { color: var(--reason-color-light, var(--
 #recommendationsList > [data-priority="1"] { --reason-color-dark: #ff8585; --reason-color-light: #a3222b; }
 #recommendationsList > [data-priority="2"] { --reason-color-dark: #ffad7a; --reason-color-light: #9a3e0d; }
 #recommendationsList > [data-priority="3"] { --reason-color-dark: #f4cf69; --reason-color-light: #785500; }
-#recommendationsList > [data-priority="4"] { --reason-color-dark: #b3b3b3; --reason-color-light: #595959; }
 .recommendations-status { color: var(--muted); font-size: 11px; line-height: 1.45; }
 .recommendations-status p + p:not(:empty) { margin-top: 2px; }
 .recommendations-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }

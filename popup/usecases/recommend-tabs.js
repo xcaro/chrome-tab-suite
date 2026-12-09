@@ -1,20 +1,12 @@
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
-import { StorageService } from '../../core/storage.js';
 import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
 import { buildWindowContext } from '../../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
-async function scanAll(snapshotTabs) {
-  const [keepNewest, tabs] = await Promise.all([
-    StorageService.isEnabled('keepNewest', true),
-    snapshotTabs ?? TabsService.all(),
-  ]);
-  return { tabs, keepNewest, ...getRecommendations(tabs, { keepNewest }) };
-}
-
 export async function scanRecommendations(filterState, snapshotTabs) {
-  const { tabs, recommendations } = await scanAll(snapshotTabs);
+  const tabs = snapshotTabs ?? await TabsService.all();
+  const recommendations = getRecommendations(tabs);
   const visible = filterState.hasFilters() ? filterState.filterTabs(recommendations) : recommendations;
   if (!visible.length) return visible;
 
@@ -31,7 +23,8 @@ export async function scanRecommendations(filterState, snapshotTabs) {
 }
 
 async function revalidate(confirmed) {
-  const { tabs, keepNewest, recommendations, duplicateGroups } = await scanAll();
+  const tabs = await TabsService.all();
+  const recommendations = getRecommendations(tabs);
   const selection = new Map(confirmed.map(item => [item.id, item]));
   const candidates = new Map(recommendations.map(item => [item.id, item]));
   const eligible = new Map();
@@ -42,12 +35,6 @@ async function revalidate(confirmed) {
     if (!item || !candidate || !matchesRecommendation(candidate, item)) continue;
     if (hasPendingNavigation(tab)) continue;
     eligible.set(tab.id, tab);
-  }
-
-  for (const group of duplicateGroups) {
-    if (group.every(tab => eligible.has(tab.id))) {
-      eligible.delete(group.at(keepNewest ? -1 : 0).id);
-    }
   }
 
   return eligible;

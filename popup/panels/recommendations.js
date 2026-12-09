@@ -42,7 +42,7 @@ function buildRow(item, checked, { onChange, onClose }) {
   const reason = document.createElement('span');
   reason.className = 'recommendation-reason';
   reason.dataset.priority = item.priority;
-  reason.textContent = item.reasonCode === 'duplicate' ? item.reason : `${item.tier} · ${item.reason}`;
+  reason.textContent = `${item.tier} · ${item.reason}`;
   details.appendChild(reason);
   if (location) details.append(` · ${location}`);
   checkbox.setAttribute('aria-describedby', details.id);
@@ -88,7 +88,6 @@ function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed,
 export function init(filterState, snapshot) {
   const list = document.getElementById('recommendationsList');
   const refresh = document.getElementById('recommendationsRefresh');
-  const selectDuplicates = document.getElementById('recommendationsSelectDuplicates');
   const close = document.getElementById('recommendationsClose');
   const save = document.getElementById('recommendationsSave');
   const count = document.getElementById('recommendationsSelection');
@@ -101,7 +100,6 @@ export function init(filterState, snapshot) {
   const selected = new Map();
   const checkboxes = new Map();
   const expandedTiers = new Set();
-  let candidates = [];
   let pending = null;
   let working = false;
   let scanVersion = 0;
@@ -119,14 +117,10 @@ export function init(filterState, snapshot) {
     count.textContent = `${selected.size} selected`;
     refresh.disabled = working;
     close.disabled = save.disabled = working || !selected.size;
-    selectDuplicates.disabled = working || !candidates.some(item =>
-      item.reasonCode === 'duplicate' && !selected.has(item.id)
-    );
     list.inert = working;
   }
 
   function showCandidates(next, emptyTitle) {
-    candidates = next;
     const visible = new Map(next.map(item => [item.id, item]));
     for (const [id, item] of selected) {
       if (!visible.has(id) || !matchesRecommendation(visible.get(id), item)) selected.delete(id);
@@ -253,15 +247,6 @@ export function init(filterState, snapshot) {
   });
 
   refresh.addEventListener('click', () => snapshot.refresh());
-  selectDuplicates.addEventListener('click', () => {
-    for (const item of candidates) {
-      if (item.reasonCode !== 'duplicate') continue;
-      selected.set(item.id, item);
-      const checkbox = checkboxes.get(item.id);
-      if (checkbox) checkbox.checked = true;
-    }
-    updateControls();
-  });
   close.addEventListener('click', () => requestConfirmation());
   save.addEventListener('click', () => requestConfirmation({ saveFirst: true }));
   return render;

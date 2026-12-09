@@ -34,7 +34,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 
 ### Recommendations
 
-- Reviews duplicate and inactive tabs before closing a confirmed selection.
+- Reviews inactive tabs by last access: Review (7+ days), Stale (30+ days), and Very stale (90+ days). Active and pinned tabs are excluded.
 - Can save selected tabs to Vault before closing.
 - Inactivity recommendations use the last-access timestamp available in Chrome 121 and later.
 
