@@ -44,7 +44,10 @@ async function renderMatchList() {
 
   if (!_filter.hasFilters()) { section.style.display = 'none'; return; }
 
-  const matched = await previewVaultTabs(_filter);
+  const matched = await previewVaultTabs(_filter, {
+    skipPinned: document.getElementById('skipPinned').checked,
+    skipDupes: document.getElementById('skipDupes').checked,
+  });
   section.style.display = '';
   badge.textContent = matched.length;
   list.innerHTML = '';
@@ -85,16 +88,18 @@ async function save() {
 
     if (!result.savedCount) {
       setProgress(0);
-      showToast('No valid tabs to save', 'error');
+      showToast(result.saveFailed ? `Could not save ${result.saveFailed} tab(s)` : 'No valid tabs to save', 'error');
       return;
     }
 
-    if (result.skippedActiveCount) {
-      showToast(`Saved ${result.savedCount} tabs — 1 tab kept open (active)`, 'info');
-    }
-
     await GlobalStats.refresh();
-    showToast(`Saved ${result.savedCount} tabs to "${folderName}"${result.filterNote}`);
+    const notes = [`Saved ${result.savedCount} tabs to "${folderName}"${result.filterNote}`];
+    if (result.saveFailed) notes.push(`${result.saveFailed} failed to save`);
+    if (result.closure) {
+      const { closed, skipped, failed } = result.closure;
+      notes.push(`${closed} closed`, `${skipped} kept open`, `${failed} failed to close`);
+    }
+    showToast(notes.join(' · '), result.saveFailed || result.closure?.failed ? 'info' : 'success');
     setTimeout(() => setProgress(0), 1500);
   } catch (err) {
     showToast('Error: ' + err.message, 'error');
@@ -117,5 +122,8 @@ export function init() {
   });
 
   document.getElementById('saveBtn').addEventListener('click', save);
+  for (const id of ['skipDupes', 'skipPinned']) {
+    document.getElementById(id).addEventListener('change', renderMatchList);
+  }
   PanelHooks['vault'] = renderMatchList;
 }

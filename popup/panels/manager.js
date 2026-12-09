@@ -9,6 +9,7 @@ import { renderEmptyState } from '../ui/empty-state.js';
 import { buildTabRow } from '../ui/tab-row.js';
 import { PanelHooks } from '../ui/nav.js';
 import { GlobalStats } from '../ui/stats.js';
+import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import {
@@ -18,6 +19,7 @@ import {
 
 let _filter;
 let _hostOnly = false;
+let _visibleTabs = [];
 const _selectedWindows = new Set();
 const _expandedRoots = new Set();
 
@@ -69,10 +71,9 @@ async function mergeWindowsFromButton(btn) {
 
   await withButtonLock(btn, async () => {
     try {
-      const moved = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
-      const targetLabel = btn.textContent.replace(/^.*\binto\s+/, '').trim() || 'target window';
+      const result = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
       _selectedWindows.clear();
-      showToast(`Merged ${moved} tab(s) into ${targetLabel}`);
+      showActionResult(result);
       await render();
       await GlobalStats.refresh();
     } catch (err) {
@@ -142,8 +143,9 @@ function closeRowAction(tab) {
   return {
     label: '✕', className: 'close-tab-btn', title: 'Close this tab',
     onClick: async ({ removeTabRow } = {}) => {
-      await closeTabBestEffort(tab.id);
-      removeTabRow?.();
+      const result = await closeTabBestEffort(tab);
+      if (result.closed) removeTabRow?.();
+      showActionResult(result);
       await render();
       await GlobalStats.refresh();
     },
@@ -159,8 +161,7 @@ function makeGroupActions(root, tabs) {
       title: `Move "${root}" tabs to new window`,
       onClick: async () => {
         try {
-          await moveTabsToNewWindow(tabs);
-          showToast(`Moved ${tabs.length} "${root}" tab(s) to new window`);
+          showActionResult(await moveTabsToNewWindow(tabs));
           await render();
           await GlobalStats.refresh();
         } catch (err) {
@@ -175,8 +176,7 @@ function makeGroupActions(root, tabs) {
     className: 'tab-group-btn',
     title: `Close all "${root}" tabs`,
     onClick: async () => {
-      const toClose = await closeDomainGroup(tabs);
-      showToast(`Closed ${toClose.length} "${root}" tab(s)`);
+      showActionResult(await closeDomainGroup(tabs));
       await render();
       await GlobalStats.refresh();
     },
@@ -242,6 +242,7 @@ async function renderFiltered(allTabs, list, badge, btnAll, btnNewWindow) {
     tabsPromise: Promise.resolve(allTabs),
   });
 
+  _visibleTabs = visibleTabs;
   if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No matching tabs');
 
   badge.style.display = '';
@@ -276,34 +277,23 @@ async function render(tabsPromise) {
   else await renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowNames);
 }
 
-async function getTargetTabs() {
-  const { visibleTabs } = await getManagerModel({
-    filterState: _filter,
-    hostOnly: _hostOnly,
-    selectedWindowIds: _selectedWindows,
-  });
-  return visibleTabs.length ? visibleTabs : null;
-}
-
 async function closeAll() {
   await withButtonLock('btnCloserCloseAll', async () => {
-    const tabs = await getTargetTabs();
-    if (!tabs) return;
-    const ids = tabs.map(t => t.id);
-    await closeTabsBestEffort(ids);
-    showToast(`Closed ${tabs.length} tab(s)`);
-    await render();
-    await GlobalStats.refresh();
+    try {
+      showActionResult(await closeTabsBestEffort(_visibleTabs));
+      await render();
+      await GlobalStats.refresh();
+    } catch (err) {
+      showToast('Could not close tabs: ' + err.message, 'error');
+    }
   });
 }
 
 async function newWindow() {
   await withButtonLock('btnNewWindow', async () => {
-    const tabs = await getTargetTabs();
-    if (!tabs) return;
+    if (!_visibleTabs.length) return;
     try {
-      await moveTabsToNewWindow(tabs);
-      showToast(`Moved ${tabs.length} tab(s)`);
+      showActionResult(await moveTabsToNewWindow(_visibleTabs));
       await render();
       await GlobalStats.refresh();
     } catch (err) {

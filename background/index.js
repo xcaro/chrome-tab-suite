@@ -1,18 +1,13 @@
 // =============================================================
 // background/index.js — Service Worker Entry Point
-// Import features to register them, then start all.
-// To add a new background feature: just import it here.
 // =============================================================
 
-import { Registry }       from './registry.js';
 import { StorageService } from '../core/storage.js';
+import { registerAutoDedup } from './features/auto-dedup.js';
+import { registerBadge } from './features/badge.js';
 
-// ── Register features ────────────────────────────────────────
-import './features/auto-dedup.js';
-import './features/badge.js';
-
-// ── Boot ─────────────────────────────────────────────────────
-Registry.startAll();
+registerAutoDedup();
+registerBadge();
 
 // ── UI Mode ──────────────────────────────────────────────────
 // Cache uiMode in memory so action.onClicked can read it synchronously.

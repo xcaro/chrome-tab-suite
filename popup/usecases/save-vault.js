@@ -1,19 +1,15 @@
-// =============================================================
-// popup/usecases/save-vault.js
-// =============================================================
-
 import { BookmarkService } from '../../core/bookmarks.js';
+import { closeMatchingTabs } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
-import { resolveAllTitles, smartTitle } from '../../core/titles.js';
-import { isHttpTab, normalizeUrl, parseDomainLevels } from '../../core/urls.js';
+import { smartTitle } from '../../core/titles.js';
+import { normalizeUrl, parseDomainLevels } from '../../core/urls.js';
 
 export function formatVaultDate(d = new Date()) {
   return `Tabs - ${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
 }
 
-export async function previewVaultTabs(filterState) {
-  const allTabs = await TabsService.all();
-  return filterState.filterTabs(allTabs);
+export async function previewVaultTabs(filterState, { skipPinned = false, skipDupes = false } = {}) {
+  return collectTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
 }
 
 function uniqueVaultTabs(tabs) {
@@ -27,108 +23,96 @@ function uniqueVaultTabs(tabs) {
 }
 
 function collectTabs(allTabs, { filterState, skipPinned, skipDupes }) {
-  let tabs = allTabs;
-  if (skipPinned) tabs = tabs.filter(t => !t.pinned);
-  tabs = tabs.filter(isHttpTab);
-  if (filterState.hasFilters()) tabs = filterState.filterTabs(tabs);
-  return skipDupes ? uniqueVaultTabs(tabs) : tabs;
+  const eligible = allTabs.filter(tab => !tab.incognito && (!skipPinned || !tab.pinned));
+  const matching = filterState.filterTabs(eligible);
+  return skipDupes ? uniqueVaultTabs(matching) : matching;
 }
 
-function createFlatBookmarks(tabs, titles, parentId, onSaved) {
-  return tabs.map(async (tab, index) => {
-    const title = await titles[index];
-    await BookmarkService.createBookmark(parentId, title, tab.url);
-    onSaved?.();
-  });
-}
+async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = false, onProgress }) {
+  const outcomes = new Map(tabs.map(tab => [tab.id, tab.incognito ? 'private' : 'duplicate']));
+  const eligible = tabs.filter(tab => !tab.incognito);
+  const candidates = skipDupes ? uniqueVaultTabs(eligible) : eligible;
+  for (const tab of candidates) outcomes.set(tab.id, 'failed');
+  if (!candidates.length) return outcomes;
 
-async function saveTabs(tabs, titles, parentId, { grouped, onProgress }) {
-  const total = tabs.length;
-  let done = 0;
-  const tick = () => onProgress?.(50 + Math.round((++done / total) * 45));
-
-  if (!grouped) {
-    await Promise.all(createFlatBookmarks(tabs, titles, parentId, tick));
-    return;
-  }
-
-  const tree = new Map();
-  tabs.forEach((tab, i) => {
-    let host = '';
-    try { host = new URL(tab.url).hostname.replace(/^www\./, ''); } catch { return; }
-    const { root, sub } = parseDomainLevels(host);
-    if (!tree.has(root)) tree.set(root, new Map());
-    const sm = tree.get(root);
-    const key = sub || '_direct';
-    if (!sm.has(key)) sm.set(key, []);
-    sm.get(key).push({ tab, title: titles[i] });
-  });
-
-  for (const root of [...tree.keys()].sort()) {
-    const sm = tree.get(root);
-    const rf = await BookmarkService.createFolder(parentId, root);
-    const keys = [...sm.keys()].sort((a, b) =>
-      a === '_direct' ? -1 : b === '_direct' ? 1 : a.localeCompare(b)
-    );
-    await Promise.all(keys.map(async key => {
-      const items = sm.get(key);
-      const target = key === '_direct' ? rf.id
-        : (await BookmarkService.createFolder(rf.id, key)).id;
-      await Promise.all(items.map(({ tab, title }) =>
-        BookmarkService.createBookmark(target, title, tab.url).then(tick)
-      ));
+  let finished = 0;
+  async function writeTabs(items, parentId) {
+    await Promise.all(items.map(async tab => {
+      try {
+        await BookmarkService.createBookmark(parentId, await smartTitle(tab), tab.url);
+        outcomes.set(tab.id, 'saved');
+      } catch {
+        // Preserve the failed result for this tab and wait for the other writes.
+      } finally {
+        onProgress?.(50 + Math.round((++finished / candidates.length) * 45));
+      }
     }));
   }
-}
-
-export async function saveVault({ filterState, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
-  const tabs = collectTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
-  if (!tabs.length) return { savedCount: 0, skippedActiveCount: 0, filterNote: '' };
-
-  onProgress?.(20);
-  const titles = await resolveAllTitles(tabs);
-  onProgress?.(40);
-
-  const root = await BookmarkService.createFolder('1', folderName);
-  const grouped = !filterState.hasFilters();
-  onProgress?.(50);
-
-  await saveTabs(tabs, titles, root.id, { grouped, onProgress });
-  onProgress?.(100);
-
-  let skippedActiveCount = 0;
-  if (closeTabs) {
-    const cur = await TabsService.activeInCurrentWindow();
-    const toClose = tabs.map(t => t.id).filter(id => id !== cur?.id);
-    skippedActiveCount = tabs.length - toClose.length;
-    if (toClose.length) await TabsService.close(toClose);
-  }
-
-  return {
-    savedCount: tabs.length,
-    skippedActiveCount,
-    filterNote: filterState.hasFilters() ? ` (${filterState.filters.join(', ')})` : '',
-  };
-}
-
-export async function saveSelectedVaultTabs(tabs) {
-  const candidates = uniqueVaultTabs(tabs);
-  const outcomes = new Map(tabs.map(tab => [tab.id, 'duplicate']));
-  if (!candidates.length) return outcomes;
 
   let folder;
   try {
-    folder = await BookmarkService.createFolder('1', formatVaultDate());
+    folder = await BookmarkService.createFolder('1', folderName);
   } catch {
-    for (const tab of candidates) outcomes.set(tab.id, 'failed');
     return outcomes;
   }
 
-  const results = await Promise.allSettled(createFlatBookmarks(candidates, candidates.map(smartTitle), folder.id));
-  results.forEach((result, index) => {
-    outcomes.set(candidates[index].id, result.status === 'fulfilled' ? 'saved' : 'failed');
-  });
+  if (!grouped) {
+    await writeTabs(candidates, folder.id);
+    return outcomes;
+  }
+
+  const tree = new Map();
+  for (const tab of candidates) {
+    const { root, sub } = parseDomainLevels(new URL(tab.url).hostname);
+    if (!tree.has(root)) tree.set(root, new Map());
+    const subdomains = tree.get(root);
+    if (!subdomains.has(sub)) subdomains.set(sub, []);
+    subdomains.get(sub).push(tab);
+  }
+
+  for (const root of [...tree.keys()].sort()) {
+    let domainFolder;
+    try {
+      domainFolder = await BookmarkService.createFolder(folder.id, root);
+    } catch {
+      continue;
+    }
+    const subdomains = tree.get(root);
+    if (subdomains.has(null)) await writeTabs(subdomains.get(null), domainFolder.id);
+    for (const sub of [...subdomains.keys()].filter(Boolean).sort()) {
+      let target;
+      try {
+        target = await BookmarkService.createFolder(domainFolder.id, sub);
+      } catch {
+        continue;
+      }
+      await writeTabs(subdomains.get(sub), target.id);
+    }
+  }
   return outcomes;
+}
+
+export async function saveVault({ filterState, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
+  const tabs = await previewVaultTabs(filterState, { skipPinned, skipDupes });
+  const filterNote = filterState.hasFilters() ? ` (${filterState.filters.join(', ')})` : '';
+  const outcomes = await saveBookmarks(tabs, { folderName, grouped: !filterState.hasFilters(), onProgress });
+  const saved = tabs.filter(tab => outcomes.get(tab.id) === 'saved');
+  let closure;
+
+  if (closeTabs && saved.length) {
+    try {
+      closure = await closeMatchingTabs(saved, { protect: tab => tab.active || tab.pinned });
+    } catch {
+      closure = { closed: 0, skipped: saved.length, failed: 0 };
+    }
+  }
+  onProgress?.(100);
+
+  return { savedCount: saved.length, saveFailed: tabs.length - saved.length, closure, filterNote };
+}
+
+export function saveSelectedVaultTabs(tabs) {
+  return saveBookmarks(tabs, { folderName: formatVaultDate(), skipDupes: true });
 }
 
 export function focusTab(tab) {

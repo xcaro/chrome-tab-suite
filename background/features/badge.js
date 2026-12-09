@@ -4,7 +4,7 @@
 // Clears the badge automatically when there are no duplicates.
 // =============================================================
 
-import { Registry } from '../registry.js';
+import { getBackgroundPreferences } from '../preferences.js';
 import { countDuplicateGroups } from '../../core/duplicates.js';
 import { TabsService } from '../../core/tabs.js';
 
@@ -13,6 +13,8 @@ const BADGE_COLOR = '#E0462A';
 // Count URL groups that have 2+ tabs → number of "duplicate groups"
 async function updateBadge() {
   try {
+    const { enabledFeatures } = await getBackgroundPreferences();
+    if (enabledFeatures.badge === false) return;
     const allTabs = await TabsService.all();
     const dupGroups = countDuplicateGroups(allTabs);
 
@@ -57,15 +59,10 @@ function onCreated()  { scheduleUpdate(); }
 function onRemoved()  { scheduleUpdate(); }
 function onReplaced() { scheduleUpdate(); }
 
-Registry.register({
-  id:             'badge',
-  defaultEnabled: true,
-
-  init() {
-    updateBadge(); // paint immediately on startup
-    chrome.tabs.onUpdated.addListener(onUpdated);
-    chrome.tabs.onCreated.addListener(onCreated);
-    chrome.tabs.onRemoved.addListener(onRemoved);
-    chrome.tabs.onReplaced.addListener(onReplaced);
-  },
-});
+export function registerBadge() {
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  chrome.tabs.onCreated.addListener(onCreated);
+  chrome.tabs.onRemoved.addListener(onRemoved);
+  chrome.tabs.onReplaced.addListener(onReplaced);
+  updateBadge();
+}

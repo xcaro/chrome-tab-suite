@@ -11,15 +11,17 @@ import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { PanelHooks } from '../ui/nav.js';
 import { GlobalStats } from '../ui/stats.js';
-import { setToggleLabel } from '../ui/toggles.js';
+import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { closeDuplicateGroups, closeTabBestEffort, focusTab, scanDuplicates } from '../usecases/dedupe-tabs.js';
 
 const _filter = createFilterState();
 let _keepNewest = true;
+let _visibleGroups = [];
 
 async function render(cached) {
   const { allTabs, groups } = cached ?? await scanDuplicates(_filter);
+  _visibleGroups = groups;
   const list = document.getElementById('dupList');
   const badge = document.getElementById('dupBadge');
   const btnClose = document.getElementById('btnDedupeClose');
@@ -48,8 +50,9 @@ async function render(cached) {
       className: 'close-tab-btn',
       title: 'Close this tab',
       onClick: async ({ removeTabRow }) => {
-        await closeTabBestEffort(tab.id);
-        removeTabRow();
+        const result = await closeTabBestEffort(tab);
+        if (result.closed) removeTabRow();
+        showActionResult(result);
         await render();
         await GlobalStats.refresh();
       },
@@ -60,16 +63,13 @@ async function render(cached) {
 
 async function closeAll() {
   await withButtonLock('btnDedupeClose', async () => {
-    const scanned = await scanDuplicates(_filter);
-    const { groups } = scanned;
-    if (!groups.length) return;
-
-    const toClose = await closeDuplicateGroups(groups, { keepNewest: _keepNewest });
-    if (!toClose.length) return;
-
-    showToast(`Closed ${toClose.length} duplicate tab(s)`);
-    await render();
-    await GlobalStats.refresh();
+    try {
+      showActionResult(await closeDuplicateGroups(_visibleGroups, { keepNewest: _keepNewest }));
+      await render();
+      await GlobalStats.refresh();
+    } catch (err) {
+      showToast('Could not close duplicate tabs: ' + err.message, 'error');
+    }
   });
 }
 

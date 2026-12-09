@@ -27,7 +27,7 @@ export function buildExpandableGroup({
 
   titleEl.title = titleEl.textContent = title ?? tabs[0]?.title ?? '';
   countEl.textContent = countLabel;
-  header.append(buildFavicon(tabs.find(t => t.favIconUrl)?.favIconUrl ?? null, { classPrefix }), titleEl, countEl);
+  header.append(buildFavicon(tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl ?? null, { classPrefix }), titleEl, countEl);
 
   for (const action of headerActions) {
     const btn = document.createElement('button');

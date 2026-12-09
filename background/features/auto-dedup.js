@@ -1,74 +1,43 @@
-// =============================================================
-// background/features/auto-dedup.js — Auto Tab Deduplicator
-// =============================================================
-
-import { Registry } from '../registry.js';
-import { StorageService } from '../../core/storage.js';
+import { duplicateKey, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
+import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
-import { isProcessableUrl } from '../../core/urls.js';
-import { getDuplicateTabsForUrl } from '../../core/duplicates.js';
+import { getBackgroundPreferences } from '../preferences.js';
 
-const STORAGE_KEY = 'autoDetect';
-const KEEP_NEWEST_KEY = 'keepNewest';
+const pendingByKey = new Map();
 
-let _autoDetect = false;
-let _keepNewest = true;
-
-async function loadSettings() {
-  _autoDetect = await StorageService.isEnabled(STORAGE_KEY, false);
-  _keepNewest = await StorageService.isEnabled(KEEP_NEWEST_KEY, true);
+function isProtected(tab) {
+  return tab.active || tab.pinned;
 }
 
-function onStorageChanged(changes) {
-  if (STORAGE_KEY in changes) _autoDetect = changes[STORAGE_KEY].newValue;
-  if (KEEP_NEWEST_KEY in changes) _keepNewest = changes[KEEP_NEWEST_KEY].newValue;
+async function closeDuplicates(trigger, key) {
+  const settings = await getBackgroundPreferences();
+  if (!settings.autoDetect || settings.enabledFeatures.dedup === false) return;
+
+  const liveTabs = await TabsService.all();
+  const group = liveTabs.filter(tab => duplicateKey(tab) === key && !hasPendingNavigation(tab));
+  if (group.length < 2 || !group.some(tab => tab.id === trigger.id)) return;
+
+  const currentSettings = await getBackgroundPreferences();
+  if (!currentSettings.autoDetect || currentSettings.enabledFeatures.dedup === false) return;
+  const closeIds = new Set(getDuplicateTabIdsToClose([group], { keepNewest: currentSettings.keepNewest }));
+  await closeMatchingTabs(group.filter(tab => closeIds.has(tab.id)), { liveTabs, protect: isProtected });
 }
 
-const _processing = new Set();
-
-async function checkAndCloseDuplicate(newTabId, newTabUrl) {
-  if (!_autoDetect) return;
-  if (!isProcessableUrl(newTabUrl)) return;
-  if (_processing.has(newTabId)) return;
-
-  const allTabs = await TabsService.all();
-  const duplicates = getDuplicateTabsForUrl(allTabs, newTabId, newTabUrl);
-  if (!duplicates.length) return;
-
-  _processing.add(newTabId);
-  try {
-    if (_keepNewest) {
-      await TabsService.closeBestEffort(duplicates.map(t => t.id));
-      try { await TabsService.focus(newTabId); } catch { /* new tab may have been closed */ }
-    } else {
-      await TabsService.closeBestEffort(newTabId);
-      const oldest = duplicates.reduce((a, b) =>
-        (a.lastAccessed || 0) <= (b.lastAccessed || 0) ? a : b
-      );
-      try { await TabsService.focus(oldest); } catch { /* tab may have been closed */ }
-    }
-  } finally {
-    _processing.delete(newTabId);
-  }
+function schedule(tab) {
+  const key = duplicateKey(tab);
+  if (!key) return;
+  const work = (pendingByKey.get(key) ?? Promise.resolve())
+    .then(() => closeDuplicates(tab, key))
+    .catch(error => console.warn('Could not check for duplicate tabs', error));
+  pendingByKey.set(key, work);
+  return work.finally(() => {
+    if (pendingByKey.get(key) === work) pendingByKey.delete(key);
+  });
 }
 
-function onUpdated(tabId, changeInfo, tab) {
-  if (changeInfo.status !== 'complete' || !isProcessableUrl(tab.url)) return;
-  checkAndCloseDuplicate(tabId, tab.url);
+export function registerAutoDedup() {
+  chrome.tabs.onCreated.addListener(schedule);
+  chrome.tabs.onUpdated.addListener((_id, changeInfo, tab) => {
+    if (changeInfo.status === 'complete') return schedule(tab);
+  });
 }
-
-function onCreated(tab) {
-  if (isProcessableUrl(tab.url)) checkAndCloseDuplicate(tab.id, tab.url);
-}
-
-Registry.register({
-  id: 'dedup',
-  defaultEnabled: true,
-
-  async init() {
-    await loadSettings();
-    chrome.storage.onChanged.addListener(onStorageChanged);
-    chrome.tabs.onUpdated.addListener(onUpdated);
-    chrome.tabs.onCreated.addListener(onCreated);
-  },
-});

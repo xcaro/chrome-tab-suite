@@ -20,14 +20,7 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
     return img;
   };
 
-  let domain = null;
-  try { domain = new URL(favIconUrl).hostname; } catch { /* keep null */ }
-
-  const googleFallback = domain
-    ? () => makeImg(`https://www.google.com/s2/favicons?domain=${domain}&sz=16`, fallback)
-    : fallback;
-
-  return makeImg(favIconUrl, googleFallback);
+  return makeImg(favIconUrl, fallback);
 }
 
 export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset' } = {}) {
@@ -53,7 +46,7 @@ export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset'
   focusBtn.className = 'focus-btn'; focusBtn.title = 'Jump to tab'; focusBtn.textContent = '↗';
   focusBtn.addEventListener('click', async e => { e.stopPropagation(); await onFocus?.(tab); });
 
-  row.append(makeFavicon(tab.favIconUrl, { classPrefix }), meta, focusBtn);
+  row.append(makeFavicon(tab.incognito ? null : tab.favIconUrl, { classPrefix }), meta, focusBtn);
 
   for (const action of actions) {
     const { label, className, title = '' } = action;

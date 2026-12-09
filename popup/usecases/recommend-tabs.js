@@ -1,5 +1,6 @@
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
 import { StorageService } from '../../core/storage.js';
+import { closeMatchingTabs, hasPendingNavigation } from '../../core/tab-actions.js';
 import { TabsService } from '../../core/tabs.js';
 import { buildWindowContext } from '../../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
@@ -37,7 +38,7 @@ async function revalidate(confirmed) {
     const item = selection.get(tab.id);
     const candidate = candidates.get(tab.id);
     if (!item || !candidate || !matchesRecommendation(candidate, item)) continue;
-    if (tab.pendingUrl && tab.pendingUrl !== tab.url) continue;
+    if (hasPendingNavigation(tab)) continue;
     eligible.set(tab.id, tab);
   }
 
@@ -51,9 +52,9 @@ async function revalidate(confirmed) {
 }
 
 async function closeEligible(eligible, confirmedCount) {
-  const results = await Promise.allSettled([...eligible.keys()].map(id => TabsService.close(id)));
-  const closed = results.filter(result => result.status === 'fulfilled').length;
-  return { closed, skipped: confirmedCount - results.length, failed: results.length - closed };
+  const targets = [...eligible.values()];
+  const result = await closeMatchingTabs(targets, { liveTabs: targets });
+  return { ...result, skipped: result.skipped + confirmedCount - targets.length };
 }
 
 export async function closeRecommendedTabs(confirmed) {
@@ -63,7 +64,7 @@ export async function closeRecommendedTabs(confirmed) {
 
 export async function saveAndCloseRecommendedTabs(confirmed) {
   const eligible = await revalidate(confirmed);
-  const outcomes = await saveSelectedVaultTabs([...eligible.values()]);
+  const outcomes = await saveSelectedVaultTabs([...eligible.values()].filter(tab => !tab.incognito));
   const savedSelection = confirmed.filter(item => outcomes.get(item.id) === 'saved');
   const saveSkipped = [...outcomes.values()].filter(status => status === 'duplicate').length;
   const saveFailed = outcomes.size - savedSelection.length - saveSkipped;
