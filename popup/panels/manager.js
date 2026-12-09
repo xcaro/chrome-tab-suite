@@ -18,7 +18,8 @@ import {
 
 let _filter;
 let _hostOnly = false;
-let _selectedWindows = new Set();
+const _selectedWindows = new Set();
+const _expandedRoots = new Set();
 
 function selectedWindowIds(windowNames) {
   return [...windowNames.keys()].filter(id => _selectedWindows.has(id));
@@ -95,7 +96,7 @@ function renderWindowFilter(windowNames, windowTabCounts) {
   const list = document.getElementById('closerWindowTags');
   if (!row || !list) return;
 
-  if (windowNames.size < 2) {
+  if (_filter.hasFilters() || windowNames.size < 2) {
     row.style.display = 'none';
     _selectedWindows.clear();
     return;
@@ -105,20 +106,35 @@ function renderWindowFilter(windowNames, windowTabCounts) {
     if (!windowNames.has(winId)) _selectedWindows.delete(winId);
   }
 
-  _selectedWindows = new Set([..._selectedWindows].filter(id => windowNames.has(id)));
   row.style.display = '';
-  list.innerHTML = '';
+  const tags = new Map();
+  for (const tag of [...list.children]) {
+    const winId = Number(tag.dataset.windowId);
+    if (windowNames.has(winId)) tags.set(winId, tag);
+    else tag.remove();
+  }
+
+  let index = 0;
   for (const [winId, label] of windowNames) {
-    const tag = document.createElement('div');
-    tag.className = 'tag window-tag' + (_selectedWindows.has(winId) ? ' window-tag-active' : '');
-    tag.textContent = windowTabCounts?.get(winId) ? `${label} (${windowTabCounts.get(winId)})` : label;
+    let tag = tags.get(winId);
+    if (!tag) {
+      tag = document.createElement('div');
+      tag.className = 'tag window-tag';
+      tag.dataset.windowId = String(winId);
+      tag.addEventListener('click', () => {
+        _selectedWindows.has(winId) ? _selectedWindows.delete(winId) : _selectedWindows.add(winId);
+        render();
+      });
+    }
+    const selected = _selectedWindows.has(winId);
+    const count = windowTabCounts.get(winId);
+    const text = count ? `${label} (${count})` : label;
+    if (tag.textContent !== text) tag.textContent = text;
+    tag.classList.toggle('window-tag-active', selected);
     tag.style.setProperty('--w-hue', windowHueForId(windowNames, winId));
-    tag.title = `${_selectedWindows.has(winId) ? 'Deselect' : 'Select'} ${label}`;
-    tag.addEventListener('click', () => {
-      _selectedWindows.has(winId) ? _selectedWindows.delete(winId) : _selectedWindows.add(winId);
-      render();
-    });
-    list.appendChild(tag);
+    tag.title = `${selected ? 'Deselect' : 'Select'} ${label}`;
+    if (list.children[index] !== tag) list.insertBefore(tag, list.children[index] ?? null);
+    index++;
   }
 }
 
@@ -183,7 +199,7 @@ async function renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowN
   badge.style.display = '';
   badge.textContent = visibleTabs.length;
   btnAll.style.display = btnNewWindow.style.display = 'none';
-  list.innerHTML = '';
+  const groups = document.createDocumentFragment();
 
   for (const root of sortedRoots(tree)) {
     const tabs = tree.get(root);
@@ -197,6 +213,11 @@ async function renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowN
       rowActions: tab => [closeRowAction(tab)],
       windowNames,
       onFocus: focusTab,
+      initiallyExpanded: _expandedRoots.has(root),
+      onExpandedChange: expanded => {
+        if (expanded) _expandedRoots.add(root);
+        else _expandedRoots.delete(root);
+      },
     });
 
     if (tabs.length > 1) {
@@ -208,15 +229,12 @@ async function renderGrouped(allTabs, list, badge, btnAll, btnNewWindow, windowN
       countEl?.after(winBadge);
     }
 
-    list.appendChild(group);
+    groups.appendChild(group);
   }
+  list.replaceChildren(groups);
 }
 
 async function renderFiltered(allTabs, list, badge, btnAll, btnNewWindow) {
-  const windowFilterRow = document.getElementById('closerWindowFilterRow');
-  if (windowFilterRow) windowFilterRow.style.display = 'none';
-  _selectedWindows.clear();
-
   const { visibleTabs } = await getManagerModel({
     filterState: _filter,
     hostOnly: _hostOnly,

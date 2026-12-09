@@ -14,6 +14,8 @@ export function buildExpandableGroup({
   removeGroupWhenSingle = false,
   windowNames,
   onFocus,
+  initiallyExpanded = false,
+  onExpandedChange,
   classPrefix = 'tabset',
 } = {}) {
   const group    = document.createElement('div'); group.className = `${classPrefix}-group`;
@@ -88,13 +90,19 @@ export function buildExpandableGroup({
     });
   }
 
-  let open = false;
+  let expanded = initiallyExpanded;
+  function updateExpanded() {
+    if (expanded) renderRows();
+    tabList.classList.toggle('open', expanded);
+    chevron.textContent = expanded ? '▾' : '▸';
+    header.classList.toggle('expanded', expanded);
+  }
+
+  updateExpanded();
   header.addEventListener('click', () => {
-    open = !open;
-    if (open) renderRows();
-    tabList.classList.toggle('open', open);
-    chevron.textContent = open ? '▾' : '▸';
-    header.classList.toggle('expanded', open);
+    expanded = !expanded;
+    updateExpanded();
+    onExpandedChange?.(expanded);
   });
 
   group.append(header, tabList);
