@@ -38,5 +38,7 @@ initPanelNav(panelName => {
   activePanel = panelName;
   renderActivePanel();
 });
-initSettings();
+initSettings(() => {
+  if (activePanel === 'recommendations') renderActivePanel();
+});
 snapshot.start();

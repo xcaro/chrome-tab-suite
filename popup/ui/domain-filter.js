@@ -4,6 +4,22 @@
 
 import { isDomainToken } from '../../core/urls.js';
 
+export function buildDomainTag(value, removeLabel, onRemove) {
+  const isText = !isDomainToken(value);
+  const tag = document.createElement('div');
+  tag.className = isText ? 'tag tag-text' : 'tag';
+  const text = document.createElement('span');
+  text.textContent = isText ? `🔍 ${value}` : value;
+  const remove = document.createElement('button');
+  remove.type = 'button';
+  remove.className = 'tag-remove';
+  remove.textContent = '×';
+  remove.setAttribute('aria-label', removeLabel);
+  remove.addEventListener('click', onRemove);
+  tag.append(text, remove);
+  return tag;
+}
+
 export function createDomainFilter({ tagsEl, inputEl, addBtn, filterState, onChange }) {
   let renderedFilters;
 
@@ -13,24 +29,13 @@ export function createDomainFilter({ tagsEl, inputEl, addBtn, filterState, onCha
     renderedFilters = key;
     const tags = document.createDocumentFragment();
     filterState.filters.forEach(d => {
-      const isText  = !isDomainToken(d);
-      const tag     = document.createElement('div');
-      tag.className = isText ? 'tag tag-text' : 'tag';
-      const text = document.createElement('span');
-      text.textContent = isText ? `🔍 ${d}` : d;
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'tag-remove';
-      remove.textContent = '×';
-      remove.setAttribute('aria-label', `Remove ${d} filter`);
-      remove.addEventListener('click', () => {
+      const tag = buildDomainTag(d, `Remove ${d} filter`, () => {
         const index = filterState.filters.indexOf(d);
         if (index === -1) return;
         filterState.removeAt(index);
         renderTags();
         onChange?.();
       });
-      tag.append(text, remove);
       tags.appendChild(tag);
     });
     tagsEl.replaceChildren(tags);

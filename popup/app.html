@@ -251,6 +251,10 @@
           <button class="icon-btn" id="recommendationsAddDomainBtn" aria-label="Add filter">+</button>
         </div>
         <div class="tag-list" id="recommendationsDomainTags"></div>
+        <div class="exclusion-notice setting-desc" id="recommendationsExclusionNotice" hidden>
+          <span id="recommendationsHiddenCount"></span>
+          <button type="button" id="manageRecommendationExclusions">Manage</button>
+        </div>
       </div>
       <div class="section" style="border-bottom:none">
         <div class="section-label">
@@ -325,6 +329,22 @@
             </label>
           </div>
         </div>
+      </div>
+
+      <div class="section">
+        <div class="section-label">Recommendations</div>
+        <form id="recommendationExclusionsForm">
+          <label class="setting-title" for="excludedDomainsInput">Excluded domains</label>
+          <p class="setting-desc" id="excludedDomainsHelp">Hide these domains and their subdomains from recommendations. Separate domains with commas or new lines.</p>
+          <div class="input-row">
+            <div class="input-wrap">
+              <span class="input-icon" aria-hidden="true">🌐</span>
+              <textarea id="excludedDomainsInput" class="domain-input" rows="1" placeholder="github.com, mail.google.com" aria-describedby="excludedDomainsHelp" spellcheck="false"></textarea>
+            </div>
+            <button type="submit" class="icon-btn" aria-label="Add excluded domains">+</button>
+          </div>
+          <div class="tag-list" id="excludedDomainTags"></div>
+        </form>
       </div>
 
     </div><!-- /panel-scroll -->

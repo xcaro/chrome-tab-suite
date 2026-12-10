@@ -25,6 +25,8 @@ function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed,
 
 export function init(filterState, snapshot) {
   const list = document.getElementById('recommendationsList');
+  const exclusionNotice = document.getElementById('recommendationsExclusionNotice');
+  const hiddenCountLabel = document.getElementById('recommendationsHiddenCount');
   const refresh = document.getElementById('recommendationsRefresh');
   const close = document.getElementById('recommendationsClose');
   const save = document.getElementById('recommendationsSave');
@@ -121,16 +123,19 @@ export function init(filterState, snapshot) {
     if (pending || working || !snapshot.current) return;
     const version = ++scanVersion;
     try {
-      const next = await scanRecommendations(filterState, snapshot.current.tabs);
+      const { items, hiddenCount } = await scanRecommendations(filterState, snapshot.current.tabs);
       if (version !== scanVersion || pending || working) return;
       const filtered = filterState.hasFilters();
-      const key = JSON.stringify([filtered, next]);
+      const key = JSON.stringify([filtered, items, hiddenCount]);
       if (key === rendered) return;
       rendered = key;
-      showCandidates(next, filtered ? 'No recommendations match the filters' : 'No tab recommendations');
+      exclusionNotice.hidden = hiddenCount === 0;
+      hiddenCountLabel.textContent = `${hiddenCount} ${hiddenCount === 1 ? 'tab' : 'tabs'} hidden by exclusions`;
+      showCandidates(items, filtered ? 'No recommendations match the filters' : 'No tab recommendations');
     } catch {
       if (version !== scanVersion || pending || working) return;
       rendered = null;
+      exclusionNotice.hidden = true;
       showCandidates([], 'Could not load recommendations');
     }
   }
@@ -189,6 +194,10 @@ export function init(filterState, snapshot) {
   });
 
   refresh.addEventListener('click', () => snapshot.refresh());
+  document.getElementById('manageRecommendationExclusions').addEventListener('click', () => {
+    document.querySelector('button[data-panel="settings"]').click();
+    document.getElementById('excludedDomainsInput').focus();
+  });
   close.addEventListener('click', () => requestConfirmation());
   save.addEventListener('click', () => requestConfirmation({ saveFirst: true }));
   return render;

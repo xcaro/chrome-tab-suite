@@ -12,7 +12,7 @@ function isSearchPage(url) {
     && Boolean(url.searchParams.get('q')?.trim());
 }
 
-export function getSearchTabChildren(tabs, candidates, now) {
+export function getSearchTabChildren(tabs, candidates, now, includeHost = () => true) {
   const parentIds = new Set(candidates.map(item => item.id));
   const parents = new Map();
   for (const tab of tabs) {
@@ -29,6 +29,7 @@ export function getSearchTabChildren(tabs, candidates, now) {
     let url;
     try { url = new URL(tab.url); } catch { continue; }
     if (!['http:', 'https:', 'ftp:'].includes(url.protocol)) continue;
+    if (!includeHost(url.hostname)) continue;
     const accessed = tab.lastAccessed;
     const lastAccessed = Number.isFinite(accessed) && accessed > 0 && accessed <= now ? accessed : null;
     if (!children.has(parent.id)) children.set(parent.id, []);

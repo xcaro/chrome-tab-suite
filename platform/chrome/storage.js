@@ -2,6 +2,8 @@
 // platform/chrome/storage.js — Chrome storage adapter
 // =============================================================
 
+const exclusionKey = 'recommendationExcludedDomains';
+
 export const StorageService = {
   async get(keys) {
     return chrome.storage.local.get(keys);
@@ -40,5 +42,30 @@ export const StorageService = {
 
   async setTheme(theme) {
     return chrome.storage.sync.set({ theme });
+  },
+
+  async getRecommendationExclusions() {
+    const result = await chrome.storage.local.get({ [exclusionKey]: [] });
+    return result[exclusionKey];
+  },
+
+  async updateRecommendationExclusions({ add = [], remove }) {
+    // Popup and side panel can edit the same preference concurrently.
+    return navigator.locks.request(exclusionKey, async () => {
+      const current = await this.getRecommendationExclusions();
+      const domains = new Set(current);
+      for (const domain of add) domains.add(domain);
+      domains.delete(remove);
+      if (domains.size !== current.length || current.some(domain => !domains.has(domain))) {
+        await chrome.storage.local.set({ [exclusionKey]: [...domains] });
+      }
+      return [...domains];
+    });
+  },
+
+  onRecommendationExclusionsChanged(listener) {
+    chrome.storage.local.onChanged.addListener(changes => {
+      if (changes[exclusionKey]) listener(changes[exclusionKey].newValue ?? []);
+    });
   },
 };

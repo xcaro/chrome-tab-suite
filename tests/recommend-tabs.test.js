@@ -12,11 +12,12 @@ function tab(id, fields = {}) {
   return { id, url: `https://example.com/${id}`, lastAccessed: now - 96 * DAY_MS, ...fields };
 }
 
-function mockChrome(t, { snapshots, remove = async () => {}, create, search = async () => [] }) {
+function mockChrome(t, { snapshots, remove = async () => {}, create, search = async () => [], exclusions = [] }) {
   const removed = [];
   const queries = [];
 
   globalThis.chrome = {
+    storage: { local: { get: async () => ({ recommendationExcludedDomains: [...exclusions] }) } },
     tabs: {
       query: async options => {
         assert.deepEqual(options, {});
@@ -39,7 +40,7 @@ function mockChrome(t, { snapshots, remove = async () => {}, create, search = as
 }
 
 async function scan(filter = createFilterState()) {
-  const items = await scanRecommendations(filter);
+  const { items } = await scanRecommendations(filter);
   return items.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
 }
 
@@ -54,7 +55,7 @@ test('bookmark ribbons require an exact public URL and lookup failures leave row
     if (url === tabs[5].url) throw new Error('Lookup failed');
     return [{ url: docs }];
   } });
-  const rows = await scanRecommendations(createFilterState());
+  const { items: rows } = await scanRecommendations(createFilterState());
   assert.deepEqual(searches, [docs, tabs[4].url, tabs[5].url]);
   assert.deepEqual(rows.map(item => item.bookmarked), [true, true, false, false, false, false]);
 });
@@ -70,7 +71,7 @@ test('Manager domain and path filters are applied to recommendations across wind
   mockChrome(t, { snapshots: [tabs, tabs] });
 
   const filter = createFilterState(['example.com', 'docs']);
-  const rows = await scanRecommendations(filter);
+  const { items: rows } = await scanRecommendations(filter);
   assert.deepEqual(rows.map(({ id, reasonCode, windowLabel, tabPosition }) => [id, reasonCode, windowLabel, tabPosition]), [
     [1, 'stale', 'WINDOW 1', null], [2, 'stale', 'WINDOW 2', 4], [5, 'stale', 'WINDOW 1', 7],
   ]);
@@ -134,7 +135,7 @@ test('search disclosures include only direct open children and never expand the 
   const { removed } = mockChrome(t, {
     snapshots: [tabs, tabs, tabs, tabs], create: async () => ({ id: 'saved' }),
   });
-  const [row] = await scanRecommendations(createFilterState(['google.com.vn']));
+  const { items: [row] } = await scanRecommendations(createFilterState(['google.com.vn']));
   assert.deepEqual(row.children.map(child => [child.id, child.active]), [[2, true], [3, false], [6, false]]);
   assert.equal(row.children[0].host, 'example.com');
   assert.equal(row.children[2].lastAccessed, null);
@@ -153,7 +154,7 @@ test('search context requires a recognized results URL and a more recently acces
     tab(i, { url }), tab(i + 10, { openerTabId: i, lastAccessed: i === 2 ? now - 97 * DAY_MS : now }),
   ]);
   mockChrome(t, { snapshots: [tabs] });
-  const rows = await scanRecommendations(createFilterState());
+  const { items: rows } = await scanRecommendations(createFilterState());
   assert.deepEqual(rows.filter(row => row.children.length).map(row => row.id), [0, 1]);
 });
 
@@ -197,5 +198,47 @@ test('Vault leaves saved tabs open if the tab query fails after saving', async t
   assert.deepEqual(await saveAndCloseRecommendedTabs(await scan()), {
     closed: 0, skipped: 1, failed: 0, saved: 1, saveSkipped: 0, saveFailed: 0, revalidationFailed: true,
   });
+  assert.deepEqual(removed, []);
+});
+
+test('exclusions count matching stale tabs and remove excluded search children', async t => {
+  const tabs = [
+    tab(1, { url: 'https://www.google.com/search?q=tabs' }),
+    tab(2, { url: docs, openerTabId: 1, lastAccessed: now }),
+    tab(3, { url: 'https://docs.example.com/old' }),
+    tab(4, { url: 'https://example.com./old' }),
+    tab(5, { url: 'https://notexample.com/old' }),
+  ];
+  const exclusions = ['example.com'];
+  mockChrome(t, { snapshots: [tabs, tabs], exclusions });
+  const result = await scanRecommendations(createFilterState());
+  assert.equal(result.hiddenCount, 2);
+  assert.deepEqual(result.items.map(item => item.id), [1, 5]);
+  assert.deepEqual(result.items[0].children, []);
+  assert.deepEqual(await scanRecommendations(createFilterState(['docs.example.com']), tabs), {
+    items: [], hiddenCount: 1,
+  });
+});
+
+test('a newly excluded domain is revalidated before saving and before closing', async t => {
+  const tabs = [tab(1, { url: docs }), tab(2)];
+  const exclusions = [];
+  const saved = [];
+  const { removed } = mockChrome(t, {
+    snapshots: [tabs, tabs, tabs, tabs], exclusions,
+    create: async bookmark => {
+      if (bookmark.url) {
+        saved.push(bookmark.url);
+        exclusions.push('example.com');
+      }
+      return { id: 'saved' };
+    },
+  });
+  const confirmed = await scan();
+  exclusions.push('docs.example.com');
+  assert.equal((await closeRecommendedTabs([confirmed[0]])).skipped, 1);
+  const result = await saveAndCloseRecommendedTabs(confirmed);
+  assert.deepEqual(saved, [tabs[1].url]);
+  assert.equal(result.closed, 0);
   assert.deepEqual(removed, []);
 });
