@@ -28,6 +28,8 @@ function hideMergeControls() {
 export function init(filterState, snapshot) {
   let hostOnly = false;
   let visibleTabs = [];
+  let pendingMove = null;
+  const moveDialog = document.getElementById('moveWindowConfirm');
   const selectedWindows = new Set();
   const expandedRoots = new Set();
   const arrangingWindows = new Set();
@@ -175,14 +177,7 @@ export function init(filterState, snapshot) {
         label: '⧉',
         className: 'tab-group-btn',
         title: `Move "${root}" tabs to new window`,
-        onClick: async () => {
-          try {
-            showActionResult(await moveTabsToNewWindow(tabs));
-            await snapshot.refresh();
-          } catch (err) {
-            showToast('Could not move tabs: ' + err.message, 'error');
-          }
-        },
+        onClick: () => requestMove(tabs, root),
       });
     }
 
@@ -321,17 +316,27 @@ export function init(filterState, snapshot) {
     });
   }
 
-  async function newWindow() {
-    await withButtonLock('btnNewWindow', async () => {
-      if (!visibleTabs.length) return;
-      try {
-        showActionResult(await moveTabsToNewWindow(visibleTabs));
-        await snapshot.refresh();
-      } catch (err) {
-        showToast('Could not move tabs: ' + err.message, 'error');
-      }
-    });
+  function requestMove(tabs, root) {
+    if (pendingMove || !tabs.length) return;
+    pendingMove = tabs;
+    const count = `${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`;
+    const selection = root ? `${count} from ${root}` : `${count} matching your filter`;
+    document.getElementById('moveWindowNote').textContent = `${selection} will move. This cannot be undone.`;
+    moveDialog.returnValue = 'cancel';
+    moveDialog.showModal();
   }
+
+  moveDialog.addEventListener('close', async () => {
+    try {
+      if (!pendingMove || moveDialog.returnValue !== 'move') return;
+      showActionResult(await moveTabsToNewWindow(pendingMove));
+      await snapshot.refresh();
+    } catch (err) {
+      showToast('Could not move tabs: ' + err.message, 'error');
+    } finally {
+      pendingMove = null;
+    }
+  });
 
   const hint  = document.getElementById('closerFilterHint');
   const badge = document.getElementById('closerFilterBadge');
@@ -362,7 +367,7 @@ export function init(filterState, snapshot) {
   });
 
   document.getElementById('btnCloserCloseAll').addEventListener('click', closeAll);
-  document.getElementById('btnNewWindow').addEventListener('click', newWindow);
+  document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(visibleTabs));
   return () => {
     syncFilter();
     return render();

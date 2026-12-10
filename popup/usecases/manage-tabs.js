@@ -95,18 +95,24 @@ export async function moveTabsToNewWindow(tabs) {
   const result = { moved: 0, skipped: tabs.length - matches.length, failed: 0 };
   if (!matches.length) return result;
 
-  const [first, ...rest] = matches;
-  const compatible = rest.filter(tab => Boolean(tab.incognito) === Boolean(first.incognito));
-  result.skipped += rest.length - compatible.length;
+  const incognito = Boolean(matches[0].incognito);
+  const compatible = matches.filter(tab => Boolean(tab.incognito) === incognito);
+  result.skipped += matches.length - compatible.length;
+  // Chrome keeps pinned tabs on the left. Sort by recency within each section.
+  compatible.sort((a, b) =>
+    Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+    (a.lastAccessed ?? 0) - (b.lastAccessed ?? 0)
+  );
+  const [first, ...rest] = compatible;
   let target;
   try {
     target = await TabsService.createWindowWithTab(first);
   } catch {
-    result.failed = compatible.length + 1;
+    result.failed = compatible.length;
     return result;
   }
   result.moved++;
-  await appendTabs(compatible, target.id, result);
+  await appendTabs(rest, target.id, result);
   return result;
 }
 

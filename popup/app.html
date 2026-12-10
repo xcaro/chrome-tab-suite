@@ -350,6 +350,17 @@
     </div><!-- /panel-scroll -->
   </div><!-- /panel-settings -->
 
+  <dialog id="moveWindowConfirm" class="recommendations-dialog" aria-labelledby="moveWindowTitle" aria-describedby="moveWindowNote">
+    <form method="dialog">
+      <h2 id="moveWindowTitle">Move to a new window?</h2>
+      <p id="moveWindowNote"></p>
+      <div class="recommendations-actions">
+        <button class="btn btn-ghost" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-accent" value="move">Move</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="recommendationsConfirm" class="recommendations-dialog" aria-labelledby="recommendationsConfirmTitle" aria-describedby="recommendationsConfirmNote">
     <form method="dialog">
       <h2 id="recommendationsConfirmTitle"></h2>

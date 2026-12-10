@@ -110,6 +110,30 @@ test('moving a selection rechecks live tabs and opens a compatible window in tab
   ]);
 });
 
+test('new windows order each pinned and unpinned section by live access time across windows', async t => {
+  const live = [
+    { id: 1, windowId: 1, index: 0, pinned: true, lastAccessed: 40 },
+    { id: 2, windowId: 1, index: 1, lastAccessed: 90 },
+    { id: 3, windowId: 1, index: 2, lastAccessed: 30 },
+    { id: 4, windowId: 2, index: 0, pinned: true, lastAccessed: 20 },
+    { id: 5, windowId: 2, index: 1, lastAccessed: 30 },
+    { id: 6, windowId: 2, index: 2 },
+  ].map(tab => ({ ...tab, url: 'https://example.com' }));
+  const selection = live.map(tab => ({ ...tab, lastAccessed: 0 })).reverse();
+  const order = [];
+  globalThis.chrome = {
+    windows: { create: async ({ tabId }) => { order.push(tabId); return { id: 20 }; } },
+    tabs: {
+      query: async () => live,
+      move: async (id, { windowId }) => { order.push(id); return { windowId }; },
+    },
+  };
+  t.after(() => { delete globalThis.chrome; });
+
+  assert.deepEqual(await moveTabsToNewWindow(selection), { moved: 6, skipped: 0, failed: 0 });
+  assert.deepEqual(order, [4, 1, 6, 3, 5, 2]);
+});
+
 test('merging skips incompatible windows and continues after a failed tab move', async t => {
   const attempts = [];
   globalThis.chrome = { tabs: {
