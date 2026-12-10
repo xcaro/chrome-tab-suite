@@ -44,3 +44,36 @@ export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
   const closed = outcomes.filter(outcome => outcome.status === 'fulfilled').length;
   return { closed, skipped, failed: ids.length - closed };
 }
+
+export async function appendTabs(tabs, targetWindowId, result) {
+  for (const tab of tabs) {
+    try {
+      const moved = await TabsService.appendToWindow(tab.id, targetWindowId);
+      if (moved?.windowId !== targetWindowId) {
+        result.failed++;
+        continue;
+      }
+      // Appending after the destination's unpinned tabs can unpin a moved tab.
+      if (tab.pinned && moved.pinned === false) await chrome.tabs.update(tab.id, { pinned: true });
+      result.moved++;
+    } catch {
+      result.failed++;
+    }
+  }
+}
+
+export async function mergeWindowsInto({ sources, targetWindowId }) {
+  const tabs = await TabsService.all();
+  const target = tabs.find(tab => tab.windowId === targetWindowId);
+  if (!target) throw new Error('The destination window has closed.');
+  const expected = new Map();
+  for (const source of sources) {
+    if (source.id === targetWindowId) continue;
+    for (const id of source.tabIds) expected.set(id, source.id);
+  }
+  const compatible = tabs.filter(tab => expected.get(tab.id) === tab.windowId &&
+    Boolean(tab.incognito) === Boolean(target.incognito));
+  const result = { moved: 0, skipped: expected.size - compatible.length, failed: 0 };
+  await appendTabs(compatible.sort((a, b) => a.windowId - b.windowId || a.index - b.index), targetWindowId, result);
+  return result;
+}

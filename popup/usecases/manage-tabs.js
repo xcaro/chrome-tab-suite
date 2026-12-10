@@ -3,7 +3,7 @@
 // =============================================================
 
 import { hasPendingNavigation, planTabEdgeMove } from '../../core/tab-actions.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
+import { appendTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { isHttpTab, isHostOnlyUrl, parseDomainLevels } from '../../core/urls.js';
 import { buildWindowContext, groupTabsByWindow } from '../../core/windows.js';
 
@@ -63,18 +63,6 @@ export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWind
   };
 }
 
-async function appendTabs(tabs, targetWindowId, result) {
-  for (const tab of tabs) {
-    try {
-      const moved = await TabsService.appendToWindow(tab.id, targetWindowId);
-      if (moved?.windowId === targetWindowId) result.moved++;
-      else result.failed++;
-    } catch {
-      result.failed++;
-    }
-  }
-}
-
 export async function moveTabsToWindowEdge(targets, windowId, edge) {
   const liveTabs = await TabsService.inWindow(windowId);
   const { ids, index, skipped } = planTabEdgeMove(targets, liveTabs, edge);
@@ -113,15 +101,5 @@ export async function moveTabsToNewWindow(tabs) {
   }
   result.moved++;
   await appendTabs(rest, target.id, result);
-  return result;
-}
-
-export async function mergeWindowsInto({ sourceWindowIds, targetWindowId }) {
-  const tabs = await TabsService.all();
-  const selected = tabs.filter(tab => sourceWindowIds.includes(tab.windowId) && tab.windowId !== targetWindowId);
-  const target = tabs.find(tab => tab.windowId === targetWindowId);
-  const compatible = selected.filter(tab => target && Boolean(tab.incognito) === Boolean(target.incognito));
-  const result = { moved: 0, skipped: selected.length - compatible.length, failed: 0 };
-  await appendTabs(compatible.sort((a, b) => a.windowId - b.windowId || a.index - b.index), targetWindowId, result);
   return result;
 }

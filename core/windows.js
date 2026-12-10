@@ -35,3 +35,26 @@ export function buildWindowContext(tabs) {
     windowTabCounts,
   };
 }
+
+export function buildMergeWindows(tabs, windows, windowNames) {
+  const buckets = groupTabsByWindow(tabs);
+  const names = new Map(windowNames);
+  const choices = windows
+    .filter(win => win.type === 'normal' && buckets.has(win.id))
+    .sort((a, b) => a.id - b.id)
+    .map(win => {
+      const members = buckets.get(win.id);
+      // Keep Manager's chip labels and colors, including when a New Tab-only window appears.
+      if (!names.has(win.id)) names.set(win.id, `WINDOW ${names.size + 1}`);
+      return {
+        id: win.id,
+        incognito: Boolean(win.incognito),
+        label: names.get(win.id),
+        hue: windowHueForId(names, win.id),
+        title: members.find(tab => tab.active)?.title ?? '',
+        tabIds: members.map(tab => tab.id),
+        hasGroups: members.some(tab => tab.groupId >= 0),
+      };
+    });
+  return choices.filter(win => choices.some(other => other.id !== win.id && other.incognito === win.incognito));
+}

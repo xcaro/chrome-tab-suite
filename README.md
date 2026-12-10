@@ -10,7 +10,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Filters tabs by domain and optional URL path text.
 - Closes individual tabs, whole domain groups, or the current filtered set.
 - Moves a domain group or filtered set into a new window.
-- Filters and merges tabs across browser windows.
+- Filters tabs by window. **Merge windows…** lets you choose a destination and preview how many tabs will move from each selected window, including pinned tabs and New Tab pages. Moved tabs keep their pinned status and leave their Chrome tab groups.
 - Host-only mode shows only tabs at a domain root.
 
 ### Vault

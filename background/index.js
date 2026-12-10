@@ -6,9 +6,11 @@ import { registerActionMode } from './action-mode.js';
 import { StorageService } from '../platform/chrome/storage.js';
 import { registerAutoDedup } from './features/auto-dedup.js';
 import { registerBadge } from './features/badge.js';
+import { registerWindowMerge } from './features/merge-windows.js';
 
 registerAutoDedup();
 registerBadge();
+registerWindowMerge();
 
 registerActionMode();
 

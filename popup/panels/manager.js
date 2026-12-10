@@ -13,17 +13,11 @@ import { buildBookmarkRibbon, buildTabRow } from '../ui/tab-row.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
+import { initMergeDialog } from '../ui/merge-dialog.js';
 import {
   buildManagerModel,
-  mergeWindowsInto, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
+  moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
 } from '../usecases/manage-tabs.js';
-
-function hideMergeControls() {
-  const root = document.getElementById('mergeWindowActions');
-  if (!root) return;
-  root.style.display = 'none';
-  root.replaceChildren();
-}
 
 export function init(filterState, snapshot) {
   let hostOnly = false;
@@ -34,6 +28,8 @@ export function init(filterState, snapshot) {
   const expandedRoots = new Set();
   const arrangingWindows = new Set();
   const bookmarkLookups = new Map();
+
+  const renderMerge = initMergeDialog(snapshot);
 
   function renderTabRow(tab, options) {
     const row = buildTabRow(tab, options);
@@ -48,57 +44,6 @@ export function init(filterState, snapshot) {
     return row;
   }
 
-  function selectedWindowIds(windowNames) {
-    return [...windowNames.keys()].filter(id => selectedWindows.has(id));
-  }
-
-  function renderMergeControls(windowNames) {
-    const selected = selectedWindowIds(windowNames);
-    const root = document.getElementById('mergeWindowActions');
-    if (!root || selected.length < 2) {
-      hideMergeControls();
-      return;
-    }
-
-    root.style.display = '';
-    root.replaceChildren();
-
-    selected.forEach(targetWindowId => {
-      const targetLabel = windowNames.get(targetWindowId);
-      const sourceWindowIds = selected.filter(id => id !== targetWindowId);
-      const sourceLabels = sourceWindowIds.map(id => windowNames.get(id)).join(', ');
-
-      const btn = document.createElement('button');
-      btn.className = 'btn btn-ghost';
-      btn.dataset.targetWindowId = String(targetWindowId);
-      btn.dataset.sourceWindowIds = sourceWindowIds.join(',');
-      btn.innerHTML = `<span>⤷</span> Append into ${targetLabel}`;
-      btn.title = `Move all tabs from ${sourceLabels} into ${targetLabel}`;
-      btn.addEventListener('click', e => mergeWindowsFromButton(e.currentTarget));
-      root.appendChild(btn);
-    });
-  }
-
-  async function mergeWindowsFromButton(btn) {
-    const targetWindowId = Number(btn.dataset.targetWindowId);
-    const sourceWindowIds = (btn.dataset.sourceWindowIds || '')
-      .split(',')
-      .map(id => Number(id))
-      .filter(id => id && id !== targetWindowId);
-    if (!targetWindowId || !sourceWindowIds.length) return;
-
-    await withButtonLock(btn, async () => {
-      try {
-        const result = await mergeWindowsInto({ sourceWindowIds, targetWindowId });
-        selectedWindows.clear();
-        showActionResult(result);
-        await snapshot.refresh();
-      } catch (err) {
-        showToast('Could not merge windows: ' + err.message, 'error');
-      }
-    });
-  }
-
   function setEmptyState(list, badge, btnAll, btnNewWindow, message) {
     badge.style.display = btnAll.style.display = btnNewWindow.style.display = 'none';
     btnAll.disabled = btnNewWindow.disabled = true;
@@ -109,13 +54,16 @@ export function init(filterState, snapshot) {
     });
   }
 
-  function renderWindowFilter(windowNames, windowTabCounts) {
+  function renderWindowFilter(windowNames, windowTabCounts, canMerge) {
     const row  = document.getElementById('closerWindowFilterRow');
     const list = document.getElementById('closerWindowTags');
     if (!row || !list) return;
 
-    if (filterState.hasFilters() || windowNames.size < 2) {
-      row.style.display = 'none';
+    const showTags = !filterState.hasFilters() && windowNames.size >= 2;
+    list.style.display = showTags ? '' : 'none';
+    document.getElementById('windowFilterLabel').textContent = showTags ? 'Filter by window' : 'Windows';
+    row.style.display = showTags || canMerge ? '' : 'none';
+    if (!showTags) {
       selectedWindows.clear();
       return;
     }
@@ -124,7 +72,6 @@ export function init(filterState, snapshot) {
       if (!windowNames.has(winId)) selectedWindows.delete(winId);
     }
 
-    row.style.display = '';
     const tags = new Map();
     for (const tag of [...list.children]) {
       const winId = Number(tag.dataset.windowId);
@@ -299,8 +246,8 @@ export function init(filterState, snapshot) {
     const { windowContext } = model;
     const { windowNames, windowTabCounts } = windowContext;
 
-    renderWindowFilter(windowNames, windowTabCounts);
-    renderMergeControls(windowNames);
+    const canMerge = renderMerge(windowNames);
+    renderWindowFilter(windowNames, windowTabCounts, canMerge);
     if (filterState.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
     else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
   }

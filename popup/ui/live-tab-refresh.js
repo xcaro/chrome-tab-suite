@@ -36,7 +36,7 @@ export function createTabSnapshot({
       try {
         const [tabs, windows] = await Promise.all([readTabs(), readWindows()]);
         if (!invalidated && !disposed) {
-          current = { tabs, windowCount: windows.length };
+          current = { tabs, windows, windowCount: windows.length };
           onChange?.(current);
         }
       } catch (error) {

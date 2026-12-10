@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { groupTabsByDomain, mergeWindowsInto, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups } from '../popup/usecases/manage-tabs.js';
+import { groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups } from '../popup/usecases/manage-tabs.js';
+import { buildMergeWindows, buildWindowContext } from '../core/windows.js';
+import { mergeWindowsInto } from '../platform/chrome/tabs.js';
 
 const tabs = [
   { id: 1, url: 'https://older.example.com/a', windowId: 2, lastAccessed: 10 },
@@ -149,10 +151,59 @@ test('merging skips incompatible windows and continues after a failed tab move',
   } };
   t.after(() => { delete globalThis.chrome; });
 
-  const result = await mergeWindowsInto({ sourceWindowIds: [1, 2, 3], targetWindowId: 3 });
+  const result = await mergeWindowsInto({
+    sources: [{ id: 1, tabIds: [1, 2] }, { id: 2, tabIds: [3] }, { id: 3, tabIds: [4] }],
+    targetWindowId: 3,
+  });
   assert.deepEqual(result, { moved: 1, skipped: 1, failed: 1 });
   assert.deepEqual(attempts, [
     { id: 1, windowId: 3, index: -1 },
     { id: 2, windowId: 3, index: -1 },
   ]);
+});
+
+test('merge choices include internal tabs and keep Manager labels, excluding incompatible window types and modes', () => {
+  const tabs = [
+    { id: 1, windowId: 1, url: 'chrome://newtab/', active: true, title: 'New Tab' },
+    { id: 2, windowId: 2, url: 'https://example.org', pinned: true },
+    { id: 3, windowId: 2, url: 'chrome://settings', active: true, title: 'Settings' },
+    { id: 4, windowId: 3 }, { id: 5, windowId: 4 },
+  ];
+  const windows = [
+    { id: 1, type: 'normal' }, { id: 2, type: 'normal' },
+    { id: 3, type: 'normal', incognito: true }, { id: 4, type: 'popup' },
+  ];
+  const { windowNames } = buildWindowContext(tabs);
+  assert.deepEqual(buildMergeWindows(tabs, windows, windowNames).map(({ label, title, tabIds }) =>
+    [label, title, tabIds]), [['WINDOW 2', 'New Tab', [1]], ['WINDOW 1', 'Settings', [2, 3]]]);
+});
+
+test('merge only moves confirmed tabs still in their original source', async t => {
+  const moved = [];
+  globalThis.chrome = { tabs: {
+    query: async () => [
+      { id: 1, windowId: 10 }, { id: 2, windowId: 11 }, { id: 4, windowId: 10 }, { id: 5, windowId: 20 },
+    ],
+    move: async (id, options) => { moved.push(id); return { windowId: options.windowId }; },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  const sources = [{ id: 10, tabIds: [1, 2, 3] }];
+  assert.deepEqual(await mergeWindowsInto({ sources, targetWindowId: 20 }), { moved: 1, skipped: 2, failed: 0 });
+  await assert.rejects(mergeWindowsInto({ sources, targetWindowId: 99 }), /destination window has closed/);
+  assert.deepEqual(moved, [1]);
+});
+
+test('merge restores a pin when Chrome unpins a tab appended to the destination', async t => {
+  const pins = [];
+  globalThis.chrome = { tabs: {
+    query: async () => [
+      { id: 1, windowId: 10, pinned: true }, { id: 2, windowId: 10 }, { id: 3, windowId: 20 },
+    ],
+    move: async (_id, { windowId }) => ({ windowId, pinned: false }),
+    update: async (id, options) => { pins.push([id, options]); },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  const result = await mergeWindowsInto({ sources: [{ id: 10, tabIds: [1, 2] }], targetWindowId: 20 });
+  assert.deepEqual(result, { moved: 2, skipped: 0, failed: 0 });
+  assert.deepEqual(pins, [[1, { pinned: true }]]);
 });

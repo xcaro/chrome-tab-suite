@@ -84,7 +84,10 @@
         </label>
       </div>
       <div class="section" id="closerWindowFilterRow" style="display:none;">
-        <div class="section-label">Filter by window</div>
+        <div class="merge-heading">
+          <span class="section-label" id="windowFilterLabel">Filter by window</span>
+          <button type="button" class="merge-link" id="openMerge" aria-haspopup="dialog" hidden>Merge windows…</button>
+        </div>
         <div class="tag-list" id="closerWindowTags"></div>
       </div>
 
@@ -106,7 +109,6 @@
 
     <div class="panel-footer">
       <div class="action-pad">
-        <div id="mergeWindowActions" style="display:none;"></div>
         <button class="btn btn-ghost" id="btnNewWindow" disabled>
           <span>⧉</span> New window
         </button>
@@ -349,6 +351,31 @@
 
     </div><!-- /panel-scroll -->
   </div><!-- /panel-settings -->
+
+  <dialog id="mergeDialog" class="recommendations-dialog merge-dialog" aria-labelledby="mergeTitle">
+    <div class="merge-heading">
+      <h2 id="mergeTitle">Merge windows</h2>
+      <button type="button" class="merge-link" id="mergeDismiss" aria-label="Close dialog">×</button>
+    </div>
+    <div class="merge-destination">
+      <label class="section-label" for="mergeTarget">Move tabs into</label>
+      <select class="setting-select" id="mergeTarget" aria-describedby="mergeTargetDetails" autofocus></select>
+      <div id="mergeTargetDetails" class="merge-detail"></div>
+    </div>
+    <div class="merge-heading">
+      <span class="section-label" id="mergeSourceLabel">Move all tabs from</span>
+      <button type="button" class="merge-link" id="mergeSelectAll">Select all</button>
+    </div>
+    <div id="mergeSources" role="group" aria-labelledby="mergeSourceLabel"></div>
+    <div class="merge-summary" aria-live="polite">
+      <strong id="mergeTotal"></strong>
+      <div id="mergeNotice"></div>
+    </div>
+    <div class="recommendations-actions">
+      <button type="button" class="btn btn-ghost" id="mergeCancel">Cancel</button>
+      <button type="button" class="btn btn-accent" id="mergeSubmit" disabled>Move tabs</button>
+    </div>
+  </dialog>
 
   <dialog id="moveWindowConfirm" class="recommendations-dialog" aria-labelledby="moveWindowTitle" aria-describedby="moveWindowNote">
     <form method="dialog">
