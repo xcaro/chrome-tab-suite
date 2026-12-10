@@ -514,11 +514,14 @@ body.light-mode .active-tab-label { color: #785819; }
 body.light-mode .recommendation-marker { color: var(--reason-color-light); }
 .recommendation-selection { flex: 1; min-width: 0; gap: 8px; }
 .tabset-tab-row.has-bookmark { position: relative; padding-right: 28px; }
-.recommendation-bookmark {
-  position: absolute; top: 0; right: 8px; width: 11px; height: 17px;
+.bookmark-ribbon {
+  position: absolute; top: 0;
   background: var(--accent-dim); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 76%, 0 100%);
   cursor: default;
 }
+.tabset-tab-row > .bookmark-ribbon { right: 8px; width: 11px; height: 17px; }
+.manager-tab-row { position: relative; }
+.manager-tab-row > .bookmark-ribbon { left: 13px; width: 8px; height: 9px; }
 .recommendation-selection .tab-meta > span { display: block; }
 .tabset-tab-row.has-children {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; row-gap: 4px;

@@ -1,4 +1,4 @@
-import { markActiveTab } from './tab-row.js';
+import { buildBookmarkRibbon, markActiveTab } from './tab-row.js';
 
 const accessTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -76,12 +76,8 @@ export function buildRecommendationRow(item, checked, { onChange, onClose, onFoc
   if (location) details.append(` · ${location}`);
   checkbox.setAttribute('aria-describedby', details.id);
   if (item.bookmarked) {
-    const ribbon = document.createElement('span');
-    ribbon.className = 'recommendation-bookmark';
+    const ribbon = buildBookmarkRibbon();
     ribbon.id = `recommendation-bookmark-${item.id}`;
-    ribbon.title = 'This URL is bookmarked';
-    ribbon.setAttribute('role', 'img');
-    ribbon.setAttribute('aria-label', ribbon.title);
     checkbox.setAttribute('aria-describedby', `${details.id} ${ribbon.id}`);
     row.classList.add('has-bookmark');
     row.appendChild(ribbon);

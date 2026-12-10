@@ -23,6 +23,15 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   return makeImg(favIconUrl, fallback);
 }
 
+export function buildBookmarkRibbon() {
+  const ribbon = document.createElement('span');
+  ribbon.className = 'bookmark-ribbon';
+  ribbon.title = 'This URL is bookmarked';
+  ribbon.setAttribute('role', 'img');
+  ribbon.setAttribute('aria-label', ribbon.title);
+  return ribbon;
+}
+
 export function markActiveTab(tab, row, subtitle) {
   if (!tab.active) return;
   row.classList.add('active-tab');

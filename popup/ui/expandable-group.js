@@ -11,7 +11,7 @@ export function buildExpandableGroup({
   countLabel = `×${tabs.length}`,
   headerActions = [],
   headerIcon,
-  renderTabRow,
+  renderTabRow = buildTabRow,
   rowActions = () => [],
   removeGroupWhenSingle = false,
   windowNames,
@@ -86,17 +86,12 @@ export function buildExpandableGroup({
       }
 
       const parent = windowBlock ?? tabList;
-      if (renderTabRow) {
-        parent.appendChild(renderTabRow(tab));
-        return;
-      }
-
       let row;
       const actions = rowActions(tab).map(action => ({
         ...action,
         onClick: ctx => action.onClick?.({ ...ctx, groupEl: group, countEl, removeTabRow: () => removeTabRow(row) }),
       }));
-      row = buildTabRow(tab, { actions, onFocus, classPrefix });
+      row = renderTabRow(tab, { actions, onFocus, classPrefix });
       parent.appendChild(row);
     });
   }

@@ -3,11 +3,12 @@
 // =============================================================
 
 import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { BookmarkService } from '../../platform/chrome/bookmarks.js';
 import { windowHueForId } from '../../core/windows.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
-import { buildTabRow } from '../ui/tab-row.js';
+import { buildBookmarkRibbon, buildTabRow } from '../ui/tab-row.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
@@ -28,6 +29,20 @@ export function init(filterState, snapshot) {
   let visibleTabs = [];
   const selectedWindows = new Set();
   const expandedRoots = new Set();
+  const bookmarkLookups = new Map();
+
+  function renderTabRow(tab, options) {
+    const row = buildTabRow(tab, options);
+    if (tab.incognito || !tab.url) return row;
+
+    if (!bookmarkLookups.has(tab.url)) {
+      bookmarkLookups.set(tab.url, BookmarkService.hasUrl(tab.url).catch(() => false));
+    }
+    bookmarkLookups.get(tab.url).then(bookmarked => {
+      if (bookmarked) row.appendChild(buildBookmarkRibbon());
+    });
+    return row;
+  }
 
   function selectedWindowIds(windowNames) {
     return [...windowNames.keys()].filter(id => selectedWindows.has(id));
@@ -201,6 +216,7 @@ export function init(filterState, snapshot) {
         countLabel: tabs.length > 1 ? `${tabs.length}` : '',
         headerActions: makeGroupActions(root, tabs),
         rowActions: tab => [closeRowAction(tab)],
+        renderTabRow,
         windowNames,
         onFocus: TabsService.focus,
         initiallyExpanded: expandedRoots.has(root),
@@ -233,7 +249,7 @@ export function init(filterState, snapshot) {
     btnAll.disabled = btnNewWindow.disabled = hostOnly;
     btnAll.style.display = btnNewWindow.style.display = hostOnly ? 'none' : '';
     list.innerHTML = '';
-    visibleTabs.forEach(tab => list.appendChild(buildTabRow(tab, {
+    visibleTabs.forEach(tab => list.appendChild(renderTabRow(tab, {
       actions: [closeRowAction(tab)],
       onFocus: TabsService.focus,
       classPrefix: 'manager',
@@ -243,6 +259,7 @@ export function init(filterState, snapshot) {
   function render() {
     const tabs = snapshot.current?.tabs;
     if (!tabs) return;
+    bookmarkLookups.clear();
     const list = document.getElementById('closerList');
     const badge = document.getElementById('closerBadge');
     const btnAll = document.getElementById('btnCloserCloseAll');
