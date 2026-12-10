@@ -4,6 +4,15 @@
 
 import { isHttpTab } from './urls.js';
 
+export function groupTabsByWindow(tabs) {
+  const buckets = new Map();
+  for (const tab of tabs) {
+    if (!buckets.has(tab.windowId)) buckets.set(tab.windowId, []);
+    buckets.get(tab.windowId).push(tab);
+  }
+  return buckets;
+}
+
 export const WINDOW_HUES = [212, 28, 158, 280, 48, 340, 185, 95, 320, 8];
 
 export function windowHueForId(windowNames, windowId) {

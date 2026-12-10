@@ -5,6 +5,14 @@ export const TabsService = {
     return chrome.tabs.query({});
   },
 
+  inWindow(windowId) {
+    return chrome.tabs.query({ windowId });
+  },
+
+  moveWithinWindow(ids, index) {
+    return chrome.tabs.move(ids, { index });
+  },
+
   async focus(tabOrId) {
     const tab = typeof tabOrId === 'number'
       ? await chrome.tabs.get(tabOrId)

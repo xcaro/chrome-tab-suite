@@ -2,10 +2,10 @@
 // popup/usecases/manage-tabs.js
 // =============================================================
 
-import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { hasPendingNavigation, planTabEdgeMove } from '../../core/tab-actions.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { isHttpTab, isHostOnlyUrl, parseDomainLevels } from '../../core/urls.js';
-import { buildWindowContext } from '../../core/windows.js';
+import { buildWindowContext, groupTabsByWindow } from '../../core/windows.js';
 
 export function groupTabsByDomain(tabs) {
   const tree = new Map();
@@ -22,11 +22,7 @@ export function groupTabsByDomain(tabs) {
 
 export function sortGroups(tree) {
   for (const [root, tabs] of tree) {
-    const buckets = new Map();
-    for (const tab of tabs) {
-      if (!buckets.has(tab.windowId)) buckets.set(tab.windowId, []);
-      buckets.get(tab.windowId).push(tab);
-    }
+    const buckets = groupTabsByWindow(tabs);
     for (const bucket of buckets.values()) bucket.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
 
     tree.set(root,
@@ -77,6 +73,16 @@ async function appendTabs(tabs, targetWindowId, result) {
       result.failed++;
     }
   }
+}
+
+export async function moveTabsToWindowEdge(targets, windowId, edge) {
+  const liveTabs = await TabsService.inWindow(windowId);
+  const { ids, index, skipped } = planTabEdgeMove(targets, liveTabs, edge);
+  if (!ids.length) return { moved: 0, skipped, failed: 0 };
+
+  const moved = await TabsService.moveWithinWindow(ids, index);
+  const count = [moved].flat().filter(tab => tab?.windowId === windowId).length;
+  return { moved: count, skipped, failed: ids.length - count };
 }
 
 export async function moveTabsToNewWindow(tabs) {

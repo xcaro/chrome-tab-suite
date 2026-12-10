@@ -4,7 +4,8 @@
 
 import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { BookmarkService } from '../../platform/chrome/bookmarks.js';
-import { windowHueForId } from '../../core/windows.js';
+import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
+import { planTabEdgeMove } from '../../core/tab-actions.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
@@ -14,7 +15,7 @@ import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import {
   buildManagerModel,
-  mergeWindowsInto, moveTabsToNewWindow, sortedRoots,
+  mergeWindowsInto, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
 } from '../usecases/manage-tabs.js';
 
 function hideMergeControls() {
@@ -29,6 +30,7 @@ export function init(filterState, snapshot) {
   let visibleTabs = [];
   const selectedWindows = new Set();
   const expandedRoots = new Set();
+  const arrangingWindows = new Set();
   const bookmarkLookups = new Map();
 
   function renderTabRow(tab, options) {
@@ -197,7 +199,21 @@ export function init(filterState, snapshot) {
     return actions;
   }
 
-  function renderGrouped({ scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
+  async function arrangeAtEdge(targets, windowId, edge) {
+    if (arrangingWindows.has(windowId)) return;
+    arrangingWindows.add(windowId);
+    try {
+      render();
+      showActionResult(await moveTabsToWindowEdge(targets, windowId, edge));
+    } catch (err) {
+      showToast('Could not arrange tabs: ' + err.message, 'error');
+    } finally {
+      arrangingWindows.delete(windowId);
+      await snapshot.refresh();
+    }
+  }
+
+  function renderGrouped({ allTabs, scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
     if (!scopedTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
     if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
 
@@ -205,16 +221,31 @@ export function init(filterState, snapshot) {
     badge.textContent = visibleTabs.length;
     btnAll.style.display = btnNewWindow.style.display = 'none';
     const groups = document.createDocumentFragment();
+    const allByWindow = groupTabsByWindow(allTabs);
 
     for (const root of sortedRoots(tree)) {
       const tabs = tree.get(root);
-      const winCount = new Set(tabs.map(t => t.windowId)).size;
+      const byWindow = groupTabsByWindow(tabs);
+      const winCount = byWindow.size;
       const group = buildExpandableGroup({
         classPrefix: 'manager',
         title: root,
         tabs,
         countLabel: tabs.length > 1 ? `${tabs.length}` : '',
         headerActions: makeGroupActions(root, tabs),
+        windowActions: (windowId, label) => {
+          const targets = byWindow.get(windowId);
+          return ['left', 'right'].map(edge => {
+            const plan = planTabEdgeMove(targets, allByWindow.get(windowId), edge);
+            return {
+              label: edge === 'left' ? '⇤' : '⇥',
+              className: 'window-edge-btn',
+              title: `Move unpinned ${root} tabs to the ${edge} edge of ${label}`,
+              disabled: arrangingWindows.has(windowId) || !plan.ids.length,
+              onClick: () => arrangeAtEdge(targets, windowId, edge),
+            };
+          });
+        },
         rowActions: tab => [closeRowAction(tab)],
         renderTabRow,
         windowNames,

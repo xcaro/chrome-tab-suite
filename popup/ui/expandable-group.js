@@ -5,11 +5,29 @@
 import { windowHueForId } from '../../core/windows.js';
 import { buildFavicon, buildTabRow } from './tab-row.js';
 
+function buildActionButton(action, context) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = action.className;
+  btn.textContent = action.label;
+  btn.disabled = Boolean(action.disabled);
+  if (action.title) {
+    btn.title = action.title;
+    btn.setAttribute('aria-label', action.title);
+  }
+  btn.addEventListener('click', event => {
+    event.stopPropagation();
+    action.onClick?.({ ...context, event });
+  });
+  return btn;
+}
+
 export function buildExpandableGroup({
   title,
   tabs,
   countLabel = `×${tabs.length}`,
   headerActions = [],
+  windowActions,
   headerIcon,
   renderTabRow = buildTabRow,
   rowActions = () => [],
@@ -35,15 +53,7 @@ export function buildExpandableGroup({
   header.append(headerIcon ?? buildFavicon(tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl ?? null, { classPrefix }), titleEl, countEl);
 
   for (const action of headerActions) {
-    const btn = document.createElement('button');
-    btn.className = action.className;
-    btn.textContent = action.label;
-    if (action.title) btn.title = action.title;
-    btn.addEventListener('click', e => {
-      e.stopPropagation();
-      action.onClick?.({ tabs, groupEl: group, event: e });
-    });
-    header.appendChild(btn);
+    header.appendChild(buildActionButton(action, { tabs, groupEl: group }));
   }
   header.appendChild(chevron);
 
@@ -76,6 +86,11 @@ export function buildExpandableGroup({
         divider.className   = 'window-divider';
         divider.textContent = label;
         divider.style.setProperty('--w-hue', hue);
+        if (windowActions) {
+          for (const action of windowActions(tab.windowId, label)) {
+            divider.appendChild(buildActionButton(action));
+          }
+        }
 
         windowBlock = document.createElement('div');
         windowBlock.className = 'window-block';

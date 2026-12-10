@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { groupTabsByDomain, mergeWindowsInto, moveTabsToNewWindow, sortedRoots, sortGroups } from '../popup/usecases/manage-tabs.js';
+import { groupTabsByDomain, mergeWindowsInto, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups } from '../popup/usecases/manage-tabs.js';
 
 const tabs = [
   { id: 1, url: 'https://older.example.com/a', windowId: 2, lastAccessed: 10 },
@@ -30,6 +30,57 @@ test('sortGroups orders tabs by most recent window bucket', () => {
   const tree = sortGroups(groupTabsByDomain(tabs));
 
   assert.deepEqual(tree.get('example.com').map(tab => tab.id), [2, 1]);
+});
+
+test('moving to either edge uses live strip order and keeps other tabs in relative order', async t => {
+  const strip = [10, 11, 12, 13, 14, 15].map(id => ({
+    id, windowId: 1, pinned: id === 10, url: 'https://example.com/' + id,
+  }));
+  const targets = [strip[4], strip[0], strip[2]];
+  const ids = () => strip.map(tab => tab.id);
+  const moves = [];
+  globalThis.chrome = { tabs: {
+    query: async query => {
+      assert.deepEqual(query, { windowId: 1 });
+      return strip.map((tab, index) => ({ ...tab, index })).reverse();
+    },
+    move: async (tabIds, options) => {
+      moves.push({ tabIds, options });
+      const moved = tabIds.map(id => strip.splice(strip.findIndex(tab => tab.id === id), 1)[0]);
+      strip.splice(options.index === -1 ? strip.length : options.index, 0, ...moved);
+      return moved;
+    },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+
+  const result = { moved: 2, skipped: 1, failed: 0 };
+  assert.deepEqual(await moveTabsToWindowEdge(targets, 1, 'left'), result);
+  assert.deepEqual(ids(), [10, 12, 14, 11, 13, 15]);
+  assert.deepEqual(await moveTabsToWindowEdge(targets, 1, 'right'), result);
+  assert.deepEqual(ids(), [10, 11, 13, 15, 12, 14]);
+  assert.deepEqual(await moveTabsToWindowEdge(targets, 1, 'right'), { ...result, moved: 0 });
+  assert.deepEqual(moves, [
+    { tabIds: [12, 14], options: { index: 1 } },
+    { tabIds: [12, 14], options: { index: -1 } },
+  ]);
+});
+
+test('edge moves skip stale, navigating and missing tabs and can move a single survivor', async t => {
+  const targets = [1, 2, 3, 4].map(id => ({ id, url: 'https://example.com', windowId: 1 }));
+  globalThis.chrome = { tabs: {
+    query: async () => [
+      { ...targets[0], index: 0 },
+      { ...targets[1], index: 1, url: 'https://other.com' },
+      { ...targets[2], index: 2, pendingUrl: 'https://other.com' },
+    ],
+    move: async (ids, options) => {
+      assert.deepEqual(ids, [1]);
+      assert.deepEqual(options, { index: -1 });
+      return [{ id: 1, windowId: 1 }];
+    },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  assert.deepEqual(await moveTabsToWindowEdge(targets, 1, 'right'), { moved: 1, skipped: 3, failed: 0 });
 });
 
 test('sortedRoots orders domain groups by latest tab access', () => {

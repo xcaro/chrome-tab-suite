@@ -406,6 +406,16 @@ body.light-mode .window-divider {
   color: hsl(var(--w-hue), 50%, 32%);
 }
 
+.manager-tab-list .window-divider { display: flex; align-items: center; gap: 4px; }
+.window-edge-btn {
+  padding: 1px 6px; font: 15px/1.2 Arial, sans-serif;
+  color: inherit; background: transparent; border: 1px solid currentColor;
+  cursor: pointer;
+}
+.window-edge-btn:first-of-type { margin-inline-start: auto; }
+.window-edge-btn:hover:enabled { background: var(--surface2); }
+.window-edge-btn:disabled { opacity: 0.35; cursor: default; }
+
 .window-block {
   border-left: 2px solid hsl(var(--w-hue), 50%, 45%);
   background: hsla(var(--w-hue), 32%, 18%, 0.07);
@@ -444,7 +454,7 @@ body.light-mode .window-block .manager-tab-row:hover { background: hsla(var(--w-
 
 .active-tab {
   background-color: var(--accent-bg);
-  box-shadow: inset 3px 0 var(--accent-dim);
+  /*box-shadow: inset 3px 0 var(--accent-dim);*/
 }
 .active-tab-label {
   color: var(--accent);
