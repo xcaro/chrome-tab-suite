@@ -23,10 +23,10 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   return makeImg(favIconUrl, fallback);
 }
 
-export function buildBookmarkRibbon() {
+export function buildBookmarkRibbon(label = 'This URL is bookmarked') {
   const ribbon = document.createElement('span');
   ribbon.className = 'bookmark-ribbon';
-  ribbon.title = 'This URL is bookmarked';
+  ribbon.title = label;
   ribbon.setAttribute('role', 'img');
   ribbon.setAttribute('aria-label', ribbon.title);
   return ribbon;

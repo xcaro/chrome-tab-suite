@@ -31,14 +31,17 @@ export function init(filterState, snapshot) {
 
   const renderMerge = initMergeDialog(snapshot);
 
-  function renderTabRow(tab, options) {
-    const row = buildTabRow(tab, options);
-    if (tab.incognito || !tab.url) return row;
-
+  async function isBookmarked(tab) {
+    if (tab.incognito || !tab.url) return false;
     if (!bookmarkLookups.has(tab.url)) {
       bookmarkLookups.set(tab.url, BookmarkService.hasUrl(tab.url).catch(() => false));
     }
-    bookmarkLookups.get(tab.url).then(bookmarked => {
+    return bookmarkLookups.get(tab.url);
+  }
+
+  function renderTabRow(tab, options) {
+    const row = buildTabRow(tab, options);
+    isBookmarked(tab).then(bookmarked => {
       if (bookmarked) row.appendChild(buildBookmarkRibbon());
     });
     return row;
@@ -208,6 +211,11 @@ export function init(filterState, snapshot) {
         countEl?.after(winBadge);
       }
 
+      Promise.all(tabs.map(isBookmarked)).then(matches => {
+        if (matches.every(Boolean)) {
+          group.querySelector('.manager-header').appendChild(buildBookmarkRibbon('All tabs in this group are bookmarked'));
+        }
+      });
       groups.appendChild(group);
     }
     list.replaceChildren(groups);

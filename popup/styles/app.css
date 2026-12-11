@@ -530,7 +530,8 @@ body.light-mode .recommendation-marker { color: var(--reason-color-light); }
   cursor: default;
 }
 .tabset-tab-row > .bookmark-ribbon { right: 8px; width: 11px; height: 17px; }
-.manager-tab-row { position: relative; }
+.manager-header, .manager-tab-row { position: relative; }
+.manager-header > .bookmark-ribbon { left: 3px; width: 7px; height: 13px; cursor: inherit; }
 .manager-tab-row > .bookmark-ribbon { left: 13px; width: 8px; height: 9px; }
 .recommendation-selection .tab-meta > span { display: block; }
 .tabset-tab-row.has-children {
