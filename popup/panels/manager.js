@@ -64,10 +64,11 @@ export function init(filterState, snapshot) {
     const list = document.getElementById('closerWindowTags');
     if (!row || !list) return;
 
-    const showTags = !filterState.hasFilters() && windowNames.size >= 2;
+    const hasDomainFilter = filterState.hasFilters();
+    const showTags = !hasDomainFilter && windowNames.size >= 2;
     list.style.display = showTags ? '' : 'none';
     document.getElementById('windowFilterLabel').textContent = showTags ? 'Filter by window' : 'Windows';
-    row.style.display = showTags || showActions ? '' : 'none';
+    row.style.display = !hasDomainFilter && (showTags || showActions) ? '' : 'none';
     if (!showTags) {
       selectedWindows.clear();
       return;
