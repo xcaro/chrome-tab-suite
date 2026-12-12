@@ -86,9 +86,16 @@
       <div class="section" id="closerWindowFilterRow" style="display:none;">
         <div class="merge-heading">
           <span class="section-label" id="windowFilterLabel">Filter by window</span>
-          <button type="button" class="merge-link" id="openMerge" aria-haspopup="dialog" hidden>Merge windows…</button>
+          <div class="window-actions">
+            <button type="button" class="merge-link" id="sortTabs" title="Sort tabs by domain" aria-label="Sort tabs by domain" hidden>Sort</button>
+            <button type="button" class="merge-link" id="openMerge" aria-haspopup="dialog" hidden>Merge windows…</button>
+          </div>
         </div>
         <div class="tag-list" id="closerWindowTags"></div>
+        <div class="tab-sort-result">
+          <span id="tabSortStatus" role="status"></span>
+          <button type="button" class="merge-link" id="undoTabSort" hidden>Undo</button>
+        </div>
       </div>
 
       <div class="section" style="border-bottom:none">
@@ -375,6 +382,20 @@
       <button type="button" class="btn btn-ghost" id="mergeCancel">Cancel</button>
       <button type="button" class="btn btn-accent" id="mergeSubmit" disabled>Move tabs</button>
     </div>
+  </dialog>
+
+  <dialog id="tabSortDialog" class="recommendations-dialog" aria-labelledby="tabSortTitle">
+    <form method="dialog" class="tab-sort-form">
+      <h2 id="tabSortTitle">Sort tabs</h2>
+      <div>
+        <label class="section-label" for="tabSortWindow">Window</label>
+        <select class="setting-select" id="tabSortWindow" autofocus></select>
+      </div>
+      <div class="recommendations-actions">
+        <button type="submit" class="btn btn-ghost" value="cancel">Cancel</button>
+        <button type="submit" class="btn btn-accent" value="sort">Sort</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog id="moveWindowConfirm" class="recommendations-dialog" aria-labelledby="moveWindowTitle" aria-describedby="moveWindowNote">

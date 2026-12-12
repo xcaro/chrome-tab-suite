@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups } from '../popup/usecases/manage-tabs.js';
-import { buildMergeWindows, buildWindowContext } from '../core/windows.js';
+import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '../core/windows.js';
 import { mergeWindowsInto } from '../platform/chrome/tabs.js';
 
 const tabs = [
@@ -174,6 +174,12 @@ test('merge choices include internal tabs and keep Manager labels, excluding inc
     { id: 3, type: 'normal', incognito: true }, { id: 4, type: 'popup' },
   ];
   const { windowNames } = buildWindowContext(tabs);
+  assert.deepEqual(buildWindowChoices(tabs, windows, windowNames).map(({ id, label, title, incognito }) =>
+    [id, label, title, incognito]), [
+    [1, 'WINDOW 2', 'New Tab', false],
+    [2, 'WINDOW 1', 'Settings', false],
+    [3, 'WINDOW 3', '', true],
+  ]);
   assert.deepEqual(buildMergeWindows(tabs, windows, windowNames).map(({ label, title, tabIds }) =>
     [label, title, tabIds]), [['WINDOW 2', 'New Tab', [1]], ['WINDOW 1', 'Settings', [2, 3]]]);
 });

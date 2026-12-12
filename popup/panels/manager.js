@@ -14,6 +14,7 @@ import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
+import { initTabSort } from '../ui/tab-sort.js';
 import {
   buildManagerModel,
   moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
@@ -30,6 +31,7 @@ export function init(filterState, snapshot) {
   const bookmarkLookups = new Map();
 
   const renderMerge = initMergeDialog(snapshot);
+  const renderTabSort = initTabSort(snapshot);
 
   async function isBookmarked(tab) {
     if (tab.incognito || !tab.url) return false;
@@ -57,7 +59,7 @@ export function init(filterState, snapshot) {
     });
   }
 
-  function renderWindowFilter(windowNames, windowTabCounts, canMerge) {
+  function renderWindowFilter(windowNames, windowTabCounts, showActions) {
     const row  = document.getElementById('closerWindowFilterRow');
     const list = document.getElementById('closerWindowTags');
     if (!row || !list) return;
@@ -65,7 +67,7 @@ export function init(filterState, snapshot) {
     const showTags = !filterState.hasFilters() && windowNames.size >= 2;
     list.style.display = showTags ? '' : 'none';
     document.getElementById('windowFilterLabel').textContent = showTags ? 'Filter by window' : 'Windows';
-    row.style.display = showTags || canMerge ? '' : 'none';
+    row.style.display = showTags || showActions ? '' : 'none';
     if (!showTags) {
       selectedWindows.clear();
       return;
@@ -255,7 +257,8 @@ export function init(filterState, snapshot) {
     const { windowNames, windowTabCounts } = windowContext;
 
     const canMerge = renderMerge(windowNames);
-    renderWindowFilter(windowNames, windowTabCounts, canMerge);
+    const canSort = renderTabSort(windowNames);
+    renderWindowFilter(windowNames, windowTabCounts, canMerge || canSort);
     if (filterState.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
     else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
   }

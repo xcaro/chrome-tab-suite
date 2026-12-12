@@ -580,11 +580,17 @@ body.light-mode .recommendation-reason { color: var(--reason-color-light, var(--
 .merge-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .merge-heading .section-label { margin: 0; }
 .merge-heading + .tag-list:not(:empty) { margin-top: 7px; }
+.window-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 7px; }
+.tab-sort-form { display: grid; gap: 10px; }
+.tab-sort-form select { width: 100%; }
+.tab-sort-result { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; }
+.tab-sort-result:has(#tabSortStatus:not(:empty)) { margin-top: 6px; }
 .merge-link {
   padding: 4px; border: 0; background: transparent; color: var(--accent);
   font: inherit; font-size: 12px; cursor: pointer;
 }
 .merge-link:hover { text-decoration: underline; }
+.merge-link:disabled { cursor: default; opacity: 0.55; text-decoration: none; }
 .merge-dialog[open] {
   display: flex; flex-direction: column; gap: 10px;
   width: min(380px, calc(100% - 24px)); max-height: calc(100dvh - 24px);

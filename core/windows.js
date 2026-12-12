@@ -36,10 +36,10 @@ export function buildWindowContext(tabs) {
   };
 }
 
-export function buildMergeWindows(tabs, windows, windowNames) {
+export function buildWindowChoices(tabs, windows, windowNames) {
   const buckets = groupTabsByWindow(tabs);
   const names = new Map(windowNames);
-  const choices = windows
+  return windows
     .filter(win => win.type === 'normal' && buckets.has(win.id))
     .sort((a, b) => a.id - b.id)
     .map(win => {
@@ -56,5 +56,9 @@ export function buildMergeWindows(tabs, windows, windowNames) {
         hasGroups: members.some(tab => tab.groupId >= 0),
       };
     });
+}
+
+export function buildMergeWindows(tabs, windows, windowNames) {
+  const choices = buildWindowChoices(tabs, windows, windowNames);
   return choices.filter(win => choices.some(other => other.id !== win.id && other.incognito === win.incognito));
 }
