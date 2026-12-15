@@ -49,3 +49,33 @@ test('the declared Chrome baseline has valid extension entry points', () => {
     assert.ok(readFileSync(new URL('../' + entry, import.meta.url)).length);
   }
 });
+
+test('a displaced panel waits for its own window and ignores outdated focus checks', async t => {
+  let focusChanged;
+  let closed = 0;
+  let owner = { id: 1, focused: false };
+  globalThis.window = { close: () => closed++ };
+  globalThis.chrome = {
+    extension: { getViews: () => [] },
+    windows: {
+      WINDOW_ID_NONE: -1,
+      getCurrent: async () => owner,
+      onFocusChanged: { addListener(listener) { focusChanged = listener; } },
+    },
+  };
+  t.after(() => { delete globalThis.window; delete globalThis.chrome; });
+  await import('../popup/inactive.js');
+  await focusChanged(2);
+  assert.equal(closed, 0);
+
+  let resolveOwner;
+  owner = new Promise(resolve => { resolveOwner = resolve; });
+  const firstCheck = focusChanged(1);
+  await focusChanged(-1);
+  owner = { id: 1, focused: true };
+  resolveOwner(owner);
+  await firstCheck;
+  assert.equal(closed, 0);
+  await focusChanged(1);
+  assert.equal(closed, 1);
+});
