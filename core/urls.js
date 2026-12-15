@@ -33,18 +33,24 @@ export function isDomainToken(token) {
   return /^[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]*[a-zA-Z0-9])?)+$/.test(token);
 }
 
-export function normalizeUrlScope(value) {
+function parseUrlScope(value) {
   const raw = value.trim();
-  const absolute = isProcessableUrl(raw.toLowerCase());
-  if (!absolute && !isDomainToken(raw.split('/')[0])) return null;
-  if (!absolute && !raw.includes('/')) return null;
+  const hasScheme = isProcessableUrl(raw.toLowerCase());
+  if (!hasScheme && (!raw.includes('/') || !isDomainToken(raw.split('/')[0]))) return null;
 
   try {
-    const url = new URL(absolute ? raw : 'https://' + raw);
-    return url.pathname !== '/' || url.search || url.hash || url.port ? url.href : null;
+    const url = new URL(hasScheme ? raw : 'https://' + raw);
+    if (url.pathname === '/' && !url.search && !url.hash && !url.port) return null;
+    return { url, hasScheme };
   } catch {
     return null;
   }
+}
+
+export function normalizeUrlScope(value) {
+  const scope = parseUrlScope(value);
+  if (!scope) return null;
+  return scope.hasScheme ? scope.url.href : scope.url.href.slice('https://'.length);
 }
 
 export function parseFilters(filters) {
@@ -52,20 +58,23 @@ export function parseFilters(filters) {
   const texts = [];
   const scopes = [];
   for (const value of filters) {
-    const scope = normalizeUrlScope(value);
-    if (scope) scopes.push(new URL(scope));
+    const scope = parseUrlScope(value);
+    if (scope) scopes.push(scope);
     else if (isDomainToken(value)) domains.push(value);
     else texts.push(value);
   }
   return { domains, texts, scopes };
 }
 
-function matchesUrlScope(url, scope) {
-  if (url.origin !== scope.origin) return false;
-  if (scope.pathname.endsWith('/') ? !url.pathname.startsWith(scope.pathname) : url.pathname !== scope.pathname) {
+function matchesUrlScope(url, { url: scope, hasScheme }) {
+  if (hasScheme) {
+    if (url.origin !== scope.origin) return false;
+  } else if (!['http:', 'https:'].includes(url.protocol) || normDomain(url.host) !== normDomain(scope.host)) {
     return false;
   }
-  return (!scope.search || url.search === scope.search) && (!scope.hash || url.hash === scope.hash);
+  const prefix = scope.pathname.endsWith('/') || (!hasScheme && !scope.search && !scope.hash);
+  const pathMatches = prefix ? url.pathname.startsWith(scope.pathname) : url.pathname === scope.pathname;
+  return pathMatches && (!scope.search || url.search === scope.search) && (!scope.hash || url.hash === scope.hash);
 }
 
 export function compileDomainFilter(filters) {

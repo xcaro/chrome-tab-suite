@@ -29,3 +29,27 @@ test('filter state filters tabs through processable URLs and domain rules', () =
 
   assert.deepEqual(filter.filterTabs(tabs).map(tab => tab.id), [1]);
 });
+
+test('a domain and partial path find channel tabs with or without www', () => {
+  const filter = createFilterState();
+  filter.add('youtube.com/@');
+  const tabs = [
+    { id: 1, url: 'https://www.youtube.com/@OpenAI/videos' },
+    { id: 2, url: 'https://youtube.com/@AnotherChannel' },
+    { id: 3, url: 'https://www.youtube.com/watch?v=123&channel=@OpenAI' },
+    { id: 4, url: 'https://youtube.com.example.org/@OpenAI' },
+    { id: 5, url: 'https://example.org/youtube.com/@OpenAI' },
+  ];
+
+  assert.deepEqual(filter.filterTabs(tabs).map(tab => tab.id), [1, 2]);
+  assert.deepEqual(tabs.filter(tab => filter.shouldProcess(tab.url)).map(tab => tab.id), [1, 2]);
+});
+
+test('an explicit URL still filters by origin and exact page path', () => {
+  const filter = createFilterState();
+  filter.add('https://youtube.com/@OpenAI');
+
+  assert.equal(filter.shouldProcess('https://youtube.com/@OpenAI'), true);
+  assert.equal(filter.shouldProcess('https://youtube.com/@OpenAIclips'), false);
+  assert.equal(filter.shouldProcess('https://www.youtube.com/@OpenAI'), false);
+});
