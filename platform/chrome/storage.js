@@ -3,6 +3,7 @@
 // =============================================================
 
 const exclusionKey = 'recommendationExcludedDomains';
+const normalizeManagerView = value => value === 'tree' ? 'tree' : 'list';
 
 export const StorageService = {
   async get(keys) {
@@ -23,9 +24,10 @@ export const StorageService = {
   },
 
   async getUiPreferences() {
-    const prefs = await chrome.storage.sync.get({ theme: 'system', uiMode: 'sidepanel' });
+    const prefs = await chrome.storage.sync.get({ theme: 'system', uiMode: 'sidepanel', managerView: 'list' });
     return {
       ...prefs,
+      managerView: normalizeManagerView(prefs.managerView),
       uiMode: prefs.uiMode === 'popup' || prefs.uiMode === 'sidepanel' ? prefs.uiMode : 'sidepanel',
     };
   },
@@ -42,6 +44,16 @@ export const StorageService = {
 
   async setTheme(theme) {
     return chrome.storage.sync.set({ theme });
+  },
+
+  async setManagerView(value) {
+    return chrome.storage.sync.set({ managerView: normalizeManagerView(value) });
+  },
+
+  onManagerViewChanged(listener) {
+    chrome.storage.sync.onChanged.addListener(changes => {
+      if (changes.managerView) listener(normalizeManagerView(changes.managerView.newValue));
+    });
   },
 
   async getRecommendationExclusions() {

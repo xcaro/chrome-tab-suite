@@ -44,7 +44,7 @@ export function sortedRoots(tree) {
   return [...tree.keys()].sort((a, b) => latestByRoot.get(b) - latestByRoot.get(a) || a.localeCompare(b));
 }
 
-export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWindowIds } = {}) {
+export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWindowIds, groupByDomain = true } = {}) {
   const windowContext = buildWindowContext(allTabs);
   const filtered = filterState?.hasFilters();
   const baseTabs = filtered ? filterState.filterTabs(allTabs) : allTabs.filter(isHttpTab);
@@ -59,7 +59,7 @@ export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWind
     scopedTabs,
     visibleTabs,
     windowContext,
-    tree: filtered ? null : sortGroups(groupTabsByDomain(visibleTabs)),
+    tree: filtered || !groupByDomain ? null : sortGroups(groupTabsByDomain(visibleTabs)),
   };
 }
 

@@ -29,6 +29,8 @@ export function buildExpandableGroup({
   headerActions = [],
   windowActions,
   headerIcon,
+  renderContent,
+  collapsible = true,
   renderTabRow = buildTabRow,
   rowActions = () => [],
   removeGroupWhenSingle = false,
@@ -55,7 +57,7 @@ export function buildExpandableGroup({
   for (const action of headerActions) {
     header.appendChild(buildActionButton(action, { tabs, groupEl: group }));
   }
-  header.appendChild(chevron);
+  if (collapsible) header.appendChild(chevron);
 
   const showDividers = windowNames && new Set(tabs.map(t => t.windowId)).size > 0;
   let tabCount = tabs.length;
@@ -73,6 +75,10 @@ export function buildExpandableGroup({
   function renderRows() {
     if (rendered) return;
     rendered = true;
+    if (renderContent) {
+      tabList.appendChild(renderContent());
+      return;
+    }
 
     let lastWindowId = null;
     let windowBlock  = null;
@@ -111,7 +117,7 @@ export function buildExpandableGroup({
     });
   }
 
-  let expanded = initiallyExpanded;
+  let expanded = !collapsible || initiallyExpanded;
   function updateExpanded() {
     if (expanded) renderRows();
     tabList.classList.toggle('open', expanded);
@@ -121,11 +127,13 @@ export function buildExpandableGroup({
   }
 
   updateExpanded();
-  header.addEventListener('click', () => {
-    expanded = !expanded;
-    updateExpanded();
-    onExpandedChange?.(expanded);
-  });
+  if (collapsible) {
+    header.addEventListener('click', () => {
+      expanded = !expanded;
+      updateExpanded();
+      onExpandedChange?.(expanded);
+    });
+  }
 
   group.append(header, tabList);
   return group;

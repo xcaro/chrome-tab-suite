@@ -71,12 +71,33 @@ function initRecommendationExclusions(onChange) {
   }).catch(() => showToast('Could not load excluded domains', 'error'));
 }
 
-export function init(onExclusionsChange) {
+export function init(onExclusionsChange, onManagerViewChange) {
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
   let systemThemeListener = null;
+  const viewSelect = document.getElementById('settingsManagerView');
+  let currentView;
+
+  function applyManagerView(view) {
+    currentView = viewSelect.value = view;
+    onManagerViewChange(view);
+  }
+
+  StorageService.onManagerViewChanged(applyManagerView);
+  viewSelect.addEventListener('change', async () => {
+    viewSelect.disabled = true;
+    try {
+      await StorageService.setManagerView(viewSelect.value);
+    } catch {
+      viewSelect.value = currentView ?? 'list';
+      showToast('Could not save Manager view', 'error');
+    } finally {
+      viewSelect.disabled = false;
+    }
+  });
 
   async function loadSettings() {
-    const { uiMode, theme } = await StorageService.getUiPreferences();
+    const { uiMode, theme, managerView } = await StorageService.getUiPreferences();
+    if (!currentView) applyManagerView(managerView);
     const uiModeSelect = document.getElementById('settingsUiMode');
     if (uiModeSelect) uiModeSelect.value = uiMode;
     document.body.dataset.uiMode = uiMode;

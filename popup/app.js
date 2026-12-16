@@ -18,6 +18,7 @@ if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
 }
 
 let activePanel = 'closer';
+let managerView = 'list';
 const snapshot = createTabSnapshot({
   onChange(current) {
     renderGlobalStats(current);
@@ -30,7 +31,7 @@ const snapshot = createTabSnapshot({
 
 const managerFilter = createFilterState();
 const renderers = {
-  closer: initManager(managerFilter, snapshot),
+  closer: initManager(managerFilter, snapshot, () => managerView),
   vault: initVault(snapshot),
   dedup: initDedup(snapshot),
   recommendations: initRecommendations(managerFilter, snapshot),
@@ -48,5 +49,9 @@ initPanelNav(panelName => {
 });
 initSettings(() => {
   if (activePanel === 'recommendations') renderActivePanel();
+}, view => {
+  if (managerView === view) return;
+  managerView = view;
+  if (activePanel === 'closer') renderActivePanel();
 });
 snapshot.start();

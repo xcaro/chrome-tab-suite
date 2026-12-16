@@ -15,23 +15,29 @@ import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
 import { initTabSort } from '../ui/tab-sort.js';
+import { renderTabTree } from '../ui/tab-tree.js';
+import { initBranchDialog } from '../ui/branch-dialog.js';
 import {
   buildManagerModel,
   moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
 } from '../usecases/manage-tabs.js';
 
-export function init(filterState, snapshot) {
+export function init(filterState, snapshot, getView = () => 'list') {
   let hostOnly = false;
   let visibleTabs = [];
   let pendingMove = null;
   const moveDialog = document.getElementById('moveWindowConfirm');
   const selectedWindows = new Set();
   const expandedRoots = new Set();
+  const collapsedBranches = new Set();
+  const expandedWindows = new Set();
+  const treeWindowActions = document.getElementById('treeWindowActions');
   const arrangingWindows = new Set();
   const bookmarkLookups = new Map();
 
   const renderMerge = initMergeDialog(snapshot);
   const renderTabSort = initTabSort(snapshot);
+  const openBranchDialog = initBranchDialog(snapshot);
 
   async function isBookmarked(tab) {
     if (tab.incognito || !tab.url) return false;
@@ -224,34 +230,47 @@ export function init(filterState, snapshot) {
     list.replaceChildren(groups);
   }
 
-  function renderFiltered({ visibleTabs }, list, badge, btnAll, btnNewWindow) {
-
-    if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No matching tabs');
+  function renderRows(model, list, badge, btnAll, btnNewWindow, treeView) {
+    const filtered = filterState.hasFilters();
+    if (!model.visibleTabs.length) {
+      return setEmptyState(list, badge, btnAll, btnNewWindow, filtered ? 'No matching tabs' : 'No open tabs');
+    }
 
     badge.style.display = '';
-    badge.textContent = visibleTabs.length;
-    btnAll.disabled = btnNewWindow.disabled = hostOnly;
-    btnAll.style.display = btnNewWindow.style.display = hostOnly ? 'none' : '';
-    list.innerHTML = '';
-    visibleTabs.forEach(tab => list.appendChild(renderTabRow(tab, {
+    badge.textContent = model.visibleTabs.length;
+    const allowBulk = filtered && !hostOnly;
+    btnAll.disabled = btnNewWindow.disabled = !allowBulk;
+    btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
+    const renderRow = tab => renderTabRow(tab, {
       actions: [closeRowAction(tab)],
       onFocus: TabsService.focus,
       classPrefix: 'manager',
-    })));
+    });
+    if (treeView) {
+      renderTabTree(list, model, {
+        filtered: filtered || hostOnly, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
+        renderRow, onBranch: openBranchDialog,
+      });
+    } else {
+      list.replaceChildren(...model.visibleTabs.map(renderRow));
+    }
   }
 
   function render() {
     const tabs = snapshot.current?.tabs;
     if (!tabs) return;
     bookmarkLookups.clear();
+    treeWindowActions.replaceChildren();
     const list = document.getElementById('closerList');
     const badge = document.getElementById('closerBadge');
     const btnAll = document.getElementById('btnCloserCloseAll');
     const btnNewWindow = document.getElementById('btnNewWindow');
+    const treeView = getView() === 'tree';
     const model = buildManagerModel(tabs, {
       filterState,
       hostOnly,
       selectedWindowIds: selectedWindows,
+      groupByDomain: !treeView,
     });
     visibleTabs = model.visibleTabs;
     const { windowContext } = model;
@@ -260,7 +279,7 @@ export function init(filterState, snapshot) {
     const canMerge = renderMerge(windowNames);
     const canSort = renderTabSort(windowNames);
     renderWindowFilter(windowNames, windowTabCounts, canMerge || canSort);
-    if (filterState.hasFilters()) renderFiltered(model, list, badge, btnAll, btnNewWindow);
+    if (treeView || filterState.hasFilters()) renderRows(model, list, badge, btnAll, btnNewWindow, treeView);
     else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
   }
 
@@ -315,6 +334,9 @@ export function init(filterState, snapshot) {
   function syncFilter() {
     domainFilter.render();
     const hasFilter = filterState.hasFilters();
+    hint.textContent = getView() === 'tree'
+      ? 'Actions apply only to matches. “Opened by” rows show parent tabs.'
+      : 'Showing only tabs matching domain filter';
     hint.style.display = hasFilter ? '' : 'none';
     badge.style.display = hasFilter ? '' : 'none';
     if (label) label.textContent = hasFilter ? 'Matched tabs' : 'All tabs';
