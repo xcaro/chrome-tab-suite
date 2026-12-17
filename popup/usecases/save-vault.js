@@ -3,6 +3,8 @@ import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { smartTitle } from '../../core/titles.js';
 import { normalizeUrl, parseDomainLevels } from '../../core/urls.js';
 
+const MAX_BOOKMARK_WRITES = 8;
+
 export function formatVaultDate(d = new Date()) {
   return `Tabs - ${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
 }
@@ -36,16 +38,23 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
 
   let finished = 0;
   async function writeTabs(items, parentId) {
-    await Promise.all(items.map(async tab => {
-      try {
-        await BookmarkService.createBookmark(parentId, await smartTitle(tab), tab.url);
-        outcomes.set(tab.id, 'saved');
-      } catch {
-        // Preserve the failed result for this tab and wait for the other writes.
-      } finally {
-        onProgress?.(50 + Math.round((++finished / candidates.length) * 45));
+    // Workers claim the next item synchronously. A slow bookmark only occupies
+    // its own slot, and the folder finishes before any tabs can be closed.
+    let next = 0;
+    async function worker() {
+      while (next < items.length) {
+        const tab = items[next++];
+        try {
+          await BookmarkService.createBookmark(parentId, await smartTitle(tab), tab.url);
+          outcomes.set(tab.id, 'saved');
+        } catch {
+          // Leave the failed result in place and continue with the next tab.
+        } finally {
+          onProgress?.(50 + Math.round((++finished / candidates.length) * 45));
+        }
       }
-    }));
+    }
+    await Promise.all(Array.from({ length: Math.min(MAX_BOOKMARK_WRITES, items.length) }, worker));
   }
 
   let folder;
