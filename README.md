@@ -10,7 +10,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Tree shows Chrome pages and blank tabs as separate rows in each window. Domain and host-only filters only match web tabs.
 - **Open tabs** and window totals count every tab. **3 of 5** means Manager shows 3 of the 5 tabs in the selected windows.
 - Filters tabs by domain and optional URL path text.
-- Closes individual tabs, whole domain groups, or the current filtered set.
+- Closes individual tabs, whole domain groups, or the current filtered set. With a window filter, closing a group skips tabs that have left the selected windows.
 - Moves a domain group or filtered set into a new window.
 - Filters tabs by window. **Merge windows…** lets you choose a destination and preview how many tabs will move from each selected window, including pinned tabs and New Tab pages. Each tab is checked again before moving. Tabs that have closed or left their original window are skipped. Moved tabs keep their pinned status and leave their Chrome tab groups.
 - Select **Host-only tabs** for domain roots or **Blank tabs** for empty tabs and all `chrome://` pages. Select both to see both types.

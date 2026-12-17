@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
-  buildManagerModel, groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups,
+  buildManagerModel, closeManagerGroup, groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups,
 } from '../popup/usecases/manage-tabs.js';
 import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '../core/windows.js';
 import { mergeWindowsInto } from '../platform/chrome/tabs.js';
@@ -37,6 +37,25 @@ test('sortGroups orders tabs by most recent window bucket', () => {
   const tree = sortGroups(groupTabsByDomain(tabs));
 
   assert.deepEqual(tree.get('example.com').map(tab => tab.id), [2, 1]);
+});
+
+test('Close group honors the window filter at click time without adding newly matching tabs', async t => {
+  const targets = [1, 2].map(id => ({ id, url: 'chrome://newtab/', windowId: 1 }));
+  const scope = new Set([1, 2]);
+  const closed = [];
+  globalThis.chrome = { tabs: {
+    query: async () => {
+      scope.clear();
+      return [{ ...targets[0], windowId: 2 }, { ...targets[1], windowId: 3 }, { ...targets[1], id: 3 }];
+    },
+    remove: async ids => closed.push(...ids),
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  assert.deepEqual(await closeManagerGroup(targets, scope), { closed: 1, skipped: 1, failed: 0 });
+  assert.deepEqual(closed, [1]);
+  closed.length = 0;
+  assert.deepEqual(await closeManagerGroup(targets, new Set()), { closed: 2, skipped: 0, failed: 0 });
+  assert.deepEqual(closed, [1, 2]);
 });
 
 test('moving to either edge uses live strip order and keeps other tabs in relative order', async t => {

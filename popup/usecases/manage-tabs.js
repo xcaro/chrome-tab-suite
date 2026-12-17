@@ -3,7 +3,7 @@
 // =============================================================
 
 import { hasPendingNavigation, planTabEdgeMove } from '../../core/tab-actions.js';
-import { appendTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { appendTabs, closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import {
   isBlankOrChromeTab, isBlankTab, isHostOnlyUrl, isHttpTab, isManagerTab, parseDomainLevels,
 } from '../../core/urls.js';
@@ -73,6 +73,14 @@ export function buildManagerModel(allTabs, {
     windowContext,
     tree: filtered || !groupByDomain ? null : sortGroups(groupTabsByDomain(visibleTabs)),
   };
+}
+
+export function closeManagerGroup(tabs, selectedWindowIds) {
+  // Capture the filter at click time. Refreshes can change it during tabs.query().
+  const scope = new Set(selectedWindowIds);
+  return closeMatchingTabs(tabs, {
+    protect: tab => scope.size > 0 && !scope.has(tab.windowId),
+  });
 }
 
 export async function moveTabsToWindowEdge(targets, windowId, edge) {

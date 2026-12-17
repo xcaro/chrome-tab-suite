@@ -20,7 +20,7 @@ import { initTabSort } from '../ui/tab-sort.js';
 import { renderTabTree } from '../ui/tab-tree.js';
 import { initBranchDialog } from '../ui/branch-dialog.js';
 import {
-  buildManagerModel,
+  buildManagerModel, closeManagerGroup,
   moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
 } from '../usecases/manage-tabs.js';
 
@@ -138,7 +138,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
       className: 'tab-group-btn',
       title: `Close all tabs in "${root}"`,
       onClick: async () => {
-        showActionResult(await closeMatchingTabs(tabs));
+        showActionResult(await closeManagerGroup(tabs, selectedWindows));
         await snapshot.refresh();
       },
     });
