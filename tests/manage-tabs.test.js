@@ -301,7 +301,10 @@ test('Open tabs includes internal pages without treating them as duplicate web t
 test('an open Merge preview tracks both windows without silently selecting new source tabs', async t => {
   class Element extends EventTarget {
     style = { setProperty() {} };
-    append(...items) { this.children = items; }
+    append(...items) {
+      if (typeof items[0] === 'string') this.textContent += items[0];
+      else this.children = items;
+    }
     prepend(text) { this.textContent = text + this.textContent; }
     replaceChildren(...items) { this.children = items; }
     showModal() { this.open = true; }
@@ -327,6 +330,14 @@ test('an open Merge preview tracks both windows without silently selecting new s
   await Promise.resolve();
   assert.equal(ui.mergeSubmit.textContent, 'Move 2 tabs');
   assert.equal(ui.mergeTotal.textContent, 'WINDOW 1 will have 3 tabs.');
+
+  tabs[1].groupId = 0;
+  refresh();
+  assert.match(ui.mergeNotice.textContent, /leave their Chrome tab groups/);
+  assert.equal(source()[0].checked, true);
+  tabs[1].groupId = -1;
+  refresh();
+  assert.doesNotMatch(ui.mergeNotice.textContent, /leave their Chrome tab groups/);
 
   tabs.pop();
   tabs.push({ id: 4, windowId: 1, url: 'chrome://settings/' });

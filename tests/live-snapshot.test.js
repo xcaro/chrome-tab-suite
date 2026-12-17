@@ -45,9 +45,12 @@ test('tab and window events coalesce and activation refreshes the latest snapsho
   assert.equal(reads, 2);
   assert.deepEqual(snapshots.map(item => item.tabs[0].lastAccessed), [1, 2]);
   assert.equal(snapshot.current.windowCount, 1);
-  bookmarks.onChanged.emit();
+  tabs.onUpdated.emit(1, { groupId: 0 });
   await delay(20);
   assert.equal(reads, 3);
+  bookmarks.onChanged.emit();
+  await delay(20);
+  assert.equal(reads, 4);
   snapshot.dispose();
   assert.equal(bookmarks.onChanged.listeners.size, 0);
   assert.equal(tabs.onActivated.listeners.size, 0);
