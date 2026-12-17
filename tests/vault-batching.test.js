@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFilterState } from '../core/filters.js';
-import { saveVault, saveSelectedVaultTabs } from '../popup/usecases/save-vault.js';
+import { saveVault, saveSelectedVaultTabs } from '../application/save-vault.js';
 
 const tab = id => ({ id, title: 'Page ' + id, url: 'https://site.test/' + id });
 const tick = () => new Promise(resolve => setImmediate(resolve));

@@ -1,5 +1,5 @@
 import { TabsService } from '../../platform/chrome/tabs.js';
-import { createBookmarkCache } from '../usecases/bookmark-cache.js';
+import { createBookmarkCache } from '../../application/bookmark-cache.js';
 
 function relevantUpdate(changes) {
   return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status', 'openerTabId', 'groupId']

@@ -2,7 +2,8 @@
 // popup/panels/dedup.js
 // =============================================================
 
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { TabsService } from '../../platform/chrome/tabs.js';
+import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { duplicateKey } from '../../core/duplicates.js';
 import { createFilterState } from '../../core/filters.js';
 import { StorageService } from '../../platform/chrome/storage.js';
@@ -16,7 +17,7 @@ import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import {
   buildDuplicateModel, closeDuplicateGroups, closeEntireDuplicateGroup,
-} from '../usecases/dedupe-tabs.js';
+} from '../../application/dedupe-tabs.js';
 
 export function init(snapshot) {
   const filterState = createFilterState();

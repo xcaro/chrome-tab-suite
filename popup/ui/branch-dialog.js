@@ -1,4 +1,4 @@
-import { canCloseInBranch, closeTabBranch, saveTabBranch } from '../usecases/tab-branch.js';
+import { canCloseInBranch, closeTabBranch, saveTabBranch } from '../../application/tab-branch.js';
 import { showActionResult } from './action-result.js';
 import { showToast } from './toast.js';
 

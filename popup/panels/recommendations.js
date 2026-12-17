@@ -1,6 +1,6 @@
 import { matchesRecommendation } from '../../core/recommendations.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../usecases/recommend-tabs.js';
+import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../../application/recommend-tabs.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { memoizeNode, renderKeyedList } from '../ui/keyed-list.js';

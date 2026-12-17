@@ -2,7 +2,8 @@
 // popup/panels/manager.js
 // =============================================================
 
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { TabsService } from '../../platform/chrome/tabs.js';
+import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
 import { planTabEdgeMove } from '../../core/tab-actions.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
@@ -21,7 +22,7 @@ import { initBranchDialog } from '../ui/branch-dialog.js';
 import {
   buildManagerModel, closeManagerGroup,
   moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
-} from '../usecases/manage-tabs.js';
+} from '../../application/manage-tabs.js';
 
 export function init(filterState, snapshot, getView = () => 'list') {
   const hostToggle = document.getElementById('closerHostOnlyToggle');

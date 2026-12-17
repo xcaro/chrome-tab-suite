@@ -1,7 +1,8 @@
 import { duplicateKey, getDuplicateGroups, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
 import { hasPendingNavigation } from '../../core/tab-actions.js';
 import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { TabsService } from '../../platform/chrome/tabs.js';
+import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { getBackgroundPreferences } from '../preferences.js';
 
 function enabled(settings) {

@@ -3,8 +3,8 @@ import test from 'node:test';
 import { createFilterState } from '../core/filters.js';
 import { getDuplicateGroups } from '../core/duplicates.js';
 import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
-import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../popup/usecases/dedupe-tabs.js';
-import { saveVault } from '../popup/usecases/save-vault.js';
+import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../application/dedupe-tabs.js';
+import { saveVault } from '../application/save-vault.js';
 
 const url = 'https://example.com/work';
 

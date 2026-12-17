@@ -1,10 +1,11 @@
 import { createBookmarkCache } from './bookmark-cache.js';
-import { StorageService } from '../../platform/chrome/storage.js';
-import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
-import { getSearchTabChildren } from '../../core/search-tabs.js';
-import { hasPendingNavigation } from '../../core/tab-actions.js';
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
-import { buildWindowContext } from '../../core/windows.js';
+import { StorageService } from '../platform/chrome/storage.js';
+import { getRecommendations, matchesRecommendation } from '../core/recommendations.js';
+import { getSearchTabChildren } from '../core/search-tabs.js';
+import { hasPendingNavigation } from '../core/tab-actions.js';
+import { TabsService } from '../platform/chrome/tabs.js';
+import { closeMatchingTabs } from './tab-actions.js';
+import { buildWindowContext } from '../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
 function matchesExcludedHost(host, domains) {

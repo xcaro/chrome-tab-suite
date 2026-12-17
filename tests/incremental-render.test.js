@@ -5,7 +5,7 @@ import { init as initManager } from '../popup/panels/manager.js';
 import { init as initDedup } from '../popup/panels/dedup.js';
 import { init as initVault } from '../popup/panels/vault.js';
 import { init as initRecommendations } from '../popup/panels/recommendations.js';
-import { createBookmarkCache } from '../popup/usecases/bookmark-cache.js';
+import { createBookmarkCache } from '../application/bookmark-cache.js';
 import { buildExpandableGroup } from '../popup/ui/expandable-group.js';
 import { mockDocument } from './helpers/dom.js';
 

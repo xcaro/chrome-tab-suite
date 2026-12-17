@@ -1,4 +1,4 @@
-import { mergeWindowsInto } from '../../platform/chrome/tabs.js';
+import { mergeWindowsInto } from '../../application/tab-actions.js';
 
 export function registerWindowMerge() {
   let merging = false;

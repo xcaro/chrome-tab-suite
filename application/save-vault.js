@@ -1,8 +1,9 @@
-import { BookmarkService } from '../../platform/chrome/bookmarks.js';
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
-import { smartTitle } from '../../core/titles.js';
-import { createFilterState } from '../../core/filters.js';
-import { normalizeUrl, parseDomainLevels } from '../../core/urls.js';
+import { BookmarkService } from '../platform/chrome/bookmarks.js';
+import { TabsService } from '../platform/chrome/tabs.js';
+import { closeMatchingTabs } from './tab-actions.js';
+import { smartTitle } from '../core/titles.js';
+import { createFilterState } from '../core/filters.js';
+import { normalizeUrl, parseDomainLevels } from '../core/urls.js';
 
 const MAX_BOOKMARK_WRITES = 8;
 

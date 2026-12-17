@@ -1,13 +1,14 @@
 // =============================================================
-// popup/usecases/manage-tabs.js
+// application/manage-tabs.js
 // =============================================================
 
-import { hasPendingNavigation, planTabEdgeMove } from '../../core/tab-actions.js';
-import { appendTabs, closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { hasPendingNavigation, planTabEdgeMove } from '../core/tab-actions.js';
+import { TabsService } from '../platform/chrome/tabs.js';
+import { appendTabs, closeMatchingTabs } from './tab-actions.js';
 import {
   isBlankOrChromeTab, isBlankTab, isHostOnlyUrl, isHttpTab, isManagerTab, parseDomainLevels,
-} from '../../core/urls.js';
-import { buildWindowContext, groupTabsByWindow } from '../../core/windows.js';
+} from '../core/urls.js';
+import { buildWindowContext, groupTabsByWindow } from '../core/windows.js';
 
 function managerGroup(tab) {
   if (isBlankTab(tab)) return 'Blank tabs';

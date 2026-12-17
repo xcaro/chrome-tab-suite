@@ -1,11 +1,12 @@
 // =============================================================
-// popup/usecases/dedupe-tabs.js
+// application/dedupe-tabs.js
 // =============================================================
 
-import { getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '../../core/duplicates.js';
-import { hasPendingNavigation } from '../../core/tab-actions.js';
-import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '../core/duplicates.js';
+import { hasPendingNavigation } from '../core/tab-actions.js';
+import { getTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
+import { TabsService } from '../platform/chrome/tabs.js';
+import { closeMatchingTabs } from './tab-actions.js';
 
 export function buildDuplicateModel(allTabs, filterState) {
   const duplicateGroups = getDuplicateGroups(allTabs);

@@ -3,9 +3,9 @@ import test from 'node:test';
 
 import {
   buildManagerModel, closeManagerGroup, groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups,
-} from '../popup/usecases/manage-tabs.js';
+} from '../application/manage-tabs.js';
 import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '../core/windows.js';
-import { mergeWindowsInto } from '../platform/chrome/tabs.js';
+import { mergeWindowsInto } from '../application/tab-actions.js';
 import { initMergeDialog } from '../popup/ui/merge-dialog.js';
 import { renderGlobalStats } from '../popup/ui/stats.js';
 import { buildTabRow } from '../popup/ui/tab-row.js';

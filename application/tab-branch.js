@@ -1,6 +1,7 @@
-import { buildTabTree } from '../../core/tab-tree.js';
-import { hasPendingNavigation } from '../../core/tab-actions.js';
-import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
+import { buildTabTree } from '../core/tab-tree.js';
+import { hasPendingNavigation } from '../core/tab-actions.js';
+import { TabsService } from '../platform/chrome/tabs.js';
+import { closeMatchingTabs } from './tab-actions.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
 export function canCloseInBranch(tab) {

@@ -1,5 +1,5 @@
-import { isHttpTab } from '../../core/urls.js';
-import { BookmarkService } from '../../platform/chrome/bookmarks.js';
+import { isHttpTab } from '../core/urls.js';
+import { BookmarkService } from '../platform/chrome/bookmarks.js';
 
 // One cache per open view. Never persist browsing history or look up private tabs.
 export function createBookmarkCache() {

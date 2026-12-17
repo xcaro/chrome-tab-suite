@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createFilterState } from '../core/filters.js';
 import { init } from '../popup/panels/manager.js';
-import { createBookmarkCache } from '../popup/usecases/bookmark-cache.js';
+import { createBookmarkCache } from '../application/bookmark-cache.js';
 import { mockDocument } from '../tests/helpers/dom.js';
 
 async function measure(size) {

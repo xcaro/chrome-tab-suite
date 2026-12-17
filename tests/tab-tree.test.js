@@ -4,7 +4,7 @@ import { createFilterState } from '../core/filters.js';
 import { buildTabTree } from '../core/tab-tree.js';
 import { StorageService } from '../platform/chrome/storage.js';
 import { renderTabTree } from '../popup/ui/tab-tree.js';
-import { buildManagerModel } from '../popup/usecases/manage-tabs.js';
+import { buildManagerModel } from '../application/manage-tabs.js';
 import { mockDocument } from './helpers/dom.js';
 
 function tab(id, openerTabId, overrides) {
