@@ -1,6 +1,7 @@
 import { BookmarkService } from '../../platform/chrome/bookmarks.js';
 import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { smartTitle } from '../../core/titles.js';
+import { createFilterState } from '../../core/filters.js';
 import { normalizeUrl, parseDomainLevels } from '../../core/urls.js';
 
 const MAX_BOOKMARK_WRITES = 8;
@@ -100,7 +101,9 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
   return outcomes;
 }
 
-export async function saveVault({ filterState, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
+export async function saveVault({ filterState: selection, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
+  // A filter edit during tabs.query must only affect the next save.
+  const filterState = createFilterState(selection.filters);
   const tabs = await previewVaultTabs(filterState, { skipPinned, skipDupes });
   const filterNote = filterState.hasFilters() ? ` (${filterState.filters.join(', ')})` : '';
   const outcomes = await saveBookmarks(tabs, { folderName, grouped: !filterState.hasFilters(), onProgress });

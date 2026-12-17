@@ -142,3 +142,23 @@ test('Recommendations only saves and closes the selected stale page after confir
   assert.deepEqual(saved.filter(node => node.url).map(node => node.url), ['https://one.test/']);
   assert.match(get('recommendationsResult').textContent, /Saved 1.*Closed 1/);
 });
+
+test('removing a Vault filter during the tab query never expands a running save or close', async t => {
+  const { get, filter, saved, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'two.test')]);
+  get('nav-vault').click();
+  filter('vault', 'one.test');
+  get('closeTabs').checked = true;
+  const query = chrome.tabs.query;
+  const gate = Promise.withResolvers();
+  chrome.tabs.query = async options => {
+    await gate.promise;
+    return query(options);
+  };
+  get('saveBtn').click();
+  get('vaultDomainTags').querySelector('.tag-remove').click();
+  gate.resolve();
+  await settle();
+  assert.deepEqual(saved.map(node => node.url ?? node.title), ['One.test', 'https://one.test/']);
+  assert.deepEqual(removed, [1]);
+  assert.match(get('toast').textContent, /Saved 1.*One.test.*\(one.test\)/);
+});
