@@ -162,3 +162,57 @@ test('removing a Vault filter during the tab query never expands a running save 
   assert.deepEqual(removed, [1]);
   assert.match(get('toast').textContent, /Saved 1.*One.test.*\(one.test\)/);
 });
+
+test('Dedup cannot issue conflicting closes after a rescan or re-enable an empty selection', async t => {
+  const { get, records, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
+  records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 1, 2: 2 } };
+  get('nav-dedup').click();
+  const gate = Promise.withResolvers();
+  const query = chrome.tabs.query;
+  let reads = 0;
+  chrome.tabs.query = async options => {
+    const selection = await query(options);
+    if (++reads === 1) await gate.promise;
+    return selection;
+  };
+  const button = get('btnDedupeClose');
+  button.click();
+  await settle();
+  get('btnDedupeScan').click();
+  await settle();
+  const locked = button.disabled;
+  get('keepModeToggle').checked = false;
+  get('keepModeToggle').dispatchEvent(new Event('change'));
+  button.click();
+  await settle();
+  gate.resolve();
+  await settle();
+  assert.deepEqual(removed, [1]);
+  assert.equal(locked, true);
+  assert.equal(button.disabled, true);
+});
+
+test('Manager keeps Close all locked across live renders and derives its final state from the filter', async t => {
+  const { get, filter, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'two.test')]);
+  filter('closer', 'one.test');
+  const gate = Promise.withResolvers();
+  const query = chrome.tabs.query;
+  chrome.tabs.query = async options => {
+    await gate.promise;
+    return query(options);
+  };
+  const button = get('btnCloserCloseAll');
+  button.click();
+  filter('closer', 'two.test');
+  const locked = button.disabled;
+  button.click();
+  gate.resolve();
+  await settle();
+  assert.deepEqual(removed, [1]);
+  assert.equal(locked, true);
+  assert.equal(button.disabled, false);
+  button.click();
+  await settle();
+  assert.deepEqual(removed, [1, 2]);
+  assert.equal(button.disabled, true);
+});

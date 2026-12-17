@@ -7,7 +7,7 @@ import { duplicateKey } from '../../core/duplicates.js';
 import { createFilterState } from '../../core/filters.js';
 import { StorageService } from '../../platform/chrome/storage.js';
 import { buildWindowContext } from '../../core/windows.js';
-import { withButtonLock } from '../ui/buttons.js';
+import { bindBulkAction, withButtonLock } from '../ui/buttons.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderKeyedList } from '../ui/keyed-list.js';
@@ -31,12 +31,11 @@ export function init(snapshot) {
     visibleGroups = groups;
     const list = document.getElementById('dupList');
     const badge = document.getElementById('dupBadge');
-    const btnClose = document.getElementById('btnDedupeClose');
+    enableClose(groups.length > 0);
     const { windowNames } = buildWindowContext(allTabs);
 
     if (!groups.length) {
       badge.style.display = 'none';
-      btnClose.disabled = true;
       const msg = filterState.hasFilters() ? 'No duplicates in filtered domains' : 'No duplicate tabs!';
       renderEmptyState(list, { icon: '✓', title: msg, subtitle: 'All tabs are unique' });
       return;
@@ -44,7 +43,6 @@ export function init(snapshot) {
 
     badge.style.display = '';
     badge.textContent = groups.length;
-    btnClose.disabled = false;
     renderKeyedList(list, groups, tabs => duplicateKey(tabs[0]),
       (tabs, state) => buildDuplicateGroup(tabs, windowNames, state));
   }
@@ -90,14 +88,12 @@ export function init(snapshot) {
   }
 
   async function closeAll() {
-    await withButtonLock('btnDedupeClose', async () => {
-      try {
-        showActionResult(await closeDuplicateGroups(visibleGroups, { keepNewest }));
-        await snapshot.refresh();
-      } catch (err) {
-        showToast('Could not close duplicate tabs: ' + err.message, 'error');
-      }
-    });
+    try {
+      showActionResult(await closeDuplicateGroups(visibleGroups, { keepNewest }));
+      await snapshot.refresh();
+    } catch (err) {
+      showToast('Could not close duplicate tabs: ' + err.message, 'error');
+    }
   }
 
   function applyKeepUI(newest) {
@@ -132,7 +128,7 @@ export function init(snapshot) {
     },
   });
 
-  document.getElementById('btnDedupeClose').addEventListener('click', closeAll);
+  const enableClose = bindBulkAction(document.getElementById('btnDedupeClose'), closeAll);
 
   document.getElementById('btnDedupeScan').addEventListener('click', () => {
     const btn = document.getElementById('btnDedupeScan');

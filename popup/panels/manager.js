@@ -13,7 +13,7 @@ import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from '../ui/tab-row.js'
 import { renderKeyedList } from '../ui/keyed-list.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
-import { withButtonLock } from '../ui/buttons.js';
+import { bindBulkAction } from '../ui/buttons.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
 import { initTabSort } from '../ui/tab-sort.js';
 import { renderTabTree } from '../ui/tab-tree.js';
@@ -270,7 +270,8 @@ export function init(filterState, snapshot, getView = () => 'list') {
     const hasTypeFilter = hostToggle.checked || blankToggle.checked;
     const filtered = hasDomainFilter || hasTypeFilter;
     const allowBulk = hasDomainFilter && !hasTypeFilter && visibleTabs.length > 0;
-    btnAll.disabled = btnNewWindow.disabled = !allowBulk;
+    enableClose(allowBulk);
+    btnNewWindow.disabled = !allowBulk;
     btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
     label.textContent = filtered ? 'Matched tabs'
       : visibleTabs.length < model.totalTabs ? 'Visible tabs' : 'All tabs';
@@ -297,14 +298,12 @@ export function init(filterState, snapshot, getView = () => 'list') {
   }
 
   async function closeAll() {
-    await withButtonLock('btnCloserCloseAll', async () => {
-      try {
-        showActionResult(await closeMatchingTabs(visibleTabs));
-        await snapshot.refresh();
-      } catch (err) {
-        showToast('Could not close tabs: ' + err.message, 'error');
-      }
-    });
+    try {
+      showActionResult(await closeMatchingTabs(visibleTabs));
+      await snapshot.refresh();
+    } catch (err) {
+      showToast('Could not close tabs: ' + err.message, 'error');
+    }
   }
 
   function requestMove(tabs, root) {
@@ -357,7 +356,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
   hostToggle.addEventListener('change', render);
   blankToggle.addEventListener('change', render);
 
-  document.getElementById('btnCloserCloseAll').addEventListener('click', closeAll);
+  const enableClose = bindBulkAction(document.getElementById('btnCloserCloseAll'), closeAll);
   document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(visibleTabs));
   return () => {
     syncFilter();
