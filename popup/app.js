@@ -1,5 +1,5 @@
 import { createFilterState } from '../core/filters.js';
-import { createTabSnapshot } from './ui/live-tab-refresh.js';
+import { createTabSnapshot } from './state/live-tab-refresh.js';
 import { initPanelNav } from './ui/nav.js';
 import { renderGlobalStats } from './ui/stats.js';
 import { showToast } from './ui/toast.js';

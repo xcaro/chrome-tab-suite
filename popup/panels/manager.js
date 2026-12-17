@@ -6,6 +6,7 @@ import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
 import { planTabEdgeMove } from '../../core/tab-actions.js';
+import { createManagerState } from '../state/manager.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
@@ -20,22 +21,18 @@ import { initTabSort } from '../ui/tab-sort.js';
 import { renderTabTree } from '../ui/tab-tree.js';
 import { initBranchDialog } from '../ui/branch-dialog.js';
 import {
-  buildManagerModel, closeManagerGroup,
+  closeManagerGroup,
   moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
 } from '../../application/manage-tabs.js';
 
 export function init(filterState, snapshot, getView = () => 'list') {
   const hostToggle = document.getElementById('closerHostOnlyToggle');
   const blankToggle = document.getElementById('closerBlankOnlyToggle');
-  let visibleTabs = [];
+  const manager = createManagerState(filterState);
   let pendingMove = null;
   const moveDialog = document.getElementById('moveWindowConfirm');
-  const selectedWindows = new Set();
-  const expandedRoots = new Set();
-  const collapsedBranches = new Set();
-  const expandedWindows = new Set();
+  const { selectedWindows, expandedRoots, collapsedBranches, expandedWindows, arrangingWindows } = manager;
   const treeWindowActions = document.getElementById('treeWindowActions');
-  const arrangingWindows = new Set();
   const isBookmarked = snapshot.bookmarks.has;
 
   const renderMerge = initMergeDialog(snapshot);
@@ -67,24 +64,16 @@ export function init(filterState, snapshot, getView = () => 'list') {
     });
   }
 
-  function renderWindowFilter(windowNames, windowTabCounts, showActions) {
+  function renderWindowFilter({ windowContext, hasDomainFilter, showWindowTags }, showActions) {
     const row  = document.getElementById('closerWindowFilterRow');
     const list = document.getElementById('closerWindowTags');
     if (!row || !list) return;
 
-    const hasDomainFilter = filterState.hasFilters();
-    const showTags = !hasDomainFilter && windowNames.size >= 2;
-    list.style.display = showTags ? '' : 'none';
-    document.getElementById('windowFilterLabel').textContent = showTags ? 'Filter by window' : 'Windows';
-    row.style.display = !hasDomainFilter && (showTags || showActions) ? '' : 'none';
-    if (!showTags) {
-      selectedWindows.clear();
-      return;
-    }
-
-    for (const winId of selectedWindows) {
-      if (!windowNames.has(winId)) selectedWindows.delete(winId);
-    }
+    const { windowNames, windowTabCounts } = windowContext;
+    list.style.display = showWindowTags ? '' : 'none';
+    document.getElementById('windowFilterLabel').textContent = showWindowTags ? 'Filter by window' : 'Windows';
+    row.style.display = !hasDomainFilter && (showWindowTags || showActions) ? '' : 'none';
+    if (!showWindowTags) return;
 
     const tags = new Map();
     for (const tag of [...list.children]) {
@@ -102,7 +91,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
         tag.className = 'tag window-tag';
         tag.dataset.windowId = String(winId);
         tag.addEventListener('click', () => {
-          selectedWindows.has(winId) ? selectedWindows.delete(winId) : selectedWindows.add(winId);
+          manager.toggleWindow(winId);
           render();
         });
       }
@@ -169,9 +158,8 @@ export function init(filterState, snapshot, getView = () => 'list') {
     }
   }
 
-  function renderGrouped({ allTabs, tree, windowContext }, list) {
+  function renderGrouped({ allTabs, tree, windowContext, onlyBlankTabs }, list) {
     const { windowNames } = windowContext;
-    const onlyBlankTabs = blankToggle.checked && !hostToggle.checked;
     const allByWindow = groupTabsByWindow(allTabs);
 
     renderKeyedList(list, sortedRoots(tree), root => 'domain-' + root, (root, state) => {
@@ -251,26 +239,16 @@ export function init(filterState, snapshot, getView = () => 'list') {
     const badge = document.getElementById('closerBadge');
     const btnAll = document.getElementById('btnCloserCloseAll');
     const btnNewWindow = document.getElementById('btnNewWindow');
-    const treeView = getView() === 'tree';
-    const model = buildManagerModel(tabs, {
-      filterState,
-      hostOnly: hostToggle.checked,
-      blankOnly: blankToggle.checked,
-      selectedWindowIds: selectedWindows,
-      groupByDomain: !treeView,
+    const model = manager.update(tabs, {
+      treeView: getView() === 'tree', hostOnly: hostToggle.checked, blankOnly: blankToggle.checked,
     });
-    visibleTabs = model.visibleTabs;
+    const { treeView, visibleTabs, filtered, hasDomainFilter, allowBulk, onlyBlankTabs } = model;
     if (!treeView || !visibleTabs.length) treeWindowActions.replaceChildren();
-    const { windowNames, windowTabCounts } = model.windowContext;
-
+    const { windowNames } = model.windowContext;
     const canMerge = renderMerge(windowNames);
     const canSort = renderTabSort(windowNames);
-    renderWindowFilter(windowNames, windowTabCounts, canMerge || canSort);
+    renderWindowFilter(model, canMerge || canSort);
 
-    const hasDomainFilter = filterState.hasFilters();
-    const hasTypeFilter = hostToggle.checked || blankToggle.checked;
-    const filtered = hasDomainFilter || hasTypeFilter;
-    const allowBulk = hasDomainFilter && !hasTypeFilter && visibleTabs.length > 0;
     enableClose(allowBulk);
     btnNewWindow.disabled = !allowBulk;
     btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
@@ -283,7 +261,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
       if (!model.totalTabs) {
         return renderEmptyState(list, { title: 'No open tabs', subtitle: 'No tabs are currently open' });
       }
-      if (hasDomainFilter && blankToggle.checked && !hostToggle.checked) {
+      if (hasDomainFilter && onlyBlankTabs) {
         return renderEmptyState(list, {
           title: 'Domain filters only match web tabs',
           subtitle: 'Remove the domain filter to see blank tabs and Chrome pages.',
@@ -300,7 +278,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
 
   async function closeAll() {
     try {
-      showActionResult(await closeMatchingTabs(visibleTabs));
+      showActionResult(await closeMatchingTabs(manager.visibleTabs));
       await snapshot.refresh();
     } catch (err) {
       showToast('Could not close tabs: ' + err.message, 'error');
@@ -358,7 +336,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
   blankToggle.addEventListener('change', render);
 
   const enableClose = bindBulkAction(document.getElementById('btnCloserCloseAll'), closeAll);
-  document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(visibleTabs));
+  document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(manager.visibleTabs));
   return () => {
     syncFilter();
     return render();

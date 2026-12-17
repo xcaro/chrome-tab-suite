@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
-import { createTabSnapshot } from '../popup/ui/live-tab-refresh.js';
+import { createTabSnapshot } from '../popup/state/live-tab-refresh.js';
 
 function browserEvent() {
   const listeners = new Set();
