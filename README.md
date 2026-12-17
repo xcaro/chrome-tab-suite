@@ -48,6 +48,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Opens either as a side panel or popup.
 - Supports system, dark, and light themes.
 - Persists auto-detect and keep-mode preferences.
+- **Excluded domains** hides a domain and its subdomains from Recommendations. Add a case-sensitive path to narrow the rule. For example, `google.com/search` hides `www.google.com/search?q=tabs` and `google.com/search/images` while keeping `google.com/maps` and `google.com/searching` visible.
 
 ## Permissions
 

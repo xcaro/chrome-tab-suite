@@ -61,6 +61,46 @@ test('popup shares Manager filters with Recommendations and persists Settings in
   assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
 });
 
+test('Settings saves and removes path exclusions alongside existing domains', async t => {
+  t.mock.getter(globalThis, 'navigator', () => ({ locks: { request: (_key, run) => run() } }));
+  const lastAccessed = Date.now() - 10 * 86400000;
+  const { get, records } = await open(t, [
+    tab(1, 'www.google.com', { lastAccessed, url: 'https://www.google.com/search?q=tabs' }),
+    tab(2, 'www.google.com', { lastAccessed, url: 'https://www.google.com/maps' }),
+  ]);
+  await chrome.storage.local.set({ recommendationExcludedDomains: ['example.com'] });
+  get('nav-settings').click();
+  const input = get('excludedDomainsInput');
+  input.focus = () => {};
+  input.setCustomValidity = message => { input.validationMessage = message; };
+  input.reportValidity = () => {};
+  async function submit(value) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+    get('recommendationExclusionsForm').dispatchEvent(new Event('submit'));
+    await settle();
+  }
+  await submit('google.com/search, bad domain/path');
+  assert.match(input.validationMessage, /bad domain/);
+  assert.deepEqual(records.local.recommendationExcludedDomains, ['example.com']);
+
+  await submit(' Google.COM./search/, google.com/search\nexample.org/Org/Repo ');
+  assert.equal(input.value, '');
+  assert.deepEqual(records.local.recommendationExcludedDomains, ['example.com', 'google.com/search', 'example.org/Org/Repo']);
+  const tag = get('excludedDomainTags').children[1];
+  assert.equal(tag.firstElementChild.textContent, 'google.com/search');
+  get('nav-recommendations').click();
+  await settle();
+  assert.equal(get('recommendationsBadge').textContent, '1');
+  get('nav-settings').click();
+  tag.querySelector('.tag-remove').click();
+  await settle();
+  assert.deepEqual(records.local.recommendationExcludedDomains, ['example.com', 'example.org/Org/Repo']);
+  get('nav-recommendations').click();
+  await settle();
+  assert.equal(get('recommendationsBadge').textContent, '2');
+});
+
 test('Vault saves only matching URLs, in a flat folder, before closing eligible tabs', async t => {
   const { get, filter, saved, removed } = await open(t, [
     tab(1, 'one.test'), tab(2, 'two.test'), tab(3, 'one.test', { pinned: true, url: 'https://one.test/p' }),

@@ -6,7 +6,7 @@
 
 import { byId } from '../ui/elements.js';
 import { StorageService } from '../../platform/chrome/storage.js';
-import { isDomainToken } from '../../core/urls.js';
+import { parseRecommendationExclusion } from '../../core/recommendations.js';
 import { buildDomainTag } from '../ui/domain-filter.js';
 import { showToast } from '../ui/toast.js';
 import { setToggleLabel } from '../ui/toggles.js';
@@ -44,18 +44,25 @@ function initRecommendationExclusions(onChange) {
     })));
   }
 
+  /** @param {string} message */
+  function reportError(message) {
+    input.setCustomValidity(message);
+    input.reportValidity();
+  }
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     const raw = input.value;
-    const domains = raw.toLowerCase().split(/[,\n]/).map(token => token.trim().replace(/\.$/, '')).filter(Boolean);
-    const invalid = domains.find(domain => !isDomainToken(domain) || domain.length > 253
-      || domain.split('.').some(label => label.length > 63));
-    if (invalid || !domains.length) {
-      input.setCustomValidity(invalid ? `Enter a domain name without a path: ${invalid}` : 'Enter a domain name.');
-      input.reportValidity();
-      return;
+    const add = [];
+    for (const token of raw.split(/[,\n]/)) {
+      const entry = token.trim();
+      if (!entry) continue;
+      const rule = parseRecommendationExclusion(entry);
+      if (!rule) return reportError(`Invalid entry “${entry}”. Use a domain or a path like google.com/search.`);
+      add.push(rule.domain + rule.path);
     }
-    if (await update({ add: domains }) && input.value === raw) {
+    if (!add.length) return reportError('Enter a domain with an optional path.');
+    if (await update({ add }) && input.value === raw) {
       input.value = '';
       input.focus();
     }

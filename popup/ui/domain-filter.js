@@ -10,9 +10,9 @@ import { isDomainToken } from '../../core/urls.js';
  * @param {string} value
  * @param {string} removeLabel
  * @param {() => void} onRemove
+ * @param {boolean} [isText]
  */
-export function buildDomainTag(value, removeLabel, onRemove) {
-  const isText = !isDomainToken(value);
+export function buildDomainTag(value, removeLabel, onRemove, isText = false) {
   const tag = document.createElement('div');
   tag.className = isText ? 'tag tag-text' : 'tag';
   const text = document.createElement('span');
@@ -51,7 +51,7 @@ export function createDomainFilter({ tagsEl, inputEl, addBtn, filterState, onCha
         filterState.removeAt(index);
         renderTags();
         onChange?.();
-      });
+      }, !isDomainToken(d));
       tags.appendChild(tag);
     });
     tagsEl.replaceChildren(tags);

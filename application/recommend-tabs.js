@@ -3,7 +3,7 @@
 
 import { createBookmarkCache } from './bookmark-cache.js';
 import { StorageService } from '../platform/chrome/storage.js';
-import { getRecommendations, matchesRecommendation } from '../core/recommendations.js';
+import { compileRecommendationExclusions, getRecommendations, matchesRecommendation } from '../core/recommendations.js';
 import { getSearchTabChildren } from '../core/search-tabs.js';
 import { hasPendingNavigation } from '../core/tab-actions.js';
 import { TabsService } from '../platform/chrome/tabs.js';
@@ -12,41 +12,25 @@ import { buildWindowContext } from '../core/windows.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
 /**
- * @param {string} host
- * @param {string[]} domains
- */
-function matchesExcludedHost(host, domains) {
-  const hostname = host.replace(/\.$/, '');
-  return domains.some(domain => hostname === domain || hostname.endsWith('.' + domain));
-}
-
-/**
- * @param {ConfirmedPage} item
- * @param {string[]} domains
- */
-function excludedRecommendation(item, domains) {
-  return domains.length > 0 && matchesExcludedHost(new URL(item.url).hostname, domains);
-}
-
-/**
- * Apply domain exclusions before looking up bookmarks or displaying search children.
+ * Apply exclusions before looking up bookmarks or displaying search children.
  * @param {FilterState} filterState
  * @param {Tab[]} [snapshotTabs]
  */
 export async function scanRecommendations(filterState, snapshotTabs, bookmarks = createBookmarkCache()) {
-  const [tabs, domains] = await Promise.all([
+  const [tabs, exclusions] = await Promise.all([
     snapshotTabs ?? TabsService.all(), StorageService.getRecommendationExclusions(),
   ]);
   const now = Date.now();
   const recommendations = getRecommendations(tabs, { now });
   const filtered = filterState.hasFilters() ? filterState.filterTabs(recommendations) : recommendations;
-  const visible = filtered.filter(item => !excludedRecommendation(item, domains));
+  const isExcluded = compileRecommendationExclusions(exclusions);
+  const visible = filtered.filter(item => !isExcluded(item.url));
   const hiddenCount = filtered.length - visible.length;
   if (!visible.length) return { items: [], hiddenCount };
 
   const { windowNames } = buildWindowContext(tabs);
   const tabsById = new Map(tabs.map(tab => [tab.id, tab]));
-  const children = getSearchTabChildren(tabs, visible, now, host => !matchesExcludedHost(host, domains));
+  const children = getSearchTabChildren(tabs, visible, now, url => !isExcluded(url));
   const items = await Promise.all(visible.map(async item => {
     const tab = /** @type {Tab} */ (tabsById.get(item.id));
     const { windowId, index } = tab;
@@ -63,7 +47,8 @@ export async function scanRecommendations(filterState, snapshotTabs, bookmarks =
 
 /** @param {ConfirmedPage[]} confirmed */
 async function revalidate(confirmed) {
-  const [tabs, domains] = await Promise.all([TabsService.all(), StorageService.getRecommendationExclusions()]);
+  const [tabs, exclusions] = await Promise.all([TabsService.all(), StorageService.getRecommendationExclusions()]);
+  const isExcluded = compileRecommendationExclusions(exclusions);
   const recommendations = getRecommendations(tabs);
   const selection = new Map(confirmed.map(item => [item.id, item]));
   const candidates = new Map(recommendations.map(item => [item.id, item]));
@@ -74,7 +59,7 @@ async function revalidate(confirmed) {
     const item = selection.get(tab.id);
     const candidate = candidates.get(tab.id);
     if (!item || !candidate || !matchesRecommendation(candidate, item)) continue;
-    if (hasPendingNavigation(tab) || excludedRecommendation(candidate, domains)) continue;
+    if (hasPendingNavigation(tab) || isExcluded(candidate.url)) continue;
     // The candidate came from this live tab and passed the URL checks.
     eligible.set(tab.id, /** @type {WebTab} */ (tab));
   }

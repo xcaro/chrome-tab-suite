@@ -19,9 +19,9 @@ function isSearchPage(url) {
  * @param {Tab[]} tabs
  * @param {ConfirmedPage[]} candidates
  * @param {number} now
- * @param {(hostname: string) => boolean} [includeHost]
+ * @param {(url: URL) => boolean} [includeUrl]
  */
-export function getSearchTabChildren(tabs, candidates, now, includeHost = () => true) {
+export function getSearchTabChildren(tabs, candidates, now, includeUrl = () => true) {
   const parentIds = new Set(candidates.map(item => item.id));
   /** @type {Map<number, Tab>} */
   const parents = new Map();
@@ -41,7 +41,7 @@ export function getSearchTabChildren(tabs, candidates, now, includeHost = () => 
     let url;
     try { url = new URL(tab.url); } catch { continue; }
     if (!['http:', 'https:', 'ftp:'].includes(url.protocol)) continue;
-    if (!includeHost(url.hostname)) continue;
+    if (!includeUrl(url)) continue;
     const accessed = tab.lastAccessed;
     const lastAccessed = accessed !== undefined && Number.isFinite(accessed) && accessed > 0 && accessed <= now ? accessed : null;
     const list = children.get(parent.id) ?? [];

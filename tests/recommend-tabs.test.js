@@ -247,6 +247,52 @@ test('exclusions count matching stale tabs and remove excluded search children',
   });
 });
 
+test('path exclusions match whole paths and descendants on the domain and its subdomains', async t => {
+  const tabs = [
+    tab(1, { url: 'https://www.google.com/search?q=tabs#results' }),
+    tab(2, { url: 'http://google.com./search/images' }),
+    tab(3, { url: 'https://google.com/maps?q=/search' }),
+    tab(4, { url: 'https://google.com/searching' }),
+    tab(5, { url: 'https://google.com/Search' }),
+    tab(6, { url: 'https://notgoogle.com/search' }),
+    tab(7, { url: 'https://bing.com/search?q=tabs' }),
+    tab(8, { url: 'https://news.google.com/search/', openerTabId: 7, lastAccessed: now }),
+    tab(9, { url: 'https://news.google.com/latest', openerTabId: 7, lastAccessed: now }),
+  ];
+  const searches = [];
+  mockChrome(t, {
+    snapshots: [tabs], exclusions: ['google.com/search'],
+    search: async ({ url }) => { searches.push(url); return []; },
+  });
+  const { items, hiddenCount } = await scanRecommendations(createFilterState());
+  assert.equal(hiddenCount, 2);
+  assert.deepEqual(items.map(item => item.id), [3, 4, 5, 6, 7]);
+  assert.deepEqual(items.at(-1).children.map(child => child.id), [9]);
+  assert.deepEqual(searches, items.map(item => item.url));
+});
+
+test('path exclusions added after review protect matching tabs during save and close', async t => {
+  const tabs = [tab(1, { url: docs }), tab(2, { url: 'https://docs.example.com/other' })];
+  const exclusions = [];
+  const saved = [];
+  const { removed } = mockChrome(t, {
+    snapshots: [tabs, tabs, tabs], exclusions,
+    create: async bookmark => {
+      if (bookmark.url) {
+        saved.push(bookmark.url);
+        exclusions.push('docs.example.com/other');
+      }
+      return { id: 'saved' };
+    },
+  });
+  const confirmed = await scan();
+  exclusions.push('example.com/docs');
+  const result = await saveAndCloseRecommendedTabs(confirmed);
+  assert.deepEqual(saved, [tabs[1].url]);
+  assert.equal(result.skipped, 2);
+  assert.deepEqual(removed, []);
+});
+
 test('a newly excluded domain is revalidated before saving and before closing', async t => {
   const tabs = [tab(1, { url: docs }), tab(2)];
   const exclusions = [];

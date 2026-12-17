@@ -365,11 +365,11 @@
         <div class="section-label">Recommendations</div>
         <form id="recommendationExclusionsForm">
           <label class="setting-title" for="excludedDomainsInput">Excluded domains</label>
-          <p class="setting-desc" id="excludedDomainsHelp">Hide these domains and their subdomains from recommendations. Separate domains with commas or new lines.</p>
+          <p class="setting-desc" id="excludedDomainsHelp">Hide a domain and its subdomains from recommendations. Add a path to hide only that path and its subpaths. Separate entries with commas or new lines.</p>
           <div class="input-row">
             <div class="input-wrap">
               <span class="input-icon" aria-hidden="true">🌐</span>
-              <textarea id="excludedDomainsInput" class="domain-input" rows="1" placeholder="github.com, mail.google.com" aria-describedby="excludedDomainsHelp" spellcheck="false"></textarea>
+              <textarea id="excludedDomainsInput" class="domain-input" rows="1" placeholder="github.com, google.com/search" aria-describedby="excludedDomainsHelp" spellcheck="false"></textarea>
             </div>
             <button type="submit" class="icon-btn" aria-label="Add excluded domains">+</button>
           </div>
