@@ -16,3 +16,11 @@ export async function withWindows(ids, run) {
     for (const id of held) busyWindows.delete(id);
   }
 }
+
+// Auto and manual passes must query again after the previous pass has removed its tabs.
+let dedup = Promise.resolve();
+export function queueDedup(run) {
+  const next = dedup.then(run);
+  dedup = next.catch(() => {});
+  return next;
+}

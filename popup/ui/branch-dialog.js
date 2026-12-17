@@ -1,4 +1,5 @@
-import { canCloseInBranch, closeTabBranch, saveTabBranch } from '../../application/tab-branch.js';
+import { canCloseInBranch } from '../../application/tab-branch.js';
+import { closeTabBranch, saveTabBranch } from '../commands.js';
 import { showActionResult } from './action-result.js';
 import { showToast } from './toast.js';
 
@@ -15,7 +16,7 @@ export function initBranchDialog(snapshot) {
       if (dialog.returnValue === 'close') {
         showActionResult(await closeTabBranch(pending));
       } else if (dialog.returnValue === 'save') {
-        const outcomes = [...(await saveTabBranch(pending)).values()];
+        const outcomes = await saveTabBranch(pending);
         const saved = outcomes.filter(value => value === 'saved').length;
         const failed = outcomes.filter(value => value === 'failed').length;
         showToast('Saved ' + saved + ' · Skipped ' + (outcomes.length - saved - failed)

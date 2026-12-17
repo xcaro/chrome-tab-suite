@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extension, settle, tab } from './helpers/extension.js';
 import { registerWindowActions } from '../background/features/window-actions.js';
+import { registerTabActions } from '../background/features/tab-actions.js';
 
 async function open(t, tabs) {
   const view = extension(t, tabs);
   registerWindowActions();
+  registerTabActions();
   await import('../popup/app.js?' + encodeURIComponent(t.name));
   await settle();
   return view;

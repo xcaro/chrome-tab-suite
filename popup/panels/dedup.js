@@ -15,9 +15,8 @@ import { renderKeyedList } from '../ui/keyed-list.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
-import {
-  buildDuplicateModel, closeDuplicateGroups, closeEntireDuplicateGroup,
-} from '../../application/dedupe-tabs.js';
+import { buildDuplicateModel } from '../../application/dedupe-tabs.js';
+import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../commands.js';
 
 export function init(snapshot) {
   const filterState = createFilterState();

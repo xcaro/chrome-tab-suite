@@ -10,7 +10,8 @@ import { renderEmptyState } from '../ui/empty-state.js';
 import { buildTabRow, reuseTabRow } from '../ui/tab-row.js';
 import { renderKeyedList } from '../ui/keyed-list.js';
 import { showToast } from '../ui/toast.js';
-import { collectVaultTabs, formatVaultDate, saveVault } from '../../application/save-vault.js';
+import { collectVaultTabs, formatVaultDate } from '../../application/save-vault.js';
+import { saveVault } from '../commands.js';
 
 function setProgress(pct) {
   const fill = document.getElementById('progressFill');

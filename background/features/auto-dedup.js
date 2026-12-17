@@ -4,6 +4,7 @@ import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { getBackgroundPreferences } from '../preferences.js';
+import { queueDedup } from '../operations.js';
 
 function enabled(settings) {
   return settings.autoDetect && settings.enabledFeatures.dedup !== false;
@@ -51,7 +52,7 @@ export function registerAutoDedup({ batchMs = 100 } = {}) {
       running = Promise.all([running, ready]).then(() => {
         const triggers = queued;
         queued = undefined;
-        return closeDuplicates(triggers);
+        return queueDedup(() => closeDuplicates(triggers));
       }).catch(warn);
     }
     queued.set(tab.id, key);

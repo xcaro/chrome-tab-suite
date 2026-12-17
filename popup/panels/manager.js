@@ -1,7 +1,5 @@
 import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeMatchingTabs } from '../../application/tab-actions.js';
-import { closeManagerGroup } from '../../application/manage-tabs.js';
-import { moveTabsToNewWindow, moveTabsToWindowEdge } from '../commands.js';
+import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '../commands.js';
 import { createManagerState } from '../state/manager.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { showActionResult } from '../ui/action-result.js';
@@ -28,16 +26,14 @@ export function init(filterState, snapshot, getView = () => 'list') {
     isBookmarked: snapshot.bookmarks.has,
     onFocus: TabsService.focus,
     onCloseTab: (tab, removeRow) => closeTabs([tab], { removeRow }),
-    onCloseGroup: tabs => closeTabs(tabs, { group: true }),
+    onCloseGroup: tabs => closeTabs(tabs, { windows: manager.selectedWindows }),
     openBranchDialog: initBranchDialog(snapshot),
     requestMove, arrangeAtEdge,
   });
 
-  async function closeTabs(tabs, { group = false, removeRow } = {}) {
+  async function closeTabs(tabs, { windows, removeRow } = {}) {
     try {
-      const result = group
-        ? await closeManagerGroup(tabs, manager.selectedWindows)
-        : await closeMatchingTabs(tabs);
+      const result = await closeManagerTabs(tabs, windows);
       if (result.closed) removeRow?.();
       showActionResult(result);
       await snapshot.refresh();

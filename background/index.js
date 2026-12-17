@@ -9,12 +9,14 @@ import { registerAutoDedup } from './features/auto-dedup.js';
 import { registerBadge } from './features/badge.js';
 import { registerWindowActions } from './features/window-actions.js';
 import { registerTabSort } from './features/sort-tabs.js';
+import { registerTabActions } from './features/tab-actions.js';
 
 registerTabOpeningOrder();
 registerAutoDedup();
 registerBadge();
 registerWindowActions();
 registerTabSort();
+registerTabActions();
 
 registerActionMode();
 

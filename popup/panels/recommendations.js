@@ -1,6 +1,7 @@
 import { matchesRecommendation } from '../../core/recommendations.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../../application/recommend-tabs.js';
+import { scanRecommendations } from '../../application/recommend-tabs.js';
+import { reviewTabs } from '../commands.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { memoizeNode, renderKeyedList } from '../ui/keyed-list.js';
@@ -180,8 +181,7 @@ export function init(filterState, snapshot) {
     updateControls();
     status.textContent = action.saveFirst ? 'Saving bookmarks…' : 'Checking selected tabs…';
     try {
-      const run = action.saveFirst ? saveAndCloseRecommendedTabs : closeRecommendedTabs;
-      const result = await run(action.confirmed);
+      const result = await reviewTabs(action);
       status.textContent = formatResult(result);
       if (!action.singleTab || result.closed) {
         for (const { id } of action.confirmed) {

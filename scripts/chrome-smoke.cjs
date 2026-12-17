@@ -14,7 +14,7 @@ async function until(check, message) {
 }
 
 async function smoke() {
-  const root = path.resolve(process.argv[2] || '.');
+  const root = path.resolve(process.argv.slice(2).find(arg => !arg.startsWith('--')) || '.');
   const context = await chromium.launchPersistentContext('', {
     channel: 'chromium', headless: true,
     args: ['--disable-extensions-except=' + root, '--load-extension=' + root],
@@ -55,11 +55,28 @@ async function smoke() {
       select.dispatchEvent(new Event('change'));
     });
     await until(() => view(async () => (await chrome.action.getPopup({})).endsWith('/popup/app.html')), 'Popup mode was not applied');
-    await view(() => chrome.action.openPopup());
-    await until(async () => (await views()).includes('POPUP'), 'Popup did not open');
-    await until(() => view(() => chrome.extension.getViews({ type: 'popup' }).some(win =>
-      win.document.getElementById('gTabsOpen')?.textContent === '4')), 'Popup stats did not refresh');
+    async function openPopup() {
+      if (!(await views()).includes('POPUP')) await view(() => chrome.action.openPopup());
+      await until(async () => (await views()).includes('POPUP'), 'Popup did not open');
+      await until(() => view(async () => {
+        const count = (await chrome.tabs.query({})).length;
+        return chrome.extension.getViews({ type: 'popup' }).some(win =>
+          Number(win.document.getElementById('gTabsOpen')?.textContent) === count);
+      }), 'Popup stats did not refresh');
+    }
+    await openPopup();
     console.log('Popup', await views());
+    const order = () => view(async () => (await chrome.tabs.query({})).map(tab => tab.id));
+    const before = await order();
+    await view(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('sortTabs').click());
+    await until(() => view(() => {
+      const undo = chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('undoTabSort');
+      return !undo.hidden && !undo.disabled;
+    }), 'Sort did not offer Undo');
+    assert.deepEqual(await order(), [before[0], before[1], before[3], before[2]]);
+    await view(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('undoTabSort').click());
+    await until(async () => (await order()).join() === before.join(), 'Undo did not restore tab order');
+    console.log('Sort and Undo restored the reviewed order');
     await view(() => {
       const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
       doc.querySelector('[data-panel=dedup]').click();
@@ -68,6 +85,71 @@ async function smoke() {
     await until(() => first.isClosed(), 'Dedup did not close the older tab');
     assert.ok(!copy.isClosed() && !other.isClosed());
     console.log('Dedup kept the newest copy');
+
+    // Hold the first real bookmark write until the initiating view has gone away.
+    const checkClose = process.argv.includes('--check-close');
+    if (checkClose) {
+      await worker.evaluate(() => {
+        const original = chrome.bookmarks.create;
+        chrome.bookmarks.create = async node => {
+          chrome.bookmarks.create = original;
+          await new Promise(resolve => { globalThis.resumeWrite = resolve; });
+          return original(node);
+        };
+      });
+    }
+    await view(() => {
+      const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
+      doc.querySelector('[data-panel=vault]').click();
+      doc.getElementById('vaultDomainInput').value = 'one.test';
+      doc.getElementById('vaultAddDomainBtn').click();
+      doc.getElementById('closeTabs').checked = true;
+      doc.getElementById('saveBtn').click();
+    });
+    if (checkClose) {
+      await until(() => worker.evaluate(() => Boolean(globalThis.resumeWrite)), 'Worker never started Vault');
+      await view(() => chrome.extension.getViews({ type: 'popup' })[0].close());
+      await until(async () => !(await views()).includes('POPUP'), 'Popup did not close');
+      assert.ok(!copy.isClosed());
+      await worker.evaluate(() => globalThis.resumeWrite());
+    }
+    await until(() => copy.isClosed(), 'Vault did not close the saved copy');
+    assert.ok(!other.isClosed());
+    assert.equal(await view(async () => (await chrome.bookmarks.search({ url: 'https://one.test/' })).length), 1);
+    console.log(checkClose ? 'Vault finished after popup closed' : 'Vault saved and closed one matching tab');
+
+    await makeTab('https://two.test/more');
+    await driver.bringToFront();
+    await openPopup();
+    await view(() => {
+      const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
+      doc.querySelector('[data-panel=closer]').click();
+      doc.getElementById('closerDomainInput').value = 'two.test';
+      doc.getElementById('closerAddDomainBtn').click();
+      doc.getElementById('btnNewWindow').click();
+      doc.getElementById('moveWindowConfirm').close('move');
+    });
+    await until(() => view(async () => {
+      const tabs = await chrome.tabs.query({});
+      const moved = tabs.filter(tab => tab.url?.startsWith('https://two.test/'));
+      const driverTab = await chrome.tabs.getCurrent();
+      return moved.length === 2 && moved[0].windowId === moved[1].windowId &&
+        moved[0].windowId !== driverTab.windowId;
+    }), 'Move did not create a window containing the two matching tabs');
+    await driver.bringToFront();
+    await openPopup();
+    await view(() => {
+      const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
+      doc.querySelector('[data-panel=closer]').click();
+      doc.getElementById('closerDomainTags').querySelector('.tag-remove')?.click();
+      doc.getElementById('openMerge').click();
+    });
+    await until(() => view(() => chrome.extension.getViews({ type: 'popup' })[0].document
+      .getElementById('mergeDialog').open), 'Merge preview did not open');
+    await view(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('mergeSubmit').click());
+    await until(() => view(async () => (await chrome.windows.getAll()).length === 1), 'Merge did not finish');
+    assert.equal((await order()).length, 3);
+    console.log('Manager moved and merged both selected tabs');
   } finally {
     await context.close();
   }
