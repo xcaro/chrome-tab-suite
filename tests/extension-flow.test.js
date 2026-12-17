@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { extension, settle, tab } from './helpers/extension.js';
+
+async function open(t, tabs) {
+  const view = extension(t, tabs);
+  await import('../popup/app.js?' + encodeURIComponent(t.name));
+  await settle();
+  return view;
+}
+
+test('startup registers badge, native display mode, defaults and Merge responses', async t => {
+  const { calls, records } = extension(t, [tab(1, 'a.test'), tab(2, 'a.test')]);
+  await import('../background/index.js');
+  await settle();
+  assert.deepEqual(calls.badges, ['1']);
+  assert.deepEqual(calls.popups, ['']);
+  assert.deepEqual(calls.sidePanels, [true]);
+  await Promise.all(chrome.runtime.onInstalled.emit({ reason: 'install' }));
+  assert.deepEqual(records.local, { autoDetect: false, enabledFeatures: {} });
+  assert.deepEqual(records.sync, { uiMode: 'sidepanel' });
+  await chrome.storage.sync.set({ uiMode: 'popup' });
+  await settle();
+  assert.equal(calls.popups.at(-1), 'popup/app.html');
+  assert.equal(calls.sidePanels.at(-1), false);
+  const response = await chrome.runtime.sendMessage({ type: 'merge-windows', sources: [], targetWindowId: 99 });
+  assert.match(response.error, /destination window has closed/);
+});
+
+test('popup shares Manager filters with Recommendations and persists Settings in the original areas', async t => {
+  const lastAccessed = Date.now() - 10 * 86400000;
+  const { get, filter, records } = await open(t, [tab(1, 'one.test', { lastAccessed }), tab(2, 'two.test', { lastAccessed })]);
+  assert.equal(get('gTabsOpen').textContent, 2);
+  assert.equal(get('closerBadge').textContent, '2');
+  filter('closer', 'one.test');
+  get('nav-recommendations').click();
+  await settle();
+  assert.equal(get('recommendationsBadge').textContent, 1);
+  assert.equal(get('nav-recommendations')['aria-current'], 'true');
+  get('nav-settings').click();
+  for (const [name, value] of [['ManagerView', 'tree'], ['Theme', 'dark'], ['UiMode', 'popup']]) {
+    const select = get('settings' + name);
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+  }
+  get('settingsAutoDetect').checked = true;
+  get('settingsAutoDetect').dispatchEvent(new Event('change'));
+  await settle();
+  assert.deepEqual(records.sync, { managerView: 'tree', theme: 'dark', uiMode: 'popup' });
+  assert.deepEqual(records.local, { autoDetect: true });
+  assert.equal(document.body.dataset.uiMode, 'popup');
+  assert.equal(get('settingsAutoStatus').textContent, 'on');
+  get('nav-closer').click();
+  assert.equal(get('closerBadge').textContent, '1 of 2');
+  assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
+});
+
+test('Vault saves only matching URLs, in a flat folder, before closing eligible tabs', async t => {
+  const { get, filter, saved, removed } = await open(t, [
+    tab(1, 'one.test'), tab(2, 'two.test'), tab(3, 'one.test', { pinned: true, url: 'https://one.test/p' }),
+  ]);
+  get('nav-vault').click();
+  filter('vault', 'one.test');
+  assert.equal(get('vaultMatchBadge').textContent, 2);
+  get('closeTabs').checked = true;
+  get('saveBtn').click();
+  await settle();
+  assert.deepEqual(saved.map(node => [node.parentId, node.url ?? node.title]), [
+    ['1', 'One.test'], ['2', 'https://one.test/'], ['2', 'https://one.test/p'],
+  ]);
+  assert.deepEqual(removed, [1]);
+  assert.equal(get('gTabsOpen').textContent, 2);
+  assert.equal(get('saveBtn').disabled, false);
+  assert.match(get('toast').textContent, /Saved 2 tabs.*1 closed.*1 kept open/);
+});
+
+test('Vault keeps root and subdomain folders, and skips duplicates, private and pinned tabs', async t => {
+  const { get, saved, removed } = await open(t, [
+    tab(1, 'one.test'), tab(2, 'one.test'), tab(3, 'blog.one.test'),
+    tab(4, 'two.test', { incognito: true }), tab(5, 'three.test', { pinned: true }),
+  ]);
+  get('nav-vault').click();
+  get('folderName').value = 'Archive';
+  get('skipPinned').checked = get('skipDupes').checked = true;
+  get('saveBtn').click();
+  await settle();
+  assert.deepEqual(saved.map(node => [node.parentId, node.url ?? node.title]), [
+    ['1', 'Archive'], ['2', 'one.test'], ['3', 'https://one.test/'],
+    ['3', 'blog.one.test'], ['5', 'https://blog.one.test/'],
+  ]);
+  assert.deepEqual(removed, []);
+});
+
+test('Manager uses only the reviewed matches when the move dialog is confirmed', async t => {
+  const { get, filter, live } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
+  const moves = [];
+  chrome.windows.create = async options => { moves.push(options.tabId); return { id: 2 }; };
+  filter('closer', 'one.test');
+  get('btnNewWindow').click();
+  const dialog = get('moveWindowConfirm');
+  assert.equal(dialog.open, true);
+  live.set(2, tab(2, 'changed.test'));
+  live.set(3, tab(3, 'one.test'));
+  dialog.returnValue = 'move';
+  dialog.dispatchEvent(new Event('close'));
+  await settle();
+  assert.deepEqual(moves, [1]);
+  assert.match(get('toast').textContent, /Moved 1 tab.*1 skipped/);
+});
+
+test('Dedup keeps the newest copy and refreshes the count after the close', async t => {
+  const { get, records, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
+  records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 2, 2: 1 } };
+  get('nav-dedup').click();
+  assert.equal(get('gDupCount').textContent, 1);
+  get('btnDedupeClose').click();
+  await settle();
+  assert.deepEqual(removed, [2]);
+  assert.equal(get('gDupCount').textContent, 0);
+});
+
+test('Recommendations only saves and closes the selected stale page after confirmation', async t => {
+  const lastAccessed = Date.now() - 10 * 86400000;
+  const { get, removed, saved } = await open(t, [
+    tab(1, 'one.test', { lastAccessed }), tab(2, 'two.test', { lastAccessed }),
+  ]);
+  get('nav-recommendations').click();
+  await settle();
+  const list = get('recommendationsList');
+  list.querySelector('.tabset-header').click();
+  const checkbox = list.querySelector('.recommendation-selection').firstElementChild;
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new Event('change'));
+  get('recommendationsSave').click();
+  const dialog = get('recommendationsConfirm');
+  assert.equal(dialog.open, true);
+  assert.deepEqual(saved, []);
+  dialog.returnValue = 'confirm';
+  dialog.dispatchEvent(new Event('close'));
+  await settle();
+  assert.deepEqual(removed, [1]);
+  assert.deepEqual(saved.filter(node => node.url).map(node => node.url), ['https://one.test/']);
+  assert.match(get('recommendationsResult').textContent, /Saved 1.*Closed 1/);
+});
