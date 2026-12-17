@@ -10,7 +10,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 - Filters tabs by domain and optional URL path text.
 - Closes individual tabs, whole domain groups, or the current filtered set.
 - Moves a domain group or filtered set into a new window.
-- Filters tabs by window. **Merge windows…** lets you choose a destination and preview how many tabs will move from each selected window, including pinned tabs and New Tab pages. Moved tabs keep their pinned status and leave their Chrome tab groups.
+- Filters tabs by window. **Merge windows…** lets you choose a destination and preview how many tabs will move from each selected window, including pinned tabs and New Tab pages. Each tab is checked again before moving. Tabs that have closed or left their original window are skipped. Moved tabs keep their pinned status and leave their Chrome tab groups.
 - Host-only mode shows only tabs at a domain root.
 
 ### Vault
@@ -27,7 +27,8 @@ Chrome extension for managing open tabs from one popup or side panel.
 
 - Finds duplicate tabs by normalized full URL.
 - Shows duplicate groups with expandable tab rows.
-- Closes duplicate tabs while keeping either the newest or oldest tab.
+- **Close all duplicates** and Auto Dedup keep active and pinned copies. Otherwise, Newest and Oldest use the opening order recorded in the current browser session. Moving or revisiting a tab does not change its age.
+- If Dedup needs the opening order but cannot determine it, for example for tabs open before installation, it leaves the group open. You can still close individual copies. The group’s **✕** closes the entire group, including active and pinned tabs.
 - Filters duplicate groups by domain.
 - Can auto-detect and close duplicates as new tabs finish loading.
 - Shows duplicate count on the extension badge.

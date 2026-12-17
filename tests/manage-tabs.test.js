@@ -100,6 +100,7 @@ test('moving a selection rechecks live tabs and opens a compatible window in tab
     windows: { create: async options => { calls.push(options); return { id: 20 }; } },
     tabs: {
       query: async () => live,
+      get: async id => live.find(tab => tab.id === id),
       move: async (id, options) => { calls.push({ id, ...options }); return { windowId: options.windowId }; },
     },
   };
@@ -127,6 +128,7 @@ test('new windows order each pinned and unpinned section by live access time acr
     windows: { create: async ({ tabId }) => { order.push(tabId); return { id: 20 }; } },
     tabs: {
       query: async () => live,
+      get: async id => live.find(tab => tab.id === id),
       move: async (id, { windowId }) => { order.push(id); return { windowId }; },
     },
   };
@@ -143,6 +145,7 @@ test('merging skips incompatible windows and continues after a failed tab move',
       { id: 2, windowId: 1, index: 1 }, { id: 1, windowId: 1, index: 0 },
       { id: 3, windowId: 2, incognito: true }, { id: 4, windowId: 3 },
     ],
+    get: async id => ({ id, windowId: 1 }),
     move: async (id, options) => {
       attempts.push({ id, ...options });
       if (id === 1) throw new Error('Tab no longer available');
@@ -190,6 +193,7 @@ test('merge only moves confirmed tabs still in their original source', async t =
     query: async () => [
       { id: 1, windowId: 10 }, { id: 2, windowId: 11 }, { id: 4, windowId: 10 }, { id: 5, windowId: 20 },
     ],
+    get: async id => ({ id, windowId: 10 }),
     move: async (id, options) => { moved.push(id); return { windowId: options.windowId }; },
   } };
   t.after(() => { delete globalThis.chrome; });
@@ -199,12 +203,41 @@ test('merge only moves confirmed tabs still in their original source', async t =
   assert.deepEqual(moved, [1]);
 });
 
+test('merge skips tabs moved or closed while an earlier move is in flight', async t => {
+  const live = new Map([1, 2, 3, 4, 5].map(id => [
+    id, { id, index: id, windowId: id === 5 ? 20 : 10 },
+  ]));
+  const attempts = [];
+  globalThis.chrome = { tabs: {
+    query: async () => structuredClone([...live.values()]),
+    get: async id => {
+      if (!live.has(id)) throw new Error('No tab with id ' + id);
+      return { ...live.get(id) };
+    },
+    move: async (id, { windowId }) => {
+      attempts.push(id);
+      if (id === 1) {
+        live.get(2).windowId = 30;
+        live.delete(3);
+      }
+      return { id, windowId };
+    },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  const result = await mergeWindowsInto({
+    sources: [{ id: 10, tabIds: [1, 2, 3, 4] }], targetWindowId: 20,
+  });
+  assert.deepEqual(attempts, [1, 4]);
+  assert.deepEqual(result, { moved: 2, skipped: 2, failed: 0 });
+});
+
 test('merge restores a pin when Chrome unpins a tab appended to the destination', async t => {
   const pins = [];
   globalThis.chrome = { tabs: {
     query: async () => [
       { id: 1, windowId: 10, pinned: true }, { id: 2, windowId: 10 }, { id: 3, windowId: 20 },
     ],
+    get: async id => ({ id, windowId: 10, pinned: id === 1 }),
     move: async (_id, { windowId }) => ({ windowId, pinned: false }),
     update: async (id, options) => { pins.push([id, options]); },
   } };
@@ -212,4 +245,25 @@ test('merge restores a pin when Chrome unpins a tab appended to the destination'
   const result = await mergeWindowsInto({ sources: [{ id: 10, tabIds: [1, 2] }], targetWindowId: 20 });
   assert.deepEqual(result, { moved: 2, skipped: 0, failed: 0 });
   assert.deepEqual(pins, [[1, { pinned: true }]]);
+});
+
+test('merge respects pin and unpin changes made while waiting for another tab', async t => {
+  const source = [1, 2, 3].map(id => ({ id, index: id - 1, windowId: 10, pinned: id <= 2 }));
+  const pins = [];
+  globalThis.chrome = { tabs: {
+    query: async () => [...structuredClone(source), { id: 4, windowId: 20 }],
+    get: async id => ({ ...source.find(tab => tab.id === id) }),
+    move: async (id, { windowId }) => {
+      if (id === 1) {
+        source[1].pinned = false;
+        source[2].pinned = true;
+      }
+      return { id, windowId, pinned: false };
+    },
+    update: async (id, options) => { pins.push([id, options]); },
+  } };
+  t.after(() => { delete globalThis.chrome; });
+  const result = await mergeWindowsInto({ sources: [{ id: 10, tabIds: [1, 2, 3] }], targetWindowId: 20 });
+  assert.deepEqual(result, { moved: 3, skipped: 0, failed: 0 });
+  assert.deepEqual(pins, [[1, { pinned: true }], [3, { pinned: true }]]);
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerTabSort } from '../background/features/sort-tabs.js';
 import { planTabOrder } from '../core/tab-order.js';
+import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
 
 test('Sort keeps the first domain order and puts newly opened tabs on the right within each section', () => {
   const tabs = [
@@ -60,6 +61,7 @@ test('Sort uses recorded opening order after a worker restart and Undo refuses a
   };
   t.after(() => { delete globalThis.chrome; });
 
+  registerTabOpeningOrder();
   registerTabSort();
   events.created({ id: 11 });
   events.replaced(1, 11);
@@ -70,6 +72,7 @@ test('Sort uses recorded opening order after a worker restart and Undo refuses a
   assert.equal(strip.find(tab => tab.active).id, 3);
   assert.ok(first.undo);
 
+  registerTabOpeningOrder();
   registerTabSort();
   assert.equal((await arrange(first.undo)).result.error, undefined);
   assert.deepEqual(order(), [3, 2, 1, 4]);

@@ -1,7 +1,6 @@
 import { isFixedTab, planTabOrder } from '../../core/tab-order.js';
+import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
-
-const OPENED_ORDER_KEY = 'tabSortOpenedOrder';
 
 function orderedTabs(windowId) {
   return TabsService.inWindow(windowId).then(tabs => tabs.sort((a, b) => a.index - b.index));
@@ -48,53 +47,18 @@ async function applyOrder(windowId, tabs, order) {
 }
 
 export function registerTabSort() {
-  const { session } = chrome.storage;
-  let tracking = Promise.resolve();
   const busyWindows = new Set();
-
-  async function readOrder() {
-    const values = await session.get(OPENED_ORDER_KEY);
-    return values[OPENED_ORDER_KEY] ?? { last: 0, tabs: {} };
-  }
-
-  function track(change) {
-    tracking = tracking.then(async () => {
-      const order = await readOrder();
-      if (change(order)) await session.set({ [OPENED_ORDER_KEY]: order });
-    }).catch(error => console.warn('Could not record tab opening order', error));
-  }
-
-  chrome.tabs.onCreated.addListener(tab => {
-    if (tab.id === undefined) return;
-    track(order => {
-      order.tabs[tab.id] = ++order.last;
-      return true;
-    });
-  });
-  chrome.tabs.onRemoved.addListener(id => track(order => {
-    if (!(id in order.tabs)) return false;
-    delete order.tabs[id];
-    return true;
-  }));
-  chrome.tabs.onReplaced.addListener((addedId, removedId) => track(order => {
-    const previous = order.tabs[removedId];
-    delete order.tabs[removedId];
-    if (previous === undefined) delete order.tabs[addedId];
-    else order.tabs[addedId] = previous;
-    return true;
-  }));
 
   async function arrange(windowId, undo) {
     const win = await chrome.windows.get(windowId);
     if (win.type !== 'normal') throw new Error('Open Tab Suite in a Chrome browser window.');
     const tabs = await orderedTabs(windowId);
-    await tracking;
     if (undo && (undo.current !== stripState(tabs) || undo.order.length !== tabs.length)) {
       return { error: 'The tab strip changed since sorting. Undo is unavailable.' };
     }
 
     const original = undo?.order ?? tabs.map(tab => tab.id);
-    const target = undo ? original : planTabOrder(tabs, (await readOrder()).tabs);
+    const target = undo ? original : planTabOrder(tabs, await getTabOpeningOrder());
     const { moved, error, current } = await applyOrder(windowId, tabs, target);
     const canUndo = current && (undo ? error : moved > 0);
     return { moved, error, undo: canUndo ? { current, order: original } : null };

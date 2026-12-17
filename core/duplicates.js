@@ -35,12 +35,43 @@ export function getDuplicateTabsForUrl(tabs, tabId, url, incognito = false) {
   return key ? tabs.filter(tab => tab.id !== tabId && duplicateKey(tab) === key) : [];
 }
 
-export function getDuplicateTabIdsToClose(groups, { keepNewest }) {
-  return groups.flatMap(tabs => {
-    if (tabs.some(tab => tab.active || tab.pinned)) {
-      return tabs.filter(tab => !tab.active && !tab.pinned).map(tab => tab.id);
+function keeperByOpeningOrder(tabs, openedOrder, keepNewest) {
+  const seen = new Set();
+  let keeper;
+  for (const tab of tabs) {
+    const rank = openedOrder[tab.id];
+    // Pre-existing tabs may have no recorded opening order. Never guess from strip position.
+    if (!Number.isSafeInteger(rank) || rank < 1 || seen.has(rank)) return null;
+    seen.add(rank);
+    if (!keeper || (keepNewest ? rank > openedOrder[keeper.id] : rank < openedOrder[keeper.id])) {
+      keeper = tab;
     }
-    const keeper = tabs.at(keepNewest ? -1 : 0);
-    return tabs.filter(tab => tab !== keeper).map(tab => tab.id);
-  });
+  }
+  return keeper;
+}
+
+export function planDuplicateClosures(groups, { keepNewest, openedOrder = {} }) {
+  const ids = [];
+  let unknownOrder = 0;
+  for (const tabs of groups) {
+    if (tabs.length < 2) continue;
+    const closable = tabs.filter(tab => !tab.active && !tab.pinned);
+    if (closable.length !== tabs.length) {
+      for (const tab of closable) ids.push(tab.id);
+      continue;
+    }
+    const keeper = keeperByOpeningOrder(tabs, openedOrder, keepNewest);
+    if (!keeper) {
+      unknownOrder += tabs.length - 1;
+      continue;
+    }
+    for (const tab of tabs) {
+      if (tab !== keeper) ids.push(tab.id);
+    }
+  }
+  return { ids, unknownOrder };
+}
+
+export function getDuplicateTabIdsToClose(groups, options) {
+  return planDuplicateClosures(groups, options).ids;
 }

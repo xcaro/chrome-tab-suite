@@ -47,6 +47,12 @@ export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
 
 export async function appendTabs(tabs, targetWindowId, result) {
   for (const tab of tabs) {
+    // An earlier move may have yielded long enough for this tab to leave its source.
+    const live = await chrome.tabs.get(tab.id).catch(() => null);
+    if (!live || live.windowId !== tab.windowId || Boolean(live.incognito) !== Boolean(tab.incognito)) {
+      result.skipped++;
+      continue;
+    }
     try {
       const moved = await TabsService.appendToWindow(tab.id, targetWindowId);
       if (moved?.windowId !== targetWindowId) {
@@ -54,7 +60,7 @@ export async function appendTabs(tabs, targetWindowId, result) {
         continue;
       }
       // Appending after the destination's unpinned tabs can unpin a moved tab.
-      if (tab.pinned && moved.pinned === false) await chrome.tabs.update(tab.id, { pinned: true });
+      if (live.pinned && moved.pinned === false) await chrome.tabs.update(tab.id, { pinned: true });
       result.moved++;
     } catch {
       result.failed++;

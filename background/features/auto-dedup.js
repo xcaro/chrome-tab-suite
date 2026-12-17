@@ -1,5 +1,6 @@
 import { duplicateKey, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
 import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
 import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { getBackgroundPreferences } from '../preferences.js';
 
@@ -13,13 +14,14 @@ async function closeDuplicates(trigger, key) {
   const settings = await getBackgroundPreferences();
   if (!settings.autoDetect || settings.enabledFeatures.dedup === false) return;
 
+  const openedOrder = await getTabOpeningOrder();
   const liveTabs = await TabsService.all();
   const group = liveTabs.filter(tab => duplicateKey(tab) === key && !hasPendingNavigation(tab));
   if (group.length < 2 || !group.some(tab => tab.id === trigger.id)) return;
 
   const currentSettings = await getBackgroundPreferences();
   if (!currentSettings.autoDetect || currentSettings.enabledFeatures.dedup === false) return;
-  const closeIds = new Set(getDuplicateTabIdsToClose([group], { keepNewest: currentSettings.keepNewest }));
+  const closeIds = new Set(getDuplicateTabIdsToClose([group], { keepNewest: currentSettings.keepNewest, openedOrder }));
   await closeMatchingTabs(group.filter(tab => closeIds.has(tab.id)), { liveTabs, protect: isProtected });
 }
 

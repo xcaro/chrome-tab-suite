@@ -31,8 +31,25 @@ test('getDuplicateTabsForUrl excludes the current tab', () => {
   assert.deepEqual(getDuplicateTabsForUrl(tabs, 4, 'chrome://extensions'), []);
 });
 
-test('getDuplicateTabIdsToClose follows keep mode', () => {
+test('keep mode uses opening order across windows, independent of position, ID and last access', () => {
   const groups = getDuplicateGroups(tabs);
-  assert.deepEqual(getDuplicateTabIdsToClose(groups, { keepNewest: true }), [1, 2]);
-  assert.deepEqual(getDuplicateTabIdsToClose(groups, { keepNewest: false }), [2, 5]);
+  const openedOrder = { 1: 2, 2: 3, 5: 1 };
+  const newest = { keepNewest: true, openedOrder };
+  const oldest = { keepNewest: false, openedOrder };
+  assert.deepEqual(getDuplicateTabIdsToClose(groups, newest), [1, 5]);
+  assert.deepEqual(getDuplicateTabIdsToClose(groups, oldest), [1, 2]);
+  const reversed = [[...groups[0]].reverse().map((tab, i) => ({ ...tab, windowId: i + 1 }))];
+  assert.deepEqual(getDuplicateTabIdsToClose(reversed, newest), [5, 1]);
+  assert.deepEqual(getDuplicateTabIdsToClose(reversed, oldest), [2, 1]);
+});
+
+test('missing opening history never guesses a keeper, and protection still takes priority', () => {
+  const group = [tabs[0], tabs[1]];
+  for (const keepNewest of [true, false]) {
+    for (const openedOrder of [{}, { 1: 1 }, { 1: 1, 2: 1 }]) {
+      assert.deepEqual(getDuplicateTabIdsToClose([group], { keepNewest, openedOrder }), []);
+    }
+    const protectedGroup = [{ ...group[0], active: true }, group[1], { ...tabs[4], pinned: true }];
+    assert.deepEqual(getDuplicateTabIdsToClose([protectedGroup], { keepNewest, openedOrder: {} }), [2]);
+  }
 });
