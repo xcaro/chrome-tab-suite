@@ -1,6 +1,7 @@
 // Optional integration check. Only ever launch an isolated Chrome for Testing profile.
 const assert = require('node:assert/strict');
 const path = require('node:path');
+const { existsSync } = require('node:fs');
 const { chromium } = require('playwright-core');
 const { setTimeout: wait } = require('node:timers/promises');
 
@@ -11,6 +12,46 @@ async function until(check, message) {
     await wait(50);
   }
   throw new Error(message);
+}
+
+async function benchmark(driver, root) {
+  const modulePath = existsSync(path.join(root, 'application/bookmark-cache.js'))
+    ? 'application/bookmark-cache.js' : 'popup/usecases/bookmark-cache.js';
+  const rows = await driver.evaluate(async modulePath => {
+    const { createBookmarkCache } = await import(chrome.runtime.getURL(modulePath));
+    const pages = Array.from({ length: 1000 }, (_, i) => ({ url: 'https://benchmark.test/' + i }));
+    for (let i = 0; i < pages.length; i += 10) {
+      await chrome.bookmarks.create({ title: 'Page ' + i, url: pages[i].url });
+    }
+    const search = chrome.bookmarks.search;
+    let active = 0;
+    let peak = 0;
+    let calls = 0;
+    chrome.bookmarks.search = async options => {
+      calls++;
+      peak = Math.max(peak, ++active);
+      try { return await search(options); } finally { active--; }
+    };
+    const rows = [];
+    for (const size of [100, 500, 1000]) {
+      const tabs = pages.slice(0, size);
+      const timings = [];
+      peak = 0;
+      for (let i = 0; i < 8; i++) {
+        const cache = createBookmarkCache();
+        calls = 0;
+        const start = performance.now();
+        const matches = await Promise.all(tabs.map(cache.has));
+        if (i) timings.push(performance.now() - start);
+        if (matches.some((match, index) => match !== (index % 10 === 0))) throw Error('Incorrect bookmark hit');
+        await Promise.all(tabs.map(cache.has));
+        if (calls !== size) throw Error('Unexpected bookmark lookup count ' + calls);
+      }
+      rows.push({ size, peak, medianMs: timings.sort((a, b) => a - b)[3].toFixed(2) });
+    }
+    return rows;
+  }, modulePath);
+  console.table(rows);
 }
 
 async function smoke() {
@@ -28,6 +69,10 @@ async function smoke() {
     }));
     const driver = context.pages()[0];
     await driver.goto('chrome-extension://' + origin + '/popup/inactive.html');
+    if (process.argv.includes('--benchmark')) {
+      await benchmark(driver, root);
+      return;
+    }
     async function makeTab(url) {
       const page = await context.newPage();
       await page.goto(url);

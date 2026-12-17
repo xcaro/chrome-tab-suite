@@ -269,3 +269,34 @@ test('a newly excluded domain is revalidated before saving and before closing', 
   assert.equal(result.closed, 0);
   assert.deepEqual(removed, []);
 });
+
+test('cold lookups are bounded, coalesce callers and skip queued URLs removed before dispatch', async t => {
+  const cache = createBookmarkCache();
+  const pages = Array.from({ length: 1000 }, (_, id) => tab(id));
+  const gate = Promise.withResolvers();
+  const queries = [];
+  let active = 0;
+  let peak = 0;
+  mockChrome(t, { search: async ({ url }) => {
+    queries.push(url);
+    peak = Math.max(peak, ++active);
+    await gate.promise;
+    active--;
+    return [{ url }];
+  } });
+  const reads = pages.map(cache.has);
+  const coldPeak = peak;
+  const last = pages.at(-1);
+  assert.equal(cache.has(last), reads.at(-1));
+  cache.retain(pages.slice(0, -1));
+  gate.resolve();
+  const matches = await Promise.all(reads);
+  assert.ok(coldPeak > 0 && coldPeak <= 64, 'too many simultaneous bookmark queries: ' + coldPeak);
+  assert.equal(peak, coldPeak);
+  assert.equal(queries.length, 999);
+  assert.equal(queries.includes(last.url), false);
+  assert.equal(matches.at(-1), false);
+  assert.ok(matches.slice(0, -1).every(Boolean));
+  await Promise.all(pages.map(cache.has));
+  assert.equal(queries.length, 1000);
+});
