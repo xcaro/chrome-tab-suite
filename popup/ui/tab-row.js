@@ -4,6 +4,16 @@
 
 import { hasPendingNavigation } from '../../core/tab-actions.js';
 import { isBlankTab, isHttpTab } from '../../core/urls.js';
+import { memoizeNode } from './keyed-list.js';
+
+// The position is only displayed for blank tabs. Other rows can move without
+// replacing the buttons that focus or close this page.
+export function reuseTabRow(state, tab, create, extra = []) {
+  return memoizeNode(state, [
+    tab.id, tab.windowId, tab.url, tab.title, tab.active, tab.incognito, tab.favIconUrl,
+    isBlankTab(tab) && tab.index, hasPendingNavigation(tab), ...extra,
+  ], create);
+}
 
 function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   const fallback = () => {

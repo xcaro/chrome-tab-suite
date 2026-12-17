@@ -3,6 +3,7 @@ import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../usecases/recommend-tabs.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
+import { memoizeNode, renderKeyedList } from '../ui/keyed-list.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { buildRecommendationRow } from '../ui/recommendation-row.js';
 import { showToast } from '../ui/toast.js';
@@ -75,45 +76,50 @@ export function init(filterState, snapshot) {
     } else {
       const expandedParents = new Set([...list.querySelectorAll('.recommendation-children[open]')]
         .map(details => Number(details.dataset.parentId)));
-      const groups = document.createDocumentFragment();
       const tiers = new Map();
       for (const item of next) {
         if (!tiers.has(item.tier)) tiers.set(item.tier, []);
         tiers.get(item.tier).push(item);
       }
-      for (const [tier, items] of tiers) {
-        const marker = document.createElement('span');
-        marker.className = 'recommendation-marker';
-        marker.setAttribute('aria-hidden', 'true');
+      renderKeyedList(list, [...tiers], ([tier]) => tier, ([tier, items], state) => {
+        if (!state.marker) {
+          state.marker = document.createElement('span');
+          state.marker.className = 'recommendation-marker';
+          state.marker.setAttribute('aria-hidden', 'true');
+        }
         const group = buildExpandableGroup({
           title: tier,
           tabs: items,
           countLabel: String(items.length),
-          headerIcon: marker,
+          headerIcon: state.marker,
           initiallyExpanded: expandedTiers.has(tier),
           onExpandedChange: expanded => {
             if (expanded) expandedTiers.add(tier);
             else expandedTiers.delete(tier);
           },
-          renderTabRow: item => {
-            const { row, checkbox } = buildRecommendationRow(item, selected.has(item.id), {
-              onFocus: jumpToTab,
-              childrenExpanded: expandedParents.has(item.id),
-              onChange: checked => {
-                if (checked) selected.set(item.id, item);
-                else selected.delete(item.id);
-                updateControls();
-              },
-              onClose: () => requestConfirmation({ tab: item }),
+          renderTabRow: (item, _options, rowState) => {
+            const row = memoizeNode(rowState, [JSON.stringify(item)], () => {
+              const built = buildRecommendationRow(item, selected.has(item.id), {
+                onFocus: jumpToTab,
+                childrenExpanded: expandedParents.has(item.id),
+                onChange: checked => {
+                  if (checked) selected.set(item.id, item);
+                  else selected.delete(item.id);
+                  updateControls();
+                },
+                onClose: () => requestConfirmation({ tab: item }),
+              });
+              rowState.checkbox = built.checkbox;
+              return built.row;
             });
-            checkboxes.set(item.id, checkbox);
+            rowState.checkbox.checked = selected.has(item.id);
+            checkboxes.set(item.id, rowState.checkbox);
             return row;
           },
-        });
+        }, state);
         group.dataset.priority = items[0].priority;
-        groups.appendChild(group);
-      }
-      list.replaceChildren(groups);
+        return group;
+      });
     }
     updateControls();
   }

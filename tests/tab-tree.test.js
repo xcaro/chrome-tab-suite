@@ -5,6 +5,7 @@ import { buildTabTree } from '../core/tab-tree.js';
 import { StorageService } from '../platform/chrome/storage.js';
 import { renderTabTree } from '../popup/ui/tab-tree.js';
 import { buildManagerModel } from '../popup/usecases/manage-tabs.js';
+import { mockDocument } from './helpers/dom.js';
 
 function tab(id, openerTabId, overrides) {
   return { id, index: id, windowId: 1, url: 'https://site.test/' + id, openerTabId, ...overrides };
@@ -82,33 +83,19 @@ test('deep branches are not truncated or limited by the JS call stack', () => {
 });
 
 test('Tree windows use the List disclosure, defer rows and retain expansion through filters and refreshes', t => {
-  class Element extends EventTarget {
-    children = [];
-    classList = { add() {}, toggle() {} };
-    style = { setProperty() {} };
-    dataset = {};
-    setAttribute(name, value) { this[name] = value; }
-    append(...items) { this.children.push(...items); }
-    appendChild(item) { this.append(item); }
-    replaceChildren(...items) { this.children = items; }
-    querySelector(selector) { return this.children.find(item => '.' + item.className === selector); }
-    scrollIntoView() {}
-    click() { this.dispatchEvent(new Event('click')); }
-  }
-  globalThis.document = { createElement: () => new Element(), createDocumentFragment: () => new Element() };
-  t.after(() => { delete globalThis.document; });
+  mockDocument(t);
   const tabs = Array.from({ length: 240 }, (_, id) => tab(id, undefined, { windowId: 1 + Math.floor(id / 80) }));
   tabs.push(tab(240, undefined, { windowId: 2, url: 'chrome-extension://abc/options.html' }));
   const model = buildManagerModel(tabs, { groupByDomain: false });
-  const list = new Element();
+  const list = document.createElement('div');
   const expandedWindows = new Set();
   const rendered = [];
   function refresh(filtered = false) {
     rendered.length = 0;
-    const treeWindowActions = new Element();
+    const treeWindowActions = document.createElement('div');
     renderTabTree(list, model, {
       filtered, expandedWindows, treeWindowActions, collapsed: new Set(),
-      renderRow(item) { rendered.push(item.windowId); return new Element(); },
+      renderRow(item) { rendered.push(item.windowId); return document.createElement('div'); },
     });
     return treeWindowActions.children[0];
   }

@@ -1,6 +1,8 @@
 import { buildTabTree } from '../../core/tab-tree.js';
 import { windowHueForId } from '../../core/windows.js';
 import { buildExpandableGroup } from './expandable-group.js';
+import { renderKeyedList } from './keyed-list.js';
+import { reuseTabRow } from './tab-row.js';
 import { formatTabCount } from './stats.js';
 
 function contextRow(tab) {
@@ -51,57 +53,53 @@ function addBranchControls(row, { tab, size }, collapsed, onToggle, onBranch) {
   row.querySelector('.focus-btn').before(count, actions);
 }
 
-function renderWindow(rows, { filtered, collapsed, renderRow, onBranch }) {
-  const block = document.createElement('div');
+function renderWindow(rows, options, view) {
+  const { filtered, collapsed, renderRow } = options;
+  const block = view.block ??= document.createElement('div');
   block.className = 'window-block tab-tree';
+  view.rows = rows;
+  view.options = options;
 
-  // A guide continues until the last sibling, even across nested branches.
+  const visible = [];
   const levels = [];
-  const guides = rows.map(({ depth, size }, index) => {
+  for (let index = 0; index < rows.length; index++) {
+    const { tab, depth, size } = rows[index];
+    // A guide continues until the last sibling, even across nested branches.
     levels.length = Math.min(depth, 3);
     if (depth && depth <= 3) levels[depth - 1] = rows[index + size]?.depth === depth;
-    return levels.slice();
-  });
-
-  function renderRange(start, end) {
-    const content = document.createDocumentFragment();
-    for (let i = start; i < end; i++) {
-      const { tab, depth, contextOnly, size } = rows[i];
-      const row = contextOnly ? contextRow(tab) : renderRow(tab);
-      row.dataset.index = i;
-      row.style.setProperty('--tree-depth', guides[i].length);
-      if (depth) {
-        row.classList.add('tree-child');
-        guides[i].forEach((continues, level) => {
-          if (!continues) return;
-          const line = document.createElement('span');
-          line.className = 'tree-guide';
-          line.style.setProperty('--level', level + 1);
-          row.append(line);
-        });
-      }
-
-      // A filter must expose every bulk action target, including folded matches.
-      if (!filtered && size > 1) {
-        const index = i;
-        const after = index + size;
-        addBranchControls(row, rows[index], collapsed, folded => {
-          if (folded) {
-            while (row.nextElementSibling && Number(row.nextElementSibling.dataset.index) < after) {
-              row.nextElementSibling.remove();
-            }
-          } else {
-            row.after(renderRange(index + 1, after));
-          }
-        }, () => onBranch(rows.slice(index, after).map(item => item.tab)));
-        if (collapsed.has(tab.id)) i = after - 1;
-      }
-      content.append(row);
-    }
-    return content;
+    visible.push({ ...rows[index], index, guides: levels.slice() });
+    // Filtering exposes every match, including descendants of folded rows.
+    if (!filtered && collapsed.has(tab.id)) index += size - 1;
   }
 
-  block.append(renderRange(0, rows.length));
+  renderKeyedList(block, visible, item => item.tab.id, (item, state) => {
+    const { tab, index, guides, contextOnly, size } = item;
+    const branch = !filtered && size > 1;
+    const extra = [contextOnly, branch ? size : 0, ...guides];
+    const previous = state.node;
+    const row = contextOnly
+      ? reuseTabRow(state, tab, () => contextRow(tab), extra)
+      : renderRow(tab, state, extra);
+    state.index = index;
+    if (previous === row) return row;
+    row.style.setProperty('--tree-depth', guides.length);
+    if (guides.length) row.classList.add('tree-child');
+    guides.forEach((continues, level) => {
+      if (!continues) return;
+      const line = document.createElement('span');
+      line.className = 'tree-guide';
+      line.style.setProperty('--level', level + 1);
+      row.append(line);
+    });
+    if (branch) {
+      // The parent can survive a reorder or a change to a descendant. Resolve
+      // the branch from the latest preorder, not the rows at creation time.
+      addBranchControls(row, item, collapsed,
+        () => renderWindow(view.rows, view.options, view),
+        () => view.options.onBranch(view.rows.slice(state.index, state.index + size).map(item => item.tab)));
+    }
+    return row;
+  });
   return block;
 }
 
@@ -119,28 +117,30 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
   }
 
   const windows = [...windowNames.keys()].filter(id => tree.has(id));
-  const toggleAll = document.createElement('button');
   const anyExpanded = () => windows.some(id => expandedWindows.has(id));
   function updateToggleAll() {
-    toggleAll.textContent = anyExpanded() ? 'Collapse all' : 'Expand all';
+    const toggle = treeWindowActions.firstElementChild;
+    if (toggle) toggle.textContent = anyExpanded() ? 'Collapse all' : 'Expand all';
   }
 
-  function buildWindowGroup(windowId) {
+  function buildWindowGroup(windowId, state) {
     const rows = tree.get(windowId);
     const tabs = rows.filter(row => !row.contextOnly).map(row => row.tab);
-    const icon = document.createElement('span');
-    icon.className = 'manager-favicon tree-window-icon';
-    icon.setAttribute('aria-hidden', 'true');
+    if (!state.icon) {
+      state.icon = document.createElement('span');
+      state.icon.className = 'manager-favicon tree-window-icon';
+      state.icon.setAttribute('aria-hidden', 'true');
+    }
     const group = buildExpandableGroup({
       classPrefix: 'manager',
       title: windowNames.get(windowId).replace('WINDOW', 'Window'),
-      headerIcon: icon,
+      headerIcon: state.icon,
       tabs,
       countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId)),
       // Expose all matches while filtering without altering the saved expansion.
       collapsible: !filtered,
       initiallyExpanded: expandedWindows.has(windowId),
-      renderContent: () => renderWindow(rows, options),
+      renderContent: view => renderWindow(rows, options, view),
       onExpandedChange(expanded) {
         if (expanded) expandedWindows.add(windowId);
         else {
@@ -149,26 +149,33 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
         }
         updateToggleAll();
       },
-    });
+    }, state);
     group.classList.add('tree-window');
     group.style.setProperty('--w-hue', windowHueForId(windowNames, windowId));
     return group;
   }
 
+  function renderWindows() {
+    renderKeyedList(list, windows, id => 'window-' + id, buildWindowGroup);
+  }
+
   if (!filtered && windows.length > 1) {
+    const toggleAll = treeWindowActions.firstElementChild ?? document.createElement('button');
     toggleAll.type = 'button';
     toggleAll.className = 'merge-link';
-    toggleAll.addEventListener('click', () => {
+    toggleAll.onclick = () => {
       const collapse = anyExpanded();
       for (const id of windows) {
         if (collapse) expandedWindows.delete(id);
         else expandedWindows.add(id);
       }
-      list.replaceChildren(...windows.map(buildWindowGroup));
+      renderWindows();
       updateToggleAll();
-    });
+    };
+    if (!treeWindowActions.firstElementChild) treeWindowActions.append(toggleAll);
     updateToggleAll();
-    treeWindowActions.append(toggleAll);
+  } else {
+    treeWindowActions.replaceChildren();
   }
-  list.replaceChildren(...windows.map(buildWindowGroup));
+  renderWindows();
 }

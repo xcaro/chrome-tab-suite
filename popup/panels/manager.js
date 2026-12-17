@@ -9,7 +9,8 @@ import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { formatTabCount } from '../ui/stats.js';
-import { buildBookmarkRibbon, buildTabRow } from '../ui/tab-row.js';
+import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from '../ui/tab-row.js';
+import { renderKeyedList } from '../ui/keyed-list.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { withButtonLock } from '../ui/buttons.js';
@@ -40,12 +41,29 @@ export function init(filterState, snapshot, getView = () => 'list') {
   const renderTabSort = initTabSort(snapshot);
   const openBranchDialog = initBranchDialog(snapshot);
 
-  function renderTabRow(tab, options) {
-    const row = buildTabRow(tab, options);
-    isBookmarked(tab).then(bookmarked => {
-      if (bookmarked) row.appendChild(buildBookmarkRibbon());
+  function renderTabRow(tab, options, state, extra = []) {
+    const lookup = isBookmarked(tab);
+    return reuseTabRow(state, tab, () => {
+      const row = buildTabRow(tab, options);
+      lookup.then(bookmarked => {
+        if (bookmarked) row.appendChild(buildBookmarkRibbon());
+      });
+      return row;
+    }, [lookup, ...extra]);
+  }
+
+  function refreshGroupBookmarks(state, header, tabs) {
+    const lookups = tabs.map(isBookmarked);
+    if (state.bookmarkHeader === header && lookups.length === state.lookups.length
+        && lookups.every((lookup, i) => lookup === state.lookups[i])) return;
+    state.bookmarkHeader = header;
+    state.lookups = lookups;
+    header.querySelector('.bookmark-ribbon')?.remove();
+    Promise.all(lookups).then(matches => {
+      if (state.lookups === lookups && matches.every(Boolean)) {
+        header.appendChild(buildBookmarkRibbon('All tabs in this group are bookmarked'));
+      }
     });
-    return row;
   }
 
   function renderWindowFilter(windowNames, windowTabCounts, showActions) {
@@ -153,10 +171,9 @@ export function init(filterState, snapshot, getView = () => 'list') {
   function renderGrouped({ allTabs, tree, windowContext }, list) {
     const { windowNames } = windowContext;
     const onlyBlankTabs = blankToggle.checked && !hostToggle.checked;
-    const groups = document.createDocumentFragment();
     const allByWindow = groupTabsByWindow(allTabs);
 
-    for (const root of sortedRoots(tree)) {
+    renderKeyedList(list, sortedRoots(tree), root => 'domain-' + root, (root, state) => {
       const tabs = tree.get(root);
       const byWindow = groupTabsByWindow(tabs);
       const winCount = byWindow.size;
@@ -189,47 +206,46 @@ export function init(filterState, snapshot, getView = () => 'list') {
           if (expanded) expandedRoots.add(root);
           else expandedRoots.delete(root);
         },
-      });
+      }, state);
 
       if (tabs.length > 1) {
         const countEl = group.querySelector('.manager-count');
-        const winBadge = document.createElement('span');
-        winBadge.className = 'manager-count win-count-badge';
-        winBadge.textContent = `${winCount}w`;
-        winBadge.title = `${winCount} window${winCount > 1 ? 's' : ''}`;
-        countEl?.after(winBadge);
+        let winBadge = group.querySelector('.win-count-badge');
+        if (!winBadge) {
+          winBadge = document.createElement('span');
+          winBadge.className = 'manager-count win-count-badge';
+          countEl.after(winBadge);
+        }
+        if (winBadge.textContent !== `${winCount}w`) {
+          winBadge.textContent = `${winCount}w`;
+          winBadge.title = `${winCount} window${winCount > 1 ? 's' : ''}`;
+        }
       }
 
-      Promise.all(tabs.map(isBookmarked)).then(matches => {
-        if (matches.every(Boolean)) {
-          group.querySelector('.manager-header').appendChild(buildBookmarkRibbon('All tabs in this group are bookmarked'));
-        }
-      });
-      groups.appendChild(group);
-    }
-    list.replaceChildren(groups);
+      refreshGroupBookmarks(state, group.firstElementChild, tabs);
+      return group;
+    });
   }
 
   function renderRows(model, list, treeView, filtered) {
-    const renderRow = tab => renderTabRow(tab, {
+    const renderRow = (tab, state, extra) => renderTabRow(tab, {
       actions: [closeRowAction(tab)],
       onFocus: TabsService.focus,
       classPrefix: 'manager',
-    });
+    }, state, extra);
     if (treeView) {
       renderTabTree(list, model, {
         filtered, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
         renderRow, onBranch: openBranchDialog,
       });
     } else {
-      list.replaceChildren(...model.visibleTabs.map(renderRow));
+      renderKeyedList(list, model.visibleTabs, tab => tab.id, renderRow);
     }
   }
 
   function render() {
     const tabs = snapshot.current?.tabs;
     if (!tabs) return;
-    treeWindowActions.replaceChildren();
     const list = document.getElementById('closerList');
     const badge = document.getElementById('closerBadge');
     const btnAll = document.getElementById('btnCloserCloseAll');
@@ -243,6 +259,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
       groupByDomain: !treeView,
     });
     visibleTabs = model.visibleTabs;
+    if (!treeView || !visibleTabs.length) treeWindowActions.replaceChildren();
     const { windowNames, windowTabCounts } = model.windowContext;
 
     const canMerge = renderMerge(windowNames);

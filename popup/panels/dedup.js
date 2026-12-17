@@ -10,6 +10,7 @@ import { buildWindowContext } from '../../core/windows.js';
 import { withButtonLock } from '../ui/buttons.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
+import { renderKeyedList } from '../ui/keyed-list.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
@@ -44,12 +45,12 @@ export function init(snapshot) {
     badge.style.display = '';
     badge.textContent = groups.length;
     btnClose.disabled = false;
-    list.innerHTML = '';
-    for (const tabs of groups) list.appendChild(buildDuplicateGroup(tabs, windowNames));
+    renderKeyedList(list, groups, tabs => duplicateKey(tabs[0]),
+      (tabs, state) => buildDuplicateGroup(tabs, windowNames, state));
   }
 
-  function buildDuplicateGroup(tabs, windowNames) {
-    const key = duplicateKey(tabs[0]);
+  function buildDuplicateGroup(tabs, windowNames, state) {
+    const key = state.key;
     return buildExpandableGroup({
       classPrefix: 'dedup',
       tabs,
@@ -85,7 +86,7 @@ export function init(snapshot) {
           await snapshot.refresh();
         },
       }],
-    });
+    }, state);
   }
 
   async function closeAll() {

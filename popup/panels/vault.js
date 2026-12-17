@@ -7,7 +7,8 @@ import { isDomainToken } from '../../core/urls.js';
 import { createFilterState } from '../../core/filters.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { renderEmptyState } from '../ui/empty-state.js';
-import { buildTabRow } from '../ui/tab-row.js';
+import { buildTabRow, reuseTabRow } from '../ui/tab-row.js';
+import { renderKeyedList } from '../ui/keyed-list.js';
 import { showToast } from '../ui/toast.js';
 import { collectVaultTabs, formatVaultDate, saveVault } from '../usecases/save-vault.js';
 
@@ -53,7 +54,6 @@ export function init(snapshot) {
     });
     section.style.display = '';
     badge.textContent = matched.length;
-    list.innerHTML = '';
 
     if (!matched.length) {
       renderEmptyState(list, {
@@ -65,7 +65,8 @@ export function init(snapshot) {
       return;
     }
 
-    matched.forEach(tab => list.appendChild(buildTabRow(tab, { onFocus: TabsService.focus })));
+    renderKeyedList(list, matched, tab => tab.id, (tab, state) =>
+      reuseTabRow(state, tab, () => buildTabRow(tab, { onFocus: TabsService.focus })));
   }
 
   async function save() {
