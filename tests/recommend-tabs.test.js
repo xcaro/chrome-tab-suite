@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createFilterState } from '../core/filters.js';
+import { createBookmarkCache } from '../popup/usecases/bookmark-cache.js';
 import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../popup/usecases/recommend-tabs.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -58,6 +59,32 @@ test('bookmark ribbons require an exact public URL and lookup failures leave row
   const { items: rows } = await scanRecommendations(createFilterState());
   assert.deepEqual(searches, [docs, tabs[4].url, tabs[5].url]);
   assert.deepEqual(rows.map(item => item.bookmarked), [true, true, false, false, false, false]);
+});
+
+test('Manager and Recommendations share exact public lookups, retry failures and forget closed URLs', async t => {
+  const cache = createBookmarkCache();
+  const page = tab(1, { url: docs });
+  let calls = 0;
+  let finish;
+  mockChrome(t, { search: async () => {
+    if (++calls === 1) return new Promise(resolve => { finish = resolve; });
+    if (calls === 2) throw new Error('Transient search failure');
+    return [{ url: docs }];
+  } });
+  const stale = cache.has(page);
+  assert.equal(cache.has(page), stale);
+  cache.invalidate(docs);
+  assert.equal(await cache.has(page), false);
+  assert.equal(await cache.has(page), true);
+  finish([{ url: docs }]);
+  assert.equal(await stale, false);
+  const { items } = await scanRecommendations(createFilterState(), [page, tab(2, { url: docs, incognito: true })], cache);
+  assert.deepEqual(items.map(item => item.bookmarked), [true, false]);
+  assert.equal(await cache.has({ url: 'chrome://history/' }), false);
+  assert.equal(calls, 3);
+  cache.retain([{ ...page, incognito: true }]);
+  assert.equal(await cache.has(page), true);
+  assert.equal(calls, 4);
 });
 
 test('Manager domain and path filters are applied to recommendations across windows', async t => {

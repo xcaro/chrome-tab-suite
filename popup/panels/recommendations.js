@@ -123,7 +123,7 @@ export function init(filterState, snapshot) {
     if (pending || working || !snapshot.current) return;
     const version = ++scanVersion;
     try {
-      const { items, hiddenCount } = await scanRecommendations(filterState, snapshot.current.tabs);
+      const { items, hiddenCount } = await scanRecommendations(filterState, snapshot.current.tabs, snapshot.bookmarks);
       if (version !== scanVersion || pending || working) return;
       const filtered = filterState.hasFilters();
       const key = JSON.stringify([filtered, items, hiddenCount]);

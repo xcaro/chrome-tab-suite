@@ -24,6 +24,9 @@ const snapshot = createTabSnapshot({
     renderGlobalStats(current);
     renderActivePanel();
   },
+  onBookmarksChanged() {
+    if (activePanel === 'closer' || activePanel === 'recommendations') renderActivePanel();
+  },
   onError() {
     showToast('Could not refresh tabs', 'error');
   },

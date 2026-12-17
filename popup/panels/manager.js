@@ -3,10 +3,8 @@
 // =============================================================
 
 import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
-import { BookmarkService } from '../../platform/chrome/bookmarks.js';
 import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
 import { planTabEdgeMove } from '../../core/tab-actions.js';
-import { isHttpTab } from '../../core/urls.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
@@ -36,19 +34,11 @@ export function init(filterState, snapshot, getView = () => 'list') {
   const expandedWindows = new Set();
   const treeWindowActions = document.getElementById('treeWindowActions');
   const arrangingWindows = new Set();
-  const bookmarkLookups = new Map();
+  const isBookmarked = snapshot.bookmarks.has;
 
   const renderMerge = initMergeDialog(snapshot);
   const renderTabSort = initTabSort(snapshot);
   const openBranchDialog = initBranchDialog(snapshot);
-
-  async function isBookmarked(tab) {
-    if (tab.incognito || !isHttpTab(tab)) return false;
-    if (!bookmarkLookups.has(tab.url)) {
-      bookmarkLookups.set(tab.url, BookmarkService.hasUrl(tab.url).catch(() => false));
-    }
-    return bookmarkLookups.get(tab.url);
-  }
 
   function renderTabRow(tab, options) {
     const row = buildTabRow(tab, options);
@@ -239,7 +229,6 @@ export function init(filterState, snapshot, getView = () => 'list') {
   function render() {
     const tabs = snapshot.current?.tabs;
     if (!tabs) return;
-    bookmarkLookups.clear();
     treeWindowActions.replaceChildren();
     const list = document.getElementById('closerList');
     const badge = document.getElementById('closerBadge');

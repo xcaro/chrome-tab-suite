@@ -28,15 +28,24 @@ test('tab and window events coalesce and activation refreshes the latest snapsho
   });
 
   let reads = 0;
+  let bookmarkRenders = 0;
+  let searches = 0;
+  bookmarks.search = async ({ url }) => {
+    searches++;
+    return [{ url }];
+  };
+  const page = { id: 1, url: 'https://example.org/' };
   const snapshots = [];
   const snapshot = createTabSnapshot({
     debounceMs: 0,
-    readTabs: async () => [{ id: 1, lastAccessed: ++reads }],
+    readTabs: async () => [{ ...page, lastAccessed: ++reads }],
     readWindows: async () => [{ id: 10 }],
     onChange: current => snapshots.push(current),
+    onBookmarksChanged: () => bookmarkRenders++,
   });
   t.after(() => snapshot.dispose());
   await snapshot.start();
+  assert.equal(await snapshot.bookmarks.has(page), true);
   tabs.onMoved.emit();
   tabs.onActivated.emit();
   tabs.onUpdated.emit(1, { title: 'New title' });
@@ -48,9 +57,24 @@ test('tab and window events coalesce and activation refreshes the latest snapsho
   tabs.onUpdated.emit(1, { groupId: 0 });
   await delay(20);
   assert.equal(reads, 3);
-  bookmarks.onChanged.emit();
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  assert.equal(searches, 1);
+  bookmarks.onChanged.emit('1', { title: 'Renamed' });
+  bookmarks.onCreated.emit('2', { url: 'https://elsewhere.test/' });
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  assert.equal(searches, 1);
+  bookmarks.onRemoved.emit('1', { node: { url: page.url } });
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  bookmarks.onCreated.emit('3', { url: page.url });
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  bookmarks.onChanged.emit('3', { url: 'https://changed.test/' });
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  bookmarks.onRemoved.emit('4', { node: { children: [] } });
+  assert.equal(await snapshot.bookmarks.has(page), true);
+  assert.equal(searches, 5);
   await delay(20);
-  assert.equal(reads, 4);
+  assert.equal(reads, 3);
+  assert.equal(bookmarkRenders, 1);
   snapshot.dispose();
   assert.equal(bookmarks.onChanged.listeners.size, 0);
   assert.equal(tabs.onActivated.listeners.size, 0);

@@ -1,4 +1,5 @@
 import { TabsService } from '../../platform/chrome/tabs.js';
+import { createBookmarkCache } from '../usecases/bookmark-cache.js';
 
 function relevantUpdate(changes) {
   return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status', 'openerTabId', 'groupId']
@@ -9,12 +10,15 @@ export function createTabSnapshot({
   readTabs = () => TabsService.all(),
   readWindows = () => chrome.windows.getAll(),
   onChange,
+  onBookmarksChanged,
   onError = error => console.warn('Could not refresh tabs', error),
   debounceMs = 80,
 } = {}) {
   let current;
   let pending;
   let timer;
+  let bookmarkTimer;
+  const bookmarks = createBookmarkCache();
   let invalidated = false;
   let disposed = false;
   const cleanups = [];
@@ -38,6 +42,8 @@ export function createTabSnapshot({
         const [tabs, windows] = await Promise.all([readTabs(), readWindows()]);
         if (!invalidated && !disposed) {
           current = { tabs, windows, windowCount: windows.length };
+          bookmarks.retain(tabs);
+          clearTimeout(bookmarkTimer);
           onChange?.(current);
         }
       } catch (error) {
@@ -54,6 +60,12 @@ export function createTabSnapshot({
     timer = setTimeout(refresh, debounceMs);
   }
 
+  function refreshBookmarks(url) {
+    if (!bookmarks.invalidate(url) || document.hidden || disposed) return;
+    clearTimeout(bookmarkTimer);
+    bookmarkTimer = setTimeout(() => onBookmarksChanged?.(), debounceMs);
+  }
+
   function watch(event, listener = schedule) {
     event.addListener(listener);
     cleanups.push(() => event.removeListener(listener));
@@ -65,6 +77,7 @@ export function createTabSnapshot({
   }
 
   return {
+    bookmarks,
     get current() { return current; },
     refresh,
     start() {
@@ -76,9 +89,13 @@ export function createTabSnapshot({
       watch(tabs.onUpdated, (_id, changes) => {
         if (relevantUpdate(changes)) schedule();
       });
-      for (const event of [chrome.bookmarks.onCreated, chrome.bookmarks.onChanged, chrome.bookmarks.onRemoved]) {
-        watch(event);
-      }
+      watch(chrome.bookmarks.onCreated, (_id, node) => {
+        if (node.url) refreshBookmarks(node.url);
+      });
+      watch(chrome.bookmarks.onChanged, (_id, changes) => {
+        if ('url' in changes) refreshBookmarks();
+      });
+      watch(chrome.bookmarks.onRemoved, (_id, info) => refreshBookmarks(info.node?.url));
       for (const event of [chrome.windows.onCreated, chrome.windows.onRemoved, chrome.windows.onFocusChanged]) {
         watch(event);
       }
@@ -91,6 +108,8 @@ export function createTabSnapshot({
     dispose() {
       disposed = true;
       clearTimeout(timer);
+      clearTimeout(bookmarkTimer);
+      bookmarks.invalidate();
       cleanups.forEach(cleanup => cleanup());
     },
   };

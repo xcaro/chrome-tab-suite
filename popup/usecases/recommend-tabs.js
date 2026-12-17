@@ -1,4 +1,4 @@
-import { BookmarkService } from '../../platform/chrome/bookmarks.js';
+import { createBookmarkCache } from './bookmark-cache.js';
 import { StorageService } from '../../platform/chrome/storage.js';
 import { getRecommendations, matchesRecommendation } from '../../core/recommendations.js';
 import { getSearchTabChildren } from '../../core/search-tabs.js';
@@ -16,7 +16,7 @@ function excludedRecommendation(item, domains) {
   return domains.length > 0 && matchesExcludedHost(new URL(item.url).hostname, domains);
 }
 
-export async function scanRecommendations(filterState, snapshotTabs) {
+export async function scanRecommendations(filterState, snapshotTabs, bookmarks = createBookmarkCache()) {
   const [tabs, domains] = await Promise.all([
     snapshotTabs ?? TabsService.all(), StorageService.getRecommendationExclusions(),
   ]);
@@ -30,25 +30,17 @@ export async function scanRecommendations(filterState, snapshotTabs) {
   const { windowNames } = buildWindowContext(tabs);
   const tabsById = new Map(tabs.map(tab => [tab.id, tab]));
   const children = getSearchTabChildren(tabs, visible, now, host => !matchesExcludedHost(host, domains));
-  const urls = new Set(visible.filter(item => !tabsById.get(item.id).incognito).map(item => item.url));
-  const bookmarked = new Set();
-  await Promise.all([...urls].map(async url => {
-    try {
-      if (await BookmarkService.hasUrl(url)) bookmarked.add(url);
-    } catch {
-      // A bookmark lookup is optional context for an inactivity recommendation.
-    }
-  }));
-  const items = visible.map(item => {
-    const { windowId, index, incognito } = tabsById.get(item.id);
+  const items = await Promise.all(visible.map(async item => {
+    const tab = tabsById.get(item.id);
+    const { windowId, index } = tab;
     return {
       ...item,
       children: children.get(item.id) ?? [],
-      bookmarked: !incognito && bookmarked.has(item.url),
+      bookmarked: await bookmarks.has(tab),
       windowLabel: windowNames.get(windowId),
       tabPosition: Number.isInteger(index) && index >= 0 ? index + 1 : null,
     };
-  });
+  }));
   return { items, hiddenCount };
 }
 
