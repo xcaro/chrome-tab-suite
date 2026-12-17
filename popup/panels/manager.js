@@ -1,29 +1,16 @@
-// =============================================================
-// popup/panels/manager.js
-// =============================================================
-
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeMatchingTabs } from '../../application/tab-actions.js';
-import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
-import { planTabEdgeMove } from '../../core/tab-actions.js';
+import { closeManagerGroup, moveTabsToNewWindow, moveTabsToWindowEdge } from '../../application/manage-tabs.js';
 import { createManagerState } from '../state/manager.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
-import { buildExpandableGroup } from '../ui/expandable-group.js';
-import { renderEmptyState } from '../ui/empty-state.js';
-import { formatTabCount } from '../ui/stats.js';
-import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from '../ui/tab-row.js';
-import { renderKeyedList } from '../ui/keyed-list.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
 import { bindBulkAction } from '../ui/buttons.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
 import { initTabSort } from '../ui/tab-sort.js';
-import { renderTabTree } from '../ui/tab-tree.js';
 import { initBranchDialog } from '../ui/branch-dialog.js';
-import {
-  closeManagerGroup,
-  moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots,
-} from '../../application/manage-tabs.js';
+import { initWindowFilter } from '../ui/window-filter.js';
+import { initManagerList } from '../ui/manager-list.js';
 
 export function init(filterState, snapshot, getView = () => 'list') {
   const hostToggle = document.getElementById('closerHostOnlyToggle');
@@ -31,219 +18,54 @@ export function init(filterState, snapshot, getView = () => 'list') {
   const manager = createManagerState(filterState);
   let pendingMove = null;
   const moveDialog = document.getElementById('moveWindowConfirm');
-  const { selectedWindows, expandedRoots, collapsedBranches, expandedWindows, arrangingWindows } = manager;
-  const treeWindowActions = document.getElementById('treeWindowActions');
-  const isBookmarked = snapshot.bookmarks.has;
-
+  const btnAll = document.getElementById('btnCloserCloseAll');
+  const btnNewWindow = document.getElementById('btnNewWindow');
   const renderMerge = initMergeDialog(snapshot);
   const renderTabSort = initTabSort(snapshot);
-  const openBranchDialog = initBranchDialog(snapshot);
+  const renderWindowFilter = initWindowFilter(manager, render);
+  const renderList = initManagerList(manager, {
+    isBookmarked: snapshot.bookmarks.has,
+    onFocus: TabsService.focus,
+    onCloseTab: (tab, removeRow) => closeTabs([tab], { removeRow }),
+    onCloseGroup: tabs => closeTabs(tabs, { group: true }),
+    openBranchDialog: initBranchDialog(snapshot),
+    requestMove, arrangeAtEdge,
+  });
 
-  function renderTabRow(tab, options, state, extra = []) {
-    const lookup = isBookmarked(tab);
-    return reuseTabRow(state, tab, () => {
-      const row = buildTabRow(tab, options);
-      lookup.then(bookmarked => {
-        if (bookmarked) row.appendChild(buildBookmarkRibbon());
-      });
-      return row;
-    }, [lookup, ...extra]);
-  }
-
-  function refreshGroupBookmarks(state, header, tabs) {
-    const lookups = tabs.map(isBookmarked);
-    if (state.bookmarkHeader === header && lookups.length === state.lookups.length
-        && lookups.every((lookup, i) => lookup === state.lookups[i])) return;
-    state.bookmarkHeader = header;
-    state.lookups = lookups;
-    header.querySelector('.bookmark-ribbon')?.remove();
-    Promise.all(lookups).then(matches => {
-      if (state.lookups === lookups && matches.every(Boolean)) {
-        header.appendChild(buildBookmarkRibbon('All tabs in this group are bookmarked'));
-      }
-    });
-  }
-
-  function renderWindowFilter({ windowContext, hasDomainFilter, showWindowTags }, showActions) {
-    const row  = document.getElementById('closerWindowFilterRow');
-    const list = document.getElementById('closerWindowTags');
-    if (!row || !list) return;
-
-    const { windowNames, windowTabCounts } = windowContext;
-    list.style.display = showWindowTags ? '' : 'none';
-    document.getElementById('windowFilterLabel').textContent = showWindowTags ? 'Filter by window' : 'Windows';
-    row.style.display = !hasDomainFilter && (showWindowTags || showActions) ? '' : 'none';
-    if (!showWindowTags) return;
-
-    const tags = new Map();
-    for (const tag of [...list.children]) {
-      const winId = Number(tag.dataset.windowId);
-      if (windowNames.has(winId)) tags.set(winId, tag);
-      else tag.remove();
+  async function closeTabs(tabs, { group = false, removeRow } = {}) {
+    try {
+      const result = group
+        ? await closeManagerGroup(tabs, manager.selectedWindows)
+        : await closeMatchingTabs(tabs);
+      if (result.closed) removeRow?.();
+      showActionResult(result);
+      await snapshot.refresh();
+    } catch (err) {
+      showToast('Could not close tabs: ' + err.message, 'error');
     }
-
-    let index = 0;
-    for (const [winId, label] of windowNames) {
-      let tag = tags.get(winId);
-      if (!tag) {
-        tag = document.createElement('button');
-        tag.type = 'button';
-        tag.className = 'tag window-tag';
-        tag.dataset.windowId = String(winId);
-        tag.addEventListener('click', () => {
-          manager.toggleWindow(winId);
-          render();
-        });
-      }
-      const selected = selectedWindows.has(winId);
-      const count = windowTabCounts.get(winId);
-      const text = count ? `${label} (${count})` : label;
-      if (tag.textContent !== text) tag.textContent = text;
-      tag.classList.toggle('window-tag-active', selected);
-      tag.setAttribute('aria-pressed', String(selected));
-      tag.style.setProperty('--w-hue', windowHueForId(windowNames, winId));
-      tag.title = `${selected ? 'Deselect' : 'Select'} ${label}`;
-      if (list.children[index] !== tag) list.insertBefore(tag, list.children[index] ?? null);
-      index++;
-    }
-  }
-
-  function closeRowAction(tab) {
-    return {
-      label: '✕', className: 'close-tab-btn', title: 'Close this tab',
-      onClick: async ({ removeTabRow } = {}) => {
-        const result = await closeMatchingTabs([tab]);
-        if (result.closed) removeTabRow?.();
-        showActionResult(result);
-        await snapshot.refresh();
-      },
-    };
-  }
-
-  function makeGroupActions(root, tabs) {
-    const actions = [];
-    if (tabs.length > 1) {
-      actions.push({
-        label: '⧉',
-        className: 'tab-group-btn',
-        title: `Move tabs from "${root}" to a new window`,
-        onClick: () => requestMove(tabs, root),
-      });
-    }
-
-    actions.push({
-      label: '✕',
-      className: 'tab-group-btn',
-      title: `Close all tabs in "${root}"`,
-      onClick: async () => {
-        showActionResult(await closeManagerGroup(tabs, selectedWindows));
-        await snapshot.refresh();
-      },
-    });
-
-    return actions;
   }
 
   async function arrangeAtEdge(targets, windowId, edge) {
-    if (arrangingWindows.has(windowId)) return;
-    arrangingWindows.add(windowId);
+    if (manager.arrangingWindows.has(windowId)) return;
+    manager.arrangingWindows.add(windowId);
     try {
       render();
       showActionResult(await moveTabsToWindowEdge(targets, windowId, edge));
     } catch (err) {
       showToast('Could not arrange tabs: ' + err.message, 'error');
     } finally {
-      arrangingWindows.delete(windowId);
+      manager.arrangingWindows.delete(windowId);
       await snapshot.refresh();
-    }
-  }
-
-  function renderGrouped({ allTabs, tree, windowContext, onlyBlankTabs }, list) {
-    const { windowNames } = windowContext;
-    const allByWindow = groupTabsByWindow(allTabs);
-
-    renderKeyedList(list, sortedRoots(tree), root => 'domain-' + root, (root, state) => {
-      const tabs = tree.get(root);
-      const byWindow = groupTabsByWindow(tabs);
-      const winCount = byWindow.size;
-      const group = buildExpandableGroup({
-        classPrefix: 'manager',
-        title: root,
-        tabs,
-        countLabel: tabs.length > 1 ? `${tabs.length}` : '',
-        headerActions: makeGroupActions(root, tabs),
-        windowActions: (windowId, label) => {
-          const targets = byWindow.get(windowId);
-          return ['left', 'right'].map(edge => {
-            const plan = planTabEdgeMove(targets, allByWindow.get(windowId), edge);
-            return {
-              label: edge === 'left' ? '⇤' : '⇥',
-              className: 'window-edge-btn',
-              title: `Move unpinned tabs from "${root}" to the ${edge} edge of ${label}`,
-              disabled: arrangingWindows.has(windowId) || !plan.ids.length,
-              onClick: () => arrangeAtEdge(targets, windowId, edge),
-            };
-          });
-        },
-        rowActions: tab => [closeRowAction(tab)],
-        renderTabRow,
-        windowNames,
-        onFocus: TabsService.focus,
-        collapsible: !onlyBlankTabs,
-        initiallyExpanded: expandedRoots.has(root),
-        onExpandedChange: expanded => {
-          if (expanded) expandedRoots.add(root);
-          else expandedRoots.delete(root);
-        },
-      }, state);
-
-      if (tabs.length > 1) {
-        const countEl = group.querySelector('.manager-count');
-        let winBadge = group.querySelector('.win-count-badge');
-        if (!winBadge) {
-          winBadge = document.createElement('span');
-          winBadge.className = 'manager-count win-count-badge';
-          countEl.after(winBadge);
-        }
-        if (winBadge.textContent !== `${winCount}w`) {
-          winBadge.textContent = `${winCount}w`;
-          winBadge.title = `${winCount} window${winCount > 1 ? 's' : ''}`;
-        }
-      }
-
-      refreshGroupBookmarks(state, group.firstElementChild, tabs);
-      return group;
-    });
-  }
-
-  function renderRows(model, list, treeView, filtered) {
-    const renderRow = (tab, state, extra) => renderTabRow(tab, {
-      actions: [closeRowAction(tab)],
-      onFocus: TabsService.focus,
-      classPrefix: 'manager',
-    }, state, extra);
-    if (treeView) {
-      renderTabTree(list, model, {
-        filtered, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
-        renderRow, onBranch: openBranchDialog,
-      });
-    } else {
-      renderKeyedList(list, model.visibleTabs, tab => tab.id, renderRow);
     }
   }
 
   function render() {
     const tabs = snapshot.current?.tabs;
     if (!tabs) return;
-    const list = document.getElementById('closerList');
-    const badge = document.getElementById('closerBadge');
-    const btnAll = document.getElementById('btnCloserCloseAll');
-    const btnNewWindow = document.getElementById('btnNewWindow');
     const model = manager.update(tabs, {
       treeView: getView() === 'tree', hostOnly: hostToggle.checked, blankOnly: blankToggle.checked,
     });
-    const { treeView, visibleTabs, filtered, hasDomainFilter, allowBulk, onlyBlankTabs } = model;
-    if (!treeView || !visibleTabs.length) treeWindowActions.replaceChildren();
+    const { allowBulk } = model;
     const { windowNames } = model.windowContext;
     const canMerge = renderMerge(windowNames);
     const canSort = renderTabSort(windowNames);
@@ -252,37 +74,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
     enableClose(allowBulk);
     btnNewWindow.disabled = !allowBulk;
     btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
-    label.textContent = filtered ? 'Matched tabs'
-      : visibleTabs.length < model.totalTabs ? 'Visible tabs' : 'All tabs';
-    badge.style.display = model.totalTabs ? '' : 'none';
-    badge.textContent = formatTabCount(visibleTabs.length, model.totalTabs);
-
-    if (!visibleTabs.length) {
-      if (!model.totalTabs) {
-        return renderEmptyState(list, { title: 'No open tabs', subtitle: 'No tabs are currently open' });
-      }
-      if (hasDomainFilter && onlyBlankTabs) {
-        return renderEmptyState(list, {
-          title: 'Domain filters only match web tabs',
-          subtitle: 'Remove the domain filter to see blank tabs and Chrome pages.',
-        });
-      }
-      return renderEmptyState(list, {
-        title: filtered ? 'No matching tabs' : 'No tabs to display',
-        subtitle: filtered ? 'No open tabs match the current filter' : 'Window totals include tabs with unsupported URLs.',
-      });
-    }
-    if (treeView || hasDomainFilter) renderRows(model, list, treeView, filtered);
-    else renderGrouped(model, list);
-  }
-
-  async function closeAll() {
-    try {
-      showActionResult(await closeMatchingTabs(manager.visibleTabs));
-      await snapshot.refresh();
-    } catch (err) {
-      showToast('Could not close tabs: ' + err.message, 'error');
-    }
+    renderList(model);
   }
 
   function requestMove(tabs, root) {
@@ -309,7 +101,6 @@ export function init(filterState, snapshot, getView = () => 'list') {
 
   const hint  = document.getElementById('closerFilterHint');
   const badge = document.getElementById('closerFilterBadge');
-  const label = document.getElementById('closerListLabel');
 
   const domainFilter = createDomainFilter({
     tagsEl: document.getElementById('closerDomainTags'),
@@ -335,8 +126,8 @@ export function init(filterState, snapshot, getView = () => 'list') {
   hostToggle.addEventListener('change', render);
   blankToggle.addEventListener('change', render);
 
-  const enableClose = bindBulkAction(document.getElementById('btnCloserCloseAll'), closeAll);
-  document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(manager.visibleTabs));
+  const enableClose = bindBulkAction(btnAll, () => closeTabs(manager.visibleTabs));
+  btnNewWindow.addEventListener('click', () => requestMove(manager.visibleTabs));
   return () => {
     syncFilter();
     return render();

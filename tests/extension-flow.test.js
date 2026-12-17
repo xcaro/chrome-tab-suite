@@ -216,3 +216,19 @@ test('Manager keeps Close all locked across live renders and derives its final s
   assert.deepEqual(removed, [1, 2]);
   assert.equal(button.disabled, true);
 });
+
+test('window buttons limit Manager group closure and drop a tab that changed windows', async t => {
+  const { get, removed, live } = await open(t, [
+    tab(1, 'one.test'), tab(2, 'one.test'), tab(3, 'one.test', { windowId: 2 }),
+  ]);
+  const tags = get('closerWindowTags');
+  tags.firstElementChild.click();
+  assert.equal(tags.firstElementChild['aria-pressed'], 'true');
+  assert.equal(get('closerBadge').textContent, '2');
+  live.set(2, tab(2, 'one.test', { windowId: 2 }));
+  const buttons = get('closerList').querySelectorAll('.tab-group-btn');
+  buttons.find(button => button.title.startsWith('Close')).click();
+  await settle();
+  assert.deepEqual(removed, [1]);
+  assert.match(get('toast').textContent, /Closed 1 tab.*1 skipped/);
+});
