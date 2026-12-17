@@ -3,11 +3,13 @@ import test from 'node:test';
 import { extension, settle, tab } from './helpers/extension.js';
 import { registerWindowActions } from '../background/features/window-actions.js';
 import { registerTabActions } from '../background/features/tab-actions.js';
+import { registerTabSort } from '../background/features/sort-tabs.js';
 
 async function open(t, tabs) {
   const view = extension(t, tabs);
   registerWindowActions();
   registerTabActions();
+  registerTabSort();
   await import('../popup/app.js?' + encodeURIComponent(t.name));
   await settle();
   return view;
@@ -235,4 +237,117 @@ test('window buttons limit Manager group closure and drop a tab that changed win
   await settle();
   assert.deepEqual(removed, [1]);
   assert.match(get('toast').textContent, /Closed 1 tab.*1 skipped/);
+});
+
+test('opening a view reads saved preferences without rewriting them or loading hidden panels', async t => {
+  const { get, records } = extension(t, [tab(1, 'one.test')]);
+  Object.assign(records.sync, { theme: 'light', uiMode: 'popup', managerView: 'tree' });
+  records.local.autoDetect = true;
+  records.local.keepNewest = false;
+  const before = structuredClone(records);
+  await import('../popup/app.js');
+  await settle();
+  assert.deepEqual(records, before);
+  assert.equal(get('settingsTheme').value, 'light');
+  assert.equal(document.body.dataset.uiMode, 'popup');
+  assert.equal(get('keepModeToggle').checked, false);
+  assert.equal(get('settingsAutoDetect').checked, true);
+  assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
+  assert.equal(get('recommendationsList').children.length, 0);
+});
+
+test('the explicit Dedup group action still closes pinned and active copies', async t => {
+  const { get, removed } = await open(t, [
+    tab(1, 'one.test', { active: true }), tab(2, 'one.test', { pinned: true }), tab(3, 'two.test'),
+  ]);
+  get('nav-dedup').click();
+  get('dupList').querySelector('.dedup-header').querySelector('.close-tab-btn').click();
+  await settle();
+  assert.deepEqual(removed, [1, 2]);
+  assert.equal(get('gDupCount').textContent, 0);
+});
+
+test('a failed Vault write leaves the tab open and restores the Save button', async t => {
+  const { get, removed } = await open(t, [tab(1, 'one.test')]);
+  chrome.bookmarks.create = async () => { throw new Error('Folder not writable'); };
+  get('nav-vault').click();
+  get('closeTabs').checked = true;
+  get('saveBtn').click();
+  await settle();
+  assert.deepEqual(removed, []);
+  assert.equal(get('saveBtn').disabled, false);
+  assert.match(get('toast').textContent, /Could not save 1 tab/);
+});
+
+test('Sort targets the chosen window and Undo restores its original order through worker messages', async t => {
+  const { get, live } = await open(t, [
+    tab(1, 'first.test'), tab(2, 'a.test', { windowId: 2, index: 0 }),
+    tab(3, 'b.test', { windowId: 2, index: 1 }), tab(4, 'a.test', { windowId: 2, index: 2 }),
+  ]);
+  const strip = [2, 3, 4];
+  chrome.tabs.move = async (id, { index }) => {
+    assert.notEqual(id, 1);
+    strip.splice(strip.indexOf(id), 1);
+    strip.splice(index, 0, id);
+    strip.forEach((id, i) => { live.get(id).index = i; });
+    return live.get(id);
+  };
+  const sort = get('sortTabs');
+  sort.focus = () => {};
+  sort.click();
+  await settle();
+  const dialog = get('tabSortDialog');
+  assert.equal(dialog.open, true);
+  assert.equal(get('tabSortWindow').value, '1');
+  get('tabSortWindow').value = '2';
+  dialog.returnValue = 'sort';
+  dialog.dispatchEvent(new Event('close'));
+  await settle();
+  assert.deepEqual(strip, [2, 4, 3]);
+  assert.equal(get('undoTabSort').hidden, false);
+  get('undoTabSort').click();
+  await settle();
+  assert.deepEqual(strip, [2, 3, 4]);
+  assert.equal(get('undoTabSort').hidden, true);
+  assert.equal(sort.disabled, false);
+});
+
+test('Merge sends only the reviewed source and refreshes its preview after the move', async t => {
+  const { get, live } = await open(t, [tab(1, 'a.test'), tab(2, 'b.test', { windowId: 2 })]);
+  const moved = [];
+  chrome.tabs.move = async (id, { windowId }) => {
+    moved.push([id, windowId]);
+    live.get(id).windowId = windowId;
+    return live.get(id);
+  };
+  get('mergeDialog').close = () => { get('mergeDialog').open = false; };
+  get('openMerge').click();
+  await settle();
+  assert.equal(get('mergeSubmit').textContent, 'Move 1 tab');
+  live.set(3, tab(3, 'unreviewed.test', { windowId: 2 }));
+  get('mergeSubmit').click();
+  await settle();
+  assert.deepEqual(moved, [[2, 1]]);
+  assert.equal(get('gTabsOpen').textContent, 3);
+  assert.equal(get('openMerge').disabled, false);
+  assert.match(get('toast').textContent, /Moved 1 tab/);
+});
+
+test('Tree branch confirmation preserves pinned ancestors and closes only the reviewed child', async t => {
+  const { get, removed } = await open(t, [
+    tab(1, 'a.test', { pinned: true }), tab(2, 'b.test', { openerTabId: 1 }), tab(3, 'c.test'),
+  ]);
+  await chrome.storage.sync.set({ managerView: 'tree' });
+  const list = get('closerList');
+  list.querySelector('.manager-header').click();
+  list.querySelector('.tree-actions').click();
+  const dialog = get('branchDialog');
+  assert.equal(dialog.open, true);
+  assert.equal(get('branchClose').textContent, 'Close 1 tab');
+  assert.deepEqual(removed, []);
+  dialog.returnValue = 'close';
+  dialog.dispatchEvent(new Event('close'));
+  await settle();
+  assert.deepEqual(removed, [2]);
+  assert.equal(get('branchTabs').children.length, 0);
 });

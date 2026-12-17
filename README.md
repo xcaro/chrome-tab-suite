@@ -60,6 +60,41 @@ Chrome extension for managing open tabs from one popup or side panel.
 
 ## Development
 
+The extension runs directly from the project directory. It needs no build step.
+
+| Directory | Responsibility |
+|---|---|
+| `core/` | Domain rules, filters and action plans independent of Chrome and the DOM |
+| `application/` | Shared workflows that check the live tabs and use the browser adapters |
+| `platform/chrome/` | Chrome API adapters and request, progress and reply handling |
+| `background/` | Service worker listeners, window reservations and the Dedup queue |
+| `popup/state/` | Live snapshots and Manager selection for each open view |
+| `popup/panels/`, `popup/ui/` | Panel controllers and reusable DOM components |
+
+### Action boundaries
+
+- The view captures filters or reviewed targets when the user acts. The worker rechecks live tabs before applying the action. Manager group closure uses the selected windows. Merge follows tab IDs in the original windows, while moving a selection also checks its URLs.
+- Sort, Undo, Merge and Manager moves reserve the windows they change. Manual and automatic Dedup passes share a queue and read live tabs after the previous pass completes.
+- Closing a popup during a Vault save or window move leaves the worker in charge of finishing it. Progress belongs to the initiating view. Pending work is held in memory and does not survive a browser restart or extension reload.
+- Manager and Recommendations share a cache per view. It issues at most 64 simultaneous bookmark searches, skips private pages and drops queued URLs when they leave the snapshot.
+
+### Checks
+
+The Node tests and Manager benchmark need no external packages. Coverage with all source files included was tested on Node 26.
+
 ```sh
 npm test
+npm run test:coverage
+npm run benchmark
 ```
+
+The optional browser checks launch Chrome for Testing in a fresh temporary profile. The smoke test exercises the native side panel and popup, Sort and Undo, Dedup, Vault, moving tabs and merging windows. It pauses real bookmark and move requests in the test worker, closes the popup, then resumes the requests.
+
+```sh
+npm install --no-save --no-package-lock playwright-core@1.58.2
+npx playwright-core install chromium
+npm run test:chrome
+npm run benchmark:chrome
+```
+
+For a before-and-after comparison, run `node scripts/chrome-smoke.cjs /path/to/checkout` for each unpacked extension. This runs the same flows with the popup left open. Add `--benchmark` to measure bookmark lookups against Chrome using 100, 500 and 1,000 synthetic URLs with a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.

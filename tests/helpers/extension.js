@@ -34,6 +34,9 @@ export function extension(t, tabs) {
     querySelectorAll: selector => selector === '.panel' ? sections : nav,
   });
   globalThis.window = Object.assign(new EventTarget(), { matchMedia: () => new EventTarget() });
+  globalThis.Option = function (label, value) {
+    return Object.assign(document.createElement('option'), { textContent: label, value });
+  };
   get('progressFill').closest = () => null;
   const records = { local: {}, sync: {}, session: {} };
   const storage = { onChanged: event() };
@@ -93,10 +96,13 @@ export function extension(t, tabs) {
     },
     windows: {
       onCreated: event(), onRemoved: event(), onFocusChanged: event(),
-      getAll: async () => [{ id: 1, type: 'normal' }],
+      get: async id => ({ id, type: 'normal' }),
+      getCurrent: async () => ({ id: 1, type: 'normal' }),
+      getAll: async () => [...new Set([...live.values()].map(item => item.windowId))]
+        .map(id => ({ id, type: 'normal' })),
     },
   };
-  t.after(() => { delete globalThis.chrome; delete globalThis.window; });
+  t.after(() => { delete globalThis.chrome; delete globalThis.window; delete globalThis.Option; });
 
   function filter(panel, value) {
     const input = get(panel + 'DomainInput');

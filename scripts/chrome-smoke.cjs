@@ -131,18 +131,28 @@ async function smoke() {
     assert.ok(!copy.isClosed() && !other.isClosed());
     console.log('Dedup kept the newest copy');
 
-    // Hold the first real bookmark write until the initiating view has gone away.
+    // Pause one API call in the test worker until the originating popup is gone.
     const checkClose = process.argv.includes('--check-close');
-    if (checkClose) {
-      await worker.evaluate(() => {
-        const original = chrome.bookmarks.create;
-        chrome.bookmarks.create = async node => {
-          chrome.bookmarks.create = original;
-          await new Promise(resolve => { globalThis.resumeWrite = resolve; });
-          return original(node);
+    async function pauseNextCall(api, method) {
+      await worker.evaluate(([api, method]) => {
+        const original = chrome[api][method];
+        chrome[api][method] = async (...args) => {
+          chrome[api][method] = original;
+          await new Promise(resolve => { globalThis.resumeCall = resolve; });
+          return original(...args);
         };
+      }, [api, method]);
+    }
+    async function closeDuringAction() {
+      await until(() => worker.evaluate(() => Boolean(globalThis.resumeCall)), 'Worker never reached the held call');
+      await view(() => chrome.extension.getViews({ type: 'popup' })[0]?.close());
+      await until(async () => !(await views()).includes('POPUP'), 'Popup did not close');
+      await worker.evaluate(() => {
+        globalThis.resumeCall();
+        delete globalThis.resumeCall;
       });
     }
+    if (checkClose) await pauseNextCall('bookmarks', 'create');
     await view(() => {
       const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
       doc.querySelector('[data-panel=vault]').click();
@@ -151,13 +161,7 @@ async function smoke() {
       doc.getElementById('closeTabs').checked = true;
       doc.getElementById('saveBtn').click();
     });
-    if (checkClose) {
-      await until(() => worker.evaluate(() => Boolean(globalThis.resumeWrite)), 'Worker never started Vault');
-      await view(() => chrome.extension.getViews({ type: 'popup' })[0].close());
-      await until(async () => !(await views()).includes('POPUP'), 'Popup did not close');
-      assert.ok(!copy.isClosed());
-      await worker.evaluate(() => globalThis.resumeWrite());
-    }
+    if (checkClose) await closeDuringAction();
     await until(() => copy.isClosed(), 'Vault did not close the saved copy');
     assert.ok(!other.isClosed());
     assert.equal(await view(async () => (await chrome.bookmarks.search({ url: 'https://one.test/' })).length), 1);
@@ -166,6 +170,7 @@ async function smoke() {
     await makeTab('https://two.test/more');
     await driver.bringToFront();
     await openPopup();
+    if (checkClose) await pauseNextCall('tabs', 'move');
     await view(() => {
       const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
       doc.querySelector('[data-panel=closer]').click();
@@ -174,6 +179,7 @@ async function smoke() {
       doc.getElementById('btnNewWindow').click();
       doc.getElementById('moveWindowConfirm').close('move');
     });
+    if (checkClose) await closeDuringAction();
     await until(() => view(async () => {
       const tabs = await chrome.tabs.query({});
       const moved = tabs.filter(tab => tab.url?.startsWith('https://two.test/'));
@@ -194,7 +200,7 @@ async function smoke() {
     await view(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('mergeSubmit').click());
     await until(() => view(async () => (await chrome.windows.getAll()).length === 1), 'Merge did not finish');
     assert.equal((await order()).length, 3);
-    console.log('Manager moved and merged both selected tabs');
+    console.log(checkClose ? 'Move finished after popup closed, then Merge succeeded' : 'Manager moved and merged both selected tabs');
   } finally {
     await context.close();
   }

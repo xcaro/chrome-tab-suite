@@ -104,3 +104,27 @@ test('branch messages preserve the opener and protection state and return JSON o
   assert.deepEqual(await closeTabBranch(tabs), { closed: 1, skipped: 1, failed: 0 });
   assert.deepEqual(removed, [2]);
 });
+
+test('Auto Dedup waits for manual removal before making a conflicting keep decision', async t => {
+  const group = [tab(1, 'a.test'), tab(2, 'a.test')];
+  const { records, removed } = extension(t, group);
+  records.local.autoDetect = true;
+  records.local.keepNewest = false;
+  records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 1, 2: 2 } };
+  registerTabActions();
+  const { registerAutoDedup } = await import('../background/features/auto-dedup.js');
+  registerAutoDedup({ batchMs: 0 });
+  const gate = Promise.withResolvers();
+  const remove = chrome.tabs.remove;
+  chrome.tabs.remove = async ids => {
+    if (ids.includes(1)) await gate.promise;
+    await remove(ids);
+  };
+  const manual = closeDuplicateGroups([group], { keepNewest: true });
+  await settle();
+  const auto = Promise.all(chrome.tabs.onUpdated.emit(2, { status: 'complete' }, group[1]));
+  await new Promise(resolve => setTimeout(resolve, 10).ref());
+  gate.resolve();
+  await Promise.all([manual, auto]);
+  assert.deepEqual(removed, [1]);
+});
