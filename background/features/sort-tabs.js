@@ -1,4 +1,4 @@
-import { isFixedTab, planTabOrder } from '../../core/tab-order.js';
+import { isFixedTab, planTabMoves, planTabOrder } from '../../core/tab-order.js';
 import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 
@@ -14,19 +14,15 @@ async function applyOrder(windowId, tabs, order) {
   const expected = tabs.slice();
   let moved = 0;
   let error;
-  for (const [index, id] of order.entries()) {
-    if (expected[index].id === id) continue;
-
-    const from = expected.findIndex(tab => tab.id === id);
-    if (from < index || expected.slice(index, from + 1).some(isFixedTab) ||
-        stripState(await orderedTabs(windowId)) !== stripState(expected)) {
+  for (const { id, from, index } of planTabMoves(tabs, order)) {
+    if (stripState(await orderedTabs(windowId)) !== stripState(expected)) {
       error = 'The tab strip changed while arranging tabs.';
       break;
     }
 
     try {
       const tab = await TabsService.moveWithinWindow(id, index);
-      if (tab?.id !== id || tab.windowId !== windowId || isFixedTab(tab)) {
+      if (tab?.id !== id || tab.windowId !== windowId || tab.index !== index || isFixedTab(tab)) {
         throw new Error('Chrome did not move the tab to the expected position.');
       }
     } catch (cause) {

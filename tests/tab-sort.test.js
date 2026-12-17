@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerTabSort } from '../background/features/sort-tabs.js';
-import { planTabOrder } from '../core/tab-order.js';
+import { isFixedTab, planTabMoves, planTabOrder } from '../core/tab-order.js';
 import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
 
 test('Sort keeps the first domain order and puts newly opened tabs on the right within each section', () => {
@@ -22,6 +22,118 @@ test('Sort keeps the first domain order and puts newly opened tabs on the right 
 
   assert.deepEqual(planTabOrder(tabs, { 2: 4, 6: 2, 8: 3, 10: 1 }),
     [1, 4, 5, 6, 2, 3, 7, 10, 8, 9, 11, 12]);
+});
+
+function replay(tabs, target) {
+  const strip = tabs.slice();
+  const moves = planTabMoves(tabs, target);
+  for (const { id, from, index } of moves) {
+    assert.equal(strip[from].id, id);
+    assert.notEqual(index, from);
+    assert.equal(strip.slice(Math.min(from, index), Math.max(from, index) + 1).some(isFixedTab), false);
+    strip.splice(index, 0, strip.splice(from, 1)[0]);
+  }
+  assert.deepEqual(strip.map(tab => tab.id), target);
+  return moves.length;
+}
+
+test('Sort plans the minimum number of single-tab moves for all 7-tab permutations', () => {
+  // An independent breadth-first search gives the exact distance to every permutation.
+  const ids = [0, 1, 2, 3, 4, 5, 6];
+  const tabs = ids.map(id => ({ id }));
+  const queue = new Map([[ids.join(), { order: ids, distance: 0 }]]);
+  for (const { order, distance } of queue.values()) {
+    assert.equal(replay(tabs, order), distance);
+    for (let i = 0; i < ids.length; i++) {
+      for (let j = 0; j < ids.length; j++) {
+        const next = order.slice();
+        next.splice(j, 0, next.splice(i, 1)[0]);
+        const key = next.join();
+        if (!queue.has(key)) queue.set(key, { order: next, distance: distance + 1 });
+      }
+    }
+  }
+  assert.equal(queue.size, 5040);
+});
+
+test('Sort and Undo keep each move between fixed boundaries and reject invalid orders', () => {
+  const tabs = Array.from({ length: 10 }, (_, id) => ({ id }));
+  tabs[0].pinned = true;
+  tabs[4].groupId = 0;
+  tabs[7].splitViewId = 1;
+  const target = [0, 2, 3, 1, 4, 6, 5, 7, 9, 8];
+  assert.equal(replay(tabs, target), 3);
+  assert.equal(replay(target.map(id => tabs[id]), tabs.map(t => t.id)), 3);
+  assert.throws(() => planTabMoves(tabs, [0, 5, 3, 1, 4, 6, 2, 7, 9, 8]), /across/);
+  assert.throws(() => planTabMoves(tabs, [0, 2, 3, 1, 4, 6, 5, 7, 9, 9]), /Invalid/);
+});
+
+test('one misplaced domain in 500 tabs takes one move and three queries, including verification', async t => {
+  const strip = Array.from({ length: 500 }, (_, id) => ({
+    id, windowId: 1, url: id === 1 ? 'https://other.test/' : 'https://example.org/' + id,
+  }));
+  let queries = 0;
+  let listener;
+  const moves = [];
+  globalThis.chrome = {
+    storage: { session: { get: async () => ({}) } },
+    windows: { get: async () => ({ type: 'normal' }) },
+    runtime: { onMessage: { addListener(fn) { listener = fn; } } },
+    tabs: {
+      query: async () => {
+        queries++;
+        return strip.map((tab, index) => ({ ...tab, index }));
+      },
+      move: async (id, { index }) => {
+        moves.push([id, index]);
+        strip.splice(index, 0, strip.splice(strip.findIndex(t => t.id === id), 1)[0]);
+        return { id, index, windowId: 1 };
+      },
+    },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  registerTabSort();
+  const arrange = undo => new Promise(resolve => listener({ type: 'sort-tabs', windowId: 1, undo }, {}, resolve));
+  const { result } = await arrange();
+  assert.deepEqual(moves, [[1, 499]]);
+  assert.equal(queries, 3);
+  assert.equal((await arrange(result.undo)).result.moved, 1);
+  assert.deepEqual(moves[1], [1, 1]);
+  assert.ok(strip.every((tab, index) => tab.id === index));
+});
+
+test('Sort keeps a partial Undo on a failed move and stops when the user changes the strip', async t => {
+  const strip = ['a', 'b', 'c', 'a', 'b', 'c'].map((host, id) => ({
+    id, url: 'https://' + host + '.test/', windowId: 1,
+  }));
+  let listener;
+  let attempts = 0;
+  globalThis.chrome = {
+    storage: { session: { get: async () => ({}) } },
+    windows: { get: async () => ({ type: 'normal' }) },
+    runtime: { onMessage: { addListener(fn) { listener = fn; } } },
+    tabs: {
+      query: async () => strip.map((tab, index) => ({ ...tab, index })),
+      move: async (id, { index }) => {
+        if (++attempts === 2) throw new Error('Move denied');
+        strip.splice(index, 0, strip.splice(strip.findIndex(t => t.id === id), 1)[0]);
+        if (attempts === 4) strip[0].pinned = true;
+        return { id, index, windowId: 1 };
+      },
+    },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  registerTabSort();
+  const arrange = undo => new Promise(resolve => listener({ type: 'sort-tabs', windowId: 1, undo }, {}, resolve));
+  const partial = (await arrange()).result;
+  assert.equal(partial.error, 'Move denied');
+  assert.ok(partial.undo);
+  assert.equal((await arrange(partial.undo)).result.moved, 1);
+  assert.ok(strip.every((tab, index) => tab.id === index));
+  const interrupted = (await arrange()).result;
+  assert.match(interrupted.error, /strip changed/);
+  assert.equal(interrupted.undo, null);
+  assert.equal(attempts, 4);
 });
 
 test('Sort uses recorded opening order after a worker restart and Undo refuses a changed strip', async t => {
