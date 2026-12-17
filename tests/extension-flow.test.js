@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extension, settle, tab } from './helpers/extension.js';
+import { registerWindowActions } from '../background/features/window-actions.js';
 
 async function open(t, tabs) {
   const view = extension(t, tabs);
+  registerWindowActions();
   await import('../popup/app.js?' + encodeURIComponent(t.name));
   await settle();
   return view;

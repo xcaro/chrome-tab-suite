@@ -1,6 +1,7 @@
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeMatchingTabs } from '../../application/tab-actions.js';
-import { closeManagerGroup, moveTabsToNewWindow, moveTabsToWindowEdge } from '../../application/manage-tabs.js';
+import { closeManagerGroup } from '../../application/manage-tabs.js';
+import { moveTabsToNewWindow, moveTabsToWindowEdge } from '../commands.js';
 import { createManagerState } from '../state/manager.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { showActionResult } from '../ui/action-result.js';

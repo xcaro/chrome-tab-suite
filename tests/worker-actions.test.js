@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { registerTabSort } from '../background/features/sort-tabs.js';
+import { registerWindowActions } from '../background/features/window-actions.js';
+import { runCommand } from '../platform/chrome/commands.js';
+import { moveTabsToNewWindow, moveTabsToWindowEdge } from '../popup/commands.js';
+import { extension, settle, tab } from './helpers/extension.js';
+
+test('Sort, Merge and moves share reservations including a newly created window, then release them', async t => {
+  const tabs = [tab(1, 'a.test'), tab(2, 'b.test')];
+  const { live } = extension(t, [...tabs, tab(3, 'c.test', { windowId: 3 })]);
+  registerWindowActions();
+  registerTabSort();
+  const gate = Promise.withResolvers();
+  const moves = [];
+  chrome.windows.get = async id => ({ id, type: 'normal' });
+  chrome.windows.create = async () => ({ id: 2 });
+  chrome.tabs.move = async (id, { windowId }) => {
+    moves.push([id, windowId]);
+    await gate.promise;
+    return { ...live.get(id), windowId };
+  };
+  const moving = moveTabsToNewWindow(tabs);
+  await settle();
+  assert.deepEqual(moves, [[2, 2]]);
+  const sort = windowId => runCommand('sort-tabs', { windowId });
+  for (const id of [1, 2]) await assert.rejects(sort(id), /already being arranged/);
+  await assert.rejects(moveTabsToWindowEdge(tabs, 1, 'right'), /already being arranged/);
+  await assert.rejects(runCommand('merge-windows', {
+    targetWindowId: 3, sources: [{ id: 1, tabIds: [1, 2] }],
+  }), /already being arranged/);
+  assert.equal((await sort(3)).moved, 0);
+  gate.resolve();
+  assert.deepEqual(await moving, { moved: 2, skipped: 0, failed: 0 });
+  assert.equal((await sort(1)).moved, 0);
+  assert.equal((await sort(2)).moved, 0);
+});
+
+test('a failed window command releases all sources and forwards the cause to its caller', async t => {
+  extension(t, [tab(1, 'a.test'), tab(2, 'b.test')]);
+  registerWindowActions();
+  await assert.rejects(runCommand('merge-windows', {
+    targetWindowId: 2, sources: [{ id: 1, tabIds: [1] }],
+  }), /destination window has closed/);
+  const moves = [];
+  chrome.tabs.move = async (ids, { index }) => {
+    moves.push([ids, index]);
+    return ids.map(id => ({ id, windowId: 1 }));
+  };
+  const result = await moveTabsToWindowEdge([tab(1, 'a.test')], 1, 'right');
+  assert.deepEqual(moves, [[[1], -1]]);
+  assert.deepEqual(result, { moved: 1, skipped: 0, failed: 0 });
+});

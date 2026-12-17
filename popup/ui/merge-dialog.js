@@ -1,4 +1,5 @@
 import { buildMergeWindows } from '../../core/windows.js';
+import { runCommand } from '../../platform/chrome/commands.js';
 import { showActionResult } from './action-result.js';
 import { showToast } from './toast.js';
 
@@ -126,13 +127,11 @@ export function initMergeDialog(snapshot) {
     busy = open.disabled = true;
     dialog.close();
     try {
-      const response = await chrome.runtime.sendMessage({
-        type: 'merge-windows',
+      const result = await runCommand('merge-windows', {
         targetWindowId: destination.id,
         sources: sources.filter(win => selected.has(win.id)).map(({ id, tabIds }) => ({ id, tabIds })),
       });
-      if (response.error) throw new Error(response.error);
-      showActionResult(response.result);
+      showActionResult(result);
     } catch (error) {
       showToast(error.message, 'error');
     } finally {

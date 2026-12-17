@@ -1,4 +1,5 @@
 import { buildWindowChoices } from '../../core/windows.js';
+import { runCommand } from '../../platform/chrome/commands.js';
 
 export function initTabSort(snapshot) {
   const sort = document.getElementById('sortTabs');
@@ -16,12 +17,7 @@ export function initTabSort(snapshot) {
     busy = sort.disabled = undoButton.disabled = true;
     status.textContent = revert ? 'Restoring tab order…' : 'Sorting tabs…';
     try {
-      const { result, error } = await chrome.runtime.sendMessage({
-        type: 'sort-tabs',
-        windowId,
-        undo: previousOrder,
-      });
-      if (error) throw new Error(error);
+      const result = await runCommand('sort-tabs', { windowId, undo: previousOrder });
       if (result.undo) undo = { windowId, order: result.undo };
       else if (revert || result.moved) undo = null;
       undoButton.hidden = !undo;

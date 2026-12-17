@@ -94,7 +94,7 @@ export async function moveTabsToWindowEdge(targets, windowId, edge) {
   return { moved: count, skipped, failed: ids.length - count };
 }
 
-export async function moveTabsToNewWindow(tabs) {
+export async function moveTabsToNewWindow(tabs, onWindowCreated) {
   const current = new Map((await TabsService.all()).map(tab => [tab.id, tab]));
   const matches = tabs.map(tab => {
     const live = current.get(tab.id);
@@ -121,6 +121,7 @@ export async function moveTabsToNewWindow(tabs) {
     return result;
   }
   result.moved++;
+  onWindowCreated?.(target.id);
   await appendTabs(rest, target.id, result, { matchUrl: true });
   return result;
 }

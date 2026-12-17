@@ -1,3 +1,5 @@
+import { registerCommands } from '../../platform/chrome/commands.js';
+import { withWindows } from '../operations.js';
 import { isFixedTab, planTabMoves, planTabOrder } from '../../core/tab-order.js';
 import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
@@ -42,35 +44,23 @@ async function applyOrder(windowId, tabs, order) {
   return { moved, error, current };
 }
 
-export function registerTabSort() {
-  const busyWindows = new Set();
-
-  async function arrange(windowId, undo) {
-    const win = await chrome.windows.get(windowId);
-    if (win.type !== 'normal') throw new Error('Open Tab Suite in a Chrome browser window.');
-    const tabs = await orderedTabs(windowId);
-    if (undo && (undo.current !== stripState(tabs) || undo.order.length !== tabs.length)) {
-      return { error: 'The tab strip changed since sorting. Undo is unavailable.' };
-    }
-
-    const original = undo?.order ?? tabs.map(tab => tab.id);
-    const target = undo ? original : planTabOrder(tabs, await getTabOpeningOrder());
-    const { moved, error, current } = await applyOrder(windowId, tabs, target);
-    const canUndo = current && (undo ? error : moved > 0);
-    return { moved, error, undo: canUndo ? { current, order: original } : null };
+async function arrange(windowId, undo) {
+  const win = await chrome.windows.get(windowId);
+  if (win.type !== 'normal') throw new Error('Open Tab Suite in a Chrome browser window.');
+  const tabs = await orderedTabs(windowId);
+  if (undo && (undo.current !== stripState(tabs) || undo.order.length !== tabs.length)) {
+    return { error: 'The tab strip changed since sorting. Undo is unavailable.' };
   }
 
-  chrome.runtime.onMessage.addListener((message, _sender, reply) => {
-    if (message?.type !== 'sort-tabs') return;
-    const { windowId, undo } = message;
-    if (busyWindows.has(windowId)) {
-      reply({ error: 'Tabs are already being arranged in this window.' });
-      return;
-    }
-    busyWindows.add(windowId);
-    arrange(windowId, undo)
-      .finally(() => { busyWindows.delete(windowId); })
-      .then(result => reply({ result }), error => reply({ error: error.message }));
-    return true;
+  const original = undo?.order ?? tabs.map(tab => tab.id);
+  const target = undo ? original : planTabOrder(tabs, await getTabOpeningOrder());
+  const { moved, error, current } = await applyOrder(windowId, tabs, target);
+  const canUndo = current && (undo ? error : moved > 0);
+  return { moved, error, undo: canUndo ? { current, order: original } : null };
+}
+
+export function registerTabSort() {
+  registerCommands({
+    'sort-tabs': ({ windowId, undo }) => withWindows([windowId], () => arrange(windowId, undo)),
   });
 }

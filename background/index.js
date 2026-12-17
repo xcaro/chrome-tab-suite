@@ -7,13 +7,13 @@ import { StorageService } from '../platform/chrome/storage.js';
 import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
 import { registerAutoDedup } from './features/auto-dedup.js';
 import { registerBadge } from './features/badge.js';
-import { registerWindowMerge } from './features/merge-windows.js';
+import { registerWindowActions } from './features/window-actions.js';
 import { registerTabSort } from './features/sort-tabs.js';
 
 registerTabOpeningOrder();
 registerAutoDedup();
 registerBadge();
-registerWindowMerge();
+registerWindowActions();
 registerTabSort();
 
 registerActionMode();
