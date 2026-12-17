@@ -65,6 +65,12 @@ class Element extends EventTarget {
   }
   scrollIntoView() {}
   showModal() { this.open = true; }
+  close(value) {
+    if (!this.open) return;
+    this.open = false;
+    if (value !== undefined) this.returnValue = value;
+    this.dispatchEvent(new Event('close'));
+  }
   click() {
     if (this.disabled) return;
     const event = new Event('click');

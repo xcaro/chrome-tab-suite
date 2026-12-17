@@ -126,7 +126,7 @@
         <button class="btn btn-ghost" id="btnNewWindow" disabled>
           <span>⧉</span> New window
         </button>
-        <button class="btn btn-accent" id="btnCloserCloseAll" disabled>
+        <button class="btn btn-accent" id="btnCloserCloseAll" aria-haspopup="dialog" disabled>
           <span>✕</span> Close all
         </button>
       </div>
@@ -245,7 +245,7 @@
             <div class="toggle-thumb"></div>
           </label>
         </div>
-        <button class="btn btn-accent" id="btnDedupeClose" disabled>
+        <button class="btn btn-accent" id="btnDedupeClose" aria-haspopup="dialog" disabled>
           <span>⊗</span> Close all duplicates
         </button>
         <button class="btn btn-ghost" id="btnDedupeScan">
@@ -428,6 +428,17 @@
         <button class="btn btn-ghost" value="cancel" autofocus>Cancel</button>
         <button class="btn btn-ghost" value="save" id="branchSave">Save to Vault</button>
         <button class="btn btn-ghost" value="close" id="branchClose">Close tabs</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="closeTabsConfirm" class="recommendations-dialog" aria-labelledby="closeTabsTitle" aria-describedby="closeTabsNote">
+    <form method="dialog">
+      <h2 id="closeTabsTitle"></h2>
+      <p id="closeTabsNote"></p>
+      <div class="recommendations-actions">
+        <button class="btn btn-ghost" value="cancel" autofocus>Cancel</button>
+        <button class="btn btn-accent" value="confirm" id="closeTabsAction"></button>
       </div>
     </form>
   </dialog>

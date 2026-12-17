@@ -31,10 +31,10 @@ type IdsByTag = {
     | 'manageRecommendationExclusions' | 'recommendationsRefresh' | 'recommendationsClose'
     | 'recommendationsSave' | 'mergeDismiss' | 'mergeSelectAll'
     | 'mergeCancel' | 'mergeSubmit' | 'branchSave'
-    | 'branchClose' | 'recommendationsConfirmAction';
+    | 'branchClose' | 'closeTabsAction' | 'recommendationsConfirmAction';
   p:
     | 'recommendationsSelection' | 'recommendationsResult' | 'excludedDomainsHelp'
-    | 'branchNote' | 'moveWindowNote' | 'recommendationsConfirmNote';
+    | 'branchNote' | 'closeTabsNote' | 'moveWindowNote' | 'recommendationsConfirmNote';
   select:
     | 'settingsUiMode' | 'settingsTheme' | 'settingsManagerView'
     | 'mergeTarget' | 'tabSortWindow';
@@ -42,10 +42,10 @@ type IdsByTag = {
   textarea: 'excludedDomainsInput';
   dialog:
     | 'mergeDialog' | 'tabSortDialog' | 'branchDialog'
-    | 'moveWindowConfirm' | 'recommendationsConfirm';
+    | 'closeTabsConfirm' | 'moveWindowConfirm' | 'recommendationsConfirm';
   h2:
     | 'mergeTitle' | 'tabSortTitle' | 'branchTitle'
-    | 'moveWindowTitle' | 'recommendationsConfirmTitle';
+    | 'closeTabsTitle' | 'moveWindowTitle' | 'recommendationsConfirmTitle';
   strong: 'mergeTotal';
   ul: 'branchTabs';
 };

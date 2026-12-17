@@ -2,6 +2,18 @@
 // popup/ui/buttons.js
 // =============================================================
 
+/** @param {HTMLButtonElement} button */
+function lockButton(button) {
+  // A modal cannot return focus to its trigger while the trigger is disabled.
+  const focused = document.activeElement === button;
+  button.disabled = true;
+  return (enabled = true) => {
+    button.disabled = !enabled;
+    const active = document.activeElement;
+    if (focused && enabled && (active === document.body || active?.closest('dialog:not([open])'))) button.focus();
+  };
+}
+
 /**
  * @template T
  * @param {HTMLButtonElement} btn
@@ -9,8 +21,8 @@
  */
 export async function withButtonLock(btn, fn) {
   if (btn.disabled) return;
-  btn.disabled = true;
-  try { return await fn(); } finally { btn.disabled = false; }
+  const unlock = lockButton(btn);
+  try { return await fn(); } finally { unlock(); }
 }
 
 // Live renders can change eligibility while the previous selection is in flight.
@@ -22,23 +34,20 @@ export async function withButtonLock(btn, fn) {
 export function bindBulkAction(button, action) {
   let running = false;
   let eligible = false;
-  function update() {
-    button.disabled = running || !eligible;
-  }
-  update();
+  button.disabled = true;
   button.addEventListener('click', async () => {
     if (running || !eligible) return;
     running = true;
-    update();
+    const unlock = lockButton(button);
     try {
       await action();
     } finally {
       running = false;
-      update();
+      unlock(eligible);
     }
   });
   return enabled => {
     eligible = enabled;
-    update();
+    button.disabled = running || !eligible;
   };
 }

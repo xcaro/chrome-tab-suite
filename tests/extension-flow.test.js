@@ -114,15 +114,33 @@ test('Manager uses only the reviewed matches when the move dialog is confirmed',
   assert.match(get('toast').textContent, /Moved 1 tab.*1 skipped/);
 });
 
-test('Dedup keeps the newest copy and refreshes the count after the close', async t => {
-  const { get, records, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
+test('Dedup confirms the reviewed groups and keep mode before closing duplicates', async t => {
+  const { get, records, removed, live } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
   records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 2, 2: 1 } };
   get('nav-dedup').click();
   assert.equal(get('gDupCount').textContent, '1');
-  get('btnDedupeClose').click();
+  const button = get('btnDedupeClose');
+  const dialog = get('closeTabsConfirm');
+  button.click();
+  assert.equal(dialog.open, true);
+  assert.match(get('closeTabsTitle').textContent, /1 group/);
+  assert.match(get('closeTabsNote').textContent, /Active and pinned tabs stay open.*newest/);
+  dialog.close('cancel');
+  await settle();
+  assert.deepEqual(removed, []);
+  assert.equal(button.disabled, false);
+  button.click();
+  get('keepModeToggle').checked = false;
+  get('keepModeToggle').dispatchEvent(new Event('change'));
+  live.set(3, tab(3, 'two.test', { active: true }));
+  live.set(4, tab(4, 'two.test'));
+  get('btnDedupeScan').click();
+  await settle();
+  assert.equal(get('gDupCount').textContent, '2');
+  dialog.close('confirm');
   await settle();
   assert.deepEqual(removed, [2]);
-  assert.equal(get('gDupCount').textContent, '0');
+  assert.equal(get('gDupCount').textContent, '1');
 });
 
 test('Recommendations only saves and closes the selected stale page after confirmation', async t => {
@@ -183,6 +201,7 @@ test('Dedup cannot issue conflicting closes after a rescan or re-enable an empty
   };
   const button = get('btnDedupeClose');
   button.click();
+  get('closeTabsConfirm').close('confirm');
   await settle();
   get('btnDedupeScan').click();
   await settle();
@@ -209,7 +228,12 @@ test('Manager keeps Close all locked across live renders and derives its final s
   };
   const button = get('btnCloserCloseAll');
   button.click();
+  const dialog = get('closeTabsConfirm');
+  assert.equal(dialog.open, true);
+  assert.match(get('closeTabsNote').textContent, /1 tab matching your filter/);
   filter('closer', 'two.test');
+  dialog.close('confirm');
+  await settle();
   const locked = button.disabled;
   button.click();
   gate.resolve();
@@ -218,6 +242,12 @@ test('Manager keeps Close all locked across live renders and derives its final s
   assert.equal(locked, true);
   assert.equal(button.disabled, false);
   button.click();
+  dialog.close();
+  await settle();
+  assert.deepEqual(removed, [1]);
+  assert.equal(button.disabled, false);
+  button.click();
+  dialog.close('confirm');
   await settle();
   assert.deepEqual(removed, [1, 2]);
   assert.equal(button.disabled, true);
@@ -231,9 +261,16 @@ test('window buttons limit Manager group closure and drop a tab that changed win
   tags.firstElementChild.click();
   assert.equal(tags.firstElementChild['aria-pressed'], 'true');
   assert.equal(get('closerBadge').textContent, '2');
-  live.set(2, tab(2, 'one.test', { windowId: 2 }));
   const buttons = get('closerList').querySelectorAll('.tab-group-btn');
   buttons.find(button => button.title.startsWith('Close')).click();
+  const dialog = get('closeTabsConfirm');
+  assert.equal(dialog.open, true);
+  assert.match(get('closeTabsNote').textContent, /2 tabs in “one.test”/);
+  await settle();
+  assert.deepEqual(removed, []);
+  live.set(2, tab(2, 'one.test', { windowId: 2 }));
+  tags.firstElementChild.click();
+  dialog.close('confirm');
   await settle();
   assert.deepEqual(removed, [1]);
   assert.match(get('toast').textContent, /Closed 1 tab.*1 skipped/);
@@ -256,12 +293,36 @@ test('opening a view reads saved preferences without rewriting them or loading h
   assert.equal(get('recommendationsList').children.length, 0);
 });
 
-test('the explicit Dedup group action still closes pinned and active copies', async t => {
+test('Manager and Dedup still close individual rows without the group dialog', async t => {
+  const { get, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test'), tab(3, 'one.test')]);
+  get('closerList').querySelector('.manager-header').click();
+  get('closerList').querySelector('.manager-tab-row').querySelector('.close-tab-btn').click();
+  await settle();
+  assert.deepEqual(removed, [1]);
+  get('nav-dedup').click();
+  get('dupList').querySelector('.dedup-header').click();
+  get('dupList').querySelector('.dedup-tab-row').querySelector('.close-tab-btn').click();
+  await settle();
+  assert.deepEqual(removed, [1, 2]);
+  assert.ok(!get('closeTabsConfirm').open);
+});
+
+test('the explicit Dedup group action confirms closing pinned and active copies', async t => {
   const { get, removed } = await open(t, [
     tab(1, 'one.test', { active: true }), tab(2, 'one.test', { pinned: true }), tab(3, 'two.test'),
   ]);
   get('nav-dedup').click();
-  get('dupList').querySelector('.dedup-header').querySelector('.close-tab-btn').click();
+  const button = get('dupList').querySelector('.dedup-header').querySelector('.close-tab-btn');
+  const dialog = get('closeTabsConfirm');
+  button.click();
+  assert.equal(dialog.open, true);
+  assert.match(get('closeTabsNote').textContent, /2 tabs in this duplicate group.*active or pinned/);
+  dialog.close('cancel');
+  await settle();
+  assert.deepEqual(removed, []);
+  assert.equal(button.disabled, false);
+  button.click();
+  dialog.close('confirm');
   await settle();
   assert.deepEqual(removed, [1, 2]);
   assert.equal(get('gDupCount').textContent, '0');

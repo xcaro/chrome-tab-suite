@@ -10,6 +10,7 @@ import { createDomainFilter } from '../ui/domain-filter.js';
 import { showActionResult } from '../ui/action-result.js';
 import { errorMessage, showToast } from '../ui/toast.js';
 import { bindBulkAction } from '../ui/buttons.js';
+import { confirmCloseTabs } from '../ui/close-tabs-dialog.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
 import { initTabSort } from '../ui/tab-sort.js';
 import { initBranchDialog } from '../ui/branch-dialog.js';
@@ -37,7 +38,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
     isBookmarked: snapshot.bookmarks.has,
     onFocus: TabsService.focus,
     onCloseTab: (tab, removeRow) => closeTabs([tab], { removeRow }),
-    onCloseGroup: tabs => closeTabs(tabs, { windows: manager.selectedWindows }),
+    onCloseGroup: requestClose,
     openBranchDialog: initBranchDialog(snapshot),
     requestMove, arrangeAtEdge,
   });
@@ -55,6 +56,16 @@ export function init(filterState, snapshot, getView = () => 'list') {
     } catch (err) {
       showToast('Could not close tabs: ' + errorMessage(err), 'error');
     }
+  }
+
+  /**
+   * @param {Tab[]} tabs
+   * @param {string} [root]
+   */
+  async function requestClose(tabs, root) {
+    const windows = new Set(manager.selectedWindows);
+    const scope = root ? `in “${root}”` : 'matching your filter';
+    if (await confirmCloseTabs(tabs.length, scope)) await closeTabs(tabs, { windows });
   }
 
   /**
@@ -147,7 +158,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
   hostToggle.addEventListener('change', render);
   blankToggle.addEventListener('change', render);
 
-  const enableClose = bindBulkAction(btnAll, () => closeTabs(manager.visibleTabs));
+  const enableClose = bindBulkAction(btnAll, () => requestClose(manager.visibleTabs));
   btnNewWindow.addEventListener('click', () => requestMove(manager.visibleTabs));
   return () => {
     syncFilter();

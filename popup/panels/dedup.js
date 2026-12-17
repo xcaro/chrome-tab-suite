@@ -14,6 +14,7 @@ import { createFilterState } from '../../core/filters.js';
 import { StorageService } from '../../platform/chrome/storage.js';
 import { buildWindowContext } from '../../core/windows.js';
 import { bindBulkAction, withButtonLock } from '../ui/buttons.js';
+import { confirmCloseDuplicates, confirmCloseTabs } from '../ui/close-tabs-dialog.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderKeyedList } from '../ui/keyed-list.js';
@@ -77,8 +78,10 @@ export function init(snapshot) {
         label: '✕',
         className: 'close-tab-btn',
         title: 'Close all tabs in this duplicate group',
+        opensDialog: true,
         onClick: ({ event }) => withButtonLock(/** @type {HTMLButtonElement} */ (event.currentTarget), async () => {
           try {
+            if (!await confirmCloseTabs(tabs.length, 'in this duplicate group')) return;
             showActionResult(await closeEntireDuplicateGroup(tabs));
             await snapshot.refresh();
           } catch (err) {
@@ -101,8 +104,11 @@ export function init(snapshot) {
   }
 
   async function closeAll() {
+    const groups = visibleGroups;
+    const options = { keepNewest };
     try {
-      showActionResult(await closeDuplicateGroups(visibleGroups, { keepNewest }));
+      if (!await confirmCloseDuplicates(groups.length, options.keepNewest)) return;
+      showActionResult(await closeDuplicateGroups(groups, options));
       await snapshot.refresh();
     } catch (err) {
       showToast('Could not close duplicate tabs: ' + errorMessage(err), 'error');

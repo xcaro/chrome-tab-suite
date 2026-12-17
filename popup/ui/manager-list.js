@@ -8,7 +8,7 @@
  * @property {(tab: Tab) => Promise<boolean>} isBookmarked
  * @property {(tab: Tab) => void} onFocus
  * @property {(tab: Tab, removeRow?: () => void) => void} onCloseTab
- * @property {(tabs: Tab[]) => void} onCloseGroup
+ * @property {(tabs: Tab[], root: string) => void} onCloseGroup
  * @property {(tabs: Tab[], root: string) => void} requestMove
  * @property {(tabs: Tab[], windowId: number, edge: Edge) => void} arrangeAtEdge
  * @property {(tabs: Tab[]) => void} openBranchDialog
@@ -105,7 +105,8 @@ export function initManagerList(manager, {
       label: '✕',
       className: 'tab-group-btn',
       title: `Close all tabs in "${root}"`,
-      onClick: () => onCloseGroup(tabs),
+      opensDialog: true,
+      onClick: () => onCloseGroup(tabs, root),
     });
 
     return actions;

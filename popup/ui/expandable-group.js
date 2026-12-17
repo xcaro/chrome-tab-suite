@@ -20,6 +20,7 @@ function buildActionButton(action, onClick) {
   btn.className = action.className;
   btn.textContent = action.label;
   btn.disabled = Boolean(action.disabled);
+  if (action.opensDialog) btn.setAttribute('aria-haspopup', 'dialog');
   if (action.title) {
     btn.title = action.title;
     btn.setAttribute('aria-label', action.title);
@@ -33,7 +34,7 @@ function buildActionButton(action, onClick) {
 
 /** @param {ActionLabel[]} actions */
 function actionInputs(actions) {
-  return actions.flatMap(action => [action.label, action.className, action.title, action.disabled]);
+  return actions.flatMap(action => [action.label, action.className, action.title, action.disabled, action.opensDialog]);
 }
 
 /**

@@ -94,6 +94,24 @@ async function smoke() {
     console.log('Side panel', await views());
     await view(() => {
       const doc = chrome.extension.getViews().find(win => win.document.getElementById('gDupCount')).document;
+      doc.getElementById('closerDomainInput').value = 'one.test';
+      doc.getElementById('closerAddDomainBtn').click();
+      const closeAll = doc.getElementById('btnCloserCloseAll');
+      closeAll.focus();
+      if (doc.activeElement !== closeAll) throw Error('Cannot focus Close all');
+      closeAll.click();
+      const dialog = doc.getElementById('closeTabsConfirm');
+      const cancel = dialog.querySelector('[value=cancel]');
+      if (!dialog.open || doc.activeElement !== cancel) throw Error('Close all should focus Cancel');
+      cancel.click();
+    });
+    await until(() => view(() => chrome.extension.getViews().some(win =>
+      win.document.getElementById('btnCloserCloseAll')?.disabled === false)), 'Cancel did not unlock Close all');
+    assert.ok(await view(() => chrome.extension.getViews().some(win =>
+      win.document.activeElement?.id === 'btnCloserCloseAll')), 'Cancel did not restore focus to Close all');
+    assert.ok(!first.isClosed() && !copy.isClosed());
+    await view(() => {
+      const doc = chrome.extension.getViews().find(win => win.document.getElementById('gDupCount')).document;
       doc.querySelector('[data-panel=settings]').click();
       const select = doc.getElementById('settingsUiMode');
       select.value = 'popup';
@@ -126,6 +144,8 @@ async function smoke() {
       const doc = chrome.extension.getViews({ type: 'popup' })[0].document;
       doc.querySelector('[data-panel=dedup]').click();
       doc.getElementById('btnDedupeClose').click();
+      if (!doc.getElementById('closeTabsConfirm').open) throw Error('Dedup did not ask for confirmation');
+      doc.getElementById('closeTabsAction').click();
     });
     await until(() => first.isClosed(), 'Dedup did not close the older tab');
     assert.ok(!copy.isClosed() && !other.isClosed());
