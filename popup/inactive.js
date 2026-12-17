@@ -2,6 +2,7 @@
 // Wait for the user to return before dismissing the empty panel.
 if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
   let revision = 0;
+  /** @param {number} [focusedId] */
   async function closeIfFocused(focusedId) {
     const check = ++revision;
     if (focusedId === chrome.windows.WINDOW_ID_NONE) return;

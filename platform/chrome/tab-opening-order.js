@@ -1,11 +1,19 @@
+/** @import { OpeningOrder } from '../../core/types.js' */
+/** @typedef {{ last: number, tabs: OpeningOrder }} SessionOrder */
+/** @typedef {(order: SessionOrder) => boolean} Change */
+
 // Keep the existing session key so Sort and Dedup share the same history.
 const OPENED_ORDER_KEY = 'tabSortOpenedOrder';
 const WRITE_DELAY_MS = 20;
 let tracking = Promise.resolve();
+/** @type {Change[]} */
 let pending = [];
+/** @type {number | undefined} */
 let timer;
 
+/** @returns {Promise<SessionOrder>} */
 async function readOrder() {
+  /** @type {{ tabSortOpenedOrder?: SessionOrder }} */
   const values = await chrome.storage.session.get(OPENED_ORDER_KEY);
   return values[OPENED_ORDER_KEY] ?? { last: 0, tabs: {} };
 }
@@ -25,11 +33,16 @@ function flush() {
   }).catch(error => console.warn('Could not record tab opening order', error));
 }
 
+/** @param {Change} change */
 function track(change) {
   pending.push(change);
   if (pending.length === 1) timer = setTimeout(flush, WRITE_DELAY_MS);
 }
 
+/**
+ * Flush queued Chrome events before returning the session ranks.
+ * @returns {Promise<OpeningOrder>}
+ */
 export async function getTabOpeningOrder() {
   // Sort and Auto Dedup in the worker must see all events through this call.
   flush();

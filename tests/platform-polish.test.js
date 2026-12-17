@@ -50,6 +50,25 @@ test('the declared Chrome baseline has valid extension entry points', () => {
   }
 });
 
+test('the popup element types match every static ID and tag in the shared document', () => {
+  const html = readFileSync(new URL('../popup/app.html', import.meta.url), 'utf8');
+  const types = readFileSync(new URL('../popup/ui/element-types.d.ts', import.meta.url), 'utf8');
+  const elements = new Map();
+  for (const [, tag, id] of html.matchAll(/<([\w-]+)[^>]*?\sid=["']([^"']+)["']/g)) {
+    assert.ok(!elements.has(id), `Duplicate ID ${id}`);
+    elements.set(id, tag);
+  }
+
+  const declared = new Map();
+  for (const [, tag, ids] of types.matchAll(/^\s*(\w+):([^;]+);/gm)) {
+    for (const [, id] of ids.matchAll(/'([^']+)'/g)) {
+      assert.ok(!declared.has(id), `Duplicate declaration for ${id}`);
+      declared.set(id, tag);
+    }
+  }
+  assert.deepEqual(declared, elements);
+});
+
 test('a displaced panel waits for its own window and ignores outdated focus checks', async t => {
   let focusChanged;
   let closed = 0;

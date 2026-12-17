@@ -1,3 +1,7 @@
+/** @import { Tab, WebTab, FilterState, Progress, BookmarkOutcome } from '../core/types.js' */
+/** @typedef {{ skipPinned?: boolean, skipDupes?: boolean }} VaultFilters */
+/** @typedef {{ folderName: string, grouped?: boolean, skipDupes?: boolean, onProgress?: Progress }} BookmarkOptions */
+
 import { BookmarkService } from '../platform/chrome/bookmarks.js';
 import { TabsService } from '../platform/chrome/tabs.js';
 import { closeMatchingTabs } from './tab-actions.js';
@@ -11,11 +15,17 @@ export function formatVaultDate(d = new Date()) {
   return `Tabs - ${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}`;
 }
 
+/**
+ * @param {FilterState} filterState
+ * @param {VaultFilters} [options]
+ */
 export async function previewVaultTabs(filterState, { skipPinned = false, skipDupes = false } = {}) {
   return collectVaultTabs(await TabsService.all(), { filterState, skipPinned, skipDupes });
 }
 
+/** @param {WebTab[]} tabs */
 function uniqueVaultTabs(tabs) {
+  /** @type {Set<string>} */
   const seen = new Set();
   return tabs.filter(tab => {
     const key = normalizeUrl(tab.url) ?? tab.url;
@@ -25,13 +35,24 @@ function uniqueVaultTabs(tabs) {
   });
 }
 
+/**
+ * Apply the same privacy, pin, filter and duplicate rules for preview and save.
+ * @param {Tab[]} allTabs
+ * @param {VaultFilters & { filterState: FilterState }} options
+ */
 export function collectVaultTabs(allTabs, { filterState, skipPinned, skipDupes }) {
   const eligible = allTabs.filter(tab => !tab.incognito && (!skipPinned || !tab.pinned));
   const matching = filterState.filterTabs(eligible);
   return skipDupes ? uniqueVaultTabs(matching) : matching;
 }
 
+/**
+ * Record an outcome per tab ID so failed or skipped bookmarks stay out of the close set.
+ * @param {WebTab[]} tabs
+ * @param {BookmarkOptions} options
+ */
 async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = false, onProgress }) {
+  /** @type {Map<number, BookmarkOutcome>} */
   const outcomes = new Map(tabs.map(tab => [tab.id, tab.incognito ? 'private' : 'duplicate']));
   const eligible = tabs.filter(tab => !tab.incognito);
   const candidates = skipDupes ? uniqueVaultTabs(eligible) : eligible;
@@ -39,6 +60,10 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
   if (!candidates.length) return outcomes;
 
   let finished = 0;
+  /**
+   * @param {WebTab[]} items
+   * @param {string} parentId
+   */
   async function writeTabs(items, parentId) {
     // Workers claim the next item synchronously. A slow bookmark only occupies
     // its own slot, and the folder finishes before any tabs can be closed.
@@ -71,13 +96,18 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
     return outcomes;
   }
 
+  /** @type {Map<string, Map<string | null, WebTab[]>>} */
   const tree = new Map();
   for (const tab of candidates) {
     const { root, sub } = parseDomainLevels(new URL(tab.url).hostname);
-    if (!tree.has(root)) tree.set(root, new Map());
-    const subdomains = tree.get(root);
-    if (!subdomains.has(sub)) subdomains.set(sub, []);
-    subdomains.get(sub).push(tab);
+    let subdomains = tree.get(root);
+    if (!subdomains) {
+      subdomains = new Map();
+      tree.set(root, subdomains);
+    }
+    const group = subdomains.get(sub);
+    if (group) group.push(tab);
+    else subdomains.set(sub, [tab]);
   }
 
   for (const root of [...tree.keys()].sort()) {
@@ -88,20 +118,27 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
       continue;
     }
     const subdomains = tree.get(root);
-    if (subdomains.has(null)) await writeTabs(subdomains.get(null), domainFolder.id);
-    for (const sub of [...subdomains.keys()].filter(Boolean).sort()) {
+    if (!subdomains) continue;
+    const direct = subdomains.get(null);
+    if (direct) await writeTabs(direct, domainFolder.id);
+    for (const sub of [...subdomains.keys()].sort()) {
+      if (!sub) continue;
       let target;
       try {
         target = await BookmarkService.createFolder(domainFolder.id, sub);
       } catch {
         continue;
       }
-      await writeTabs(subdomains.get(sub), target.id);
+      await writeTabs(subdomains.get(sub) ?? [], target.id);
     }
   }
   return outcomes;
 }
 
+/**
+ * Only successfully saved pages may enter the live close check.
+ * @param {VaultFilters & { filterState: FilterState, folderName: string, closeTabs?: boolean, onProgress?: Progress }} options
+ */
 export async function saveVault({ filterState: selection, folderName, skipDupes, closeTabs, skipPinned, onProgress }) {
   // A filter edit during tabs.query must only affect the next save.
   const filterState = createFilterState(selection.filters);
@@ -123,6 +160,7 @@ export async function saveVault({ filterState: selection, folderName, skipDupes,
   return { savedCount: saved.length, saveFailed: tabs.length - saved.length, closure, filterNote };
 }
 
+/** @param {WebTab[]} tabs */
 export function saveSelectedVaultTabs(tabs) {
   return saveBookmarks(tabs, { folderName: formatVaultDate(), skipDupes: true });
 }

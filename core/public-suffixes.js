@@ -1,7 +1,9 @@
 import { publicSuffixRules } from './data/public-suffix-rules.js';
 
+/** @type {Set<string> | undefined} */
 let rules;
 
+/** @param {string} hostname */
 export function registrableDomain(hostname) {
   if (!hostname.includes('.') || hostname.startsWith('[') || /^(?:\d+\.){3}\d+$/.test(hostname)) {
     return hostname;

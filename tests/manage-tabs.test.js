@@ -313,8 +313,8 @@ test('Open tabs includes internal pages without treating them as duplicate web t
   const tabs = ['chrome://newtab/', 'chrome://newtab/', 'https://example.org/', 'https://example.org/']
     .map((url, id) => ({ id, url }));
   renderGlobalStats({ tabs, windowCount: 2 });
-  assert.equal(elements.gTabsOpen.textContent, 4);
-  assert.equal(elements.gDupCount.textContent, 1);
+  assert.equal(elements.gTabsOpen.textContent, '4');
+  assert.equal(elements.gDupCount.textContent, '1');
 });
 
 test('an open Merge preview tracks both windows without silently selecting new source tabs', async t => {

@@ -1,3 +1,7 @@
+/** @import { Tab } from '../../core/types.js' */
+/** @import { NodeState } from './keyed-list.js' */
+/** @import { ActionLabel, GroupOptions, GroupState, RowOptions, TabGroup, WindowAction } from './list-types.js' */
+
 // =============================================================
 // popup/ui/expandable-group.js
 // =============================================================
@@ -6,6 +10,10 @@ import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
 import { memoizeNode, renderKeyedList } from './keyed-list.js';
 import { buildFavicon, buildTabRow, reuseTabRow } from './tab-row.js';
 
+/**
+ * @param {ActionLabel} action
+ * @param {(event: MouseEvent) => void} onClick
+ */
 function buildActionButton(action, onClick) {
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -23,28 +31,37 @@ function buildActionButton(action, onClick) {
   return btn;
 }
 
+/** @param {ActionLabel[]} actions */
 function actionInputs(actions) {
   return actions.flatMap(action => [action.label, action.className, action.title, action.disabled]);
 }
 
+/**
+ * @param {HTMLElement} list
+ * @param {TabGroup} options
+ * @param {(tab: Tab, state: NodeState) => HTMLElement} renderRow
+ */
 function renderSections(list, { tabs, windowNames, windowActions }, renderRow) {
   if (!windowNames) {
     renderKeyedList(list, tabs, tab => tab.id, renderRow);
     return;
   }
 
+  /** @type {Array<{ id: number, hue: number, label: string, members?: Tab[] }>} */
   const sections = [];
   for (const [id, members] of groupTabsByWindow(tabs)) {
     const hue = windowHueForId(windowNames, id);
     const label = windowNames.get(id) ?? 'W?';
-    sections.push({ id, hue, label }, { id, hue, members });
+    sections.push({ id, hue, label }, { id, hue, label, members });
   }
   renderKeyedList(list, sections, item => item.members ? item.id : 'divider-' + item.id,
-    ({ id, hue, label, members }, state) => {
+    ({ id, hue, label, members }, record) => {
+      /** @type {NodeState & { actions?: WindowAction[] }} */
+      const state = record;
       if (members) {
         const block = state.node ?? document.createElement('div');
         block.className = 'window-block';
-        block.style.setProperty('--w-hue', hue);
+        block.style.setProperty('--w-hue', String(hue));
         renderKeyedList(block, members, tab => tab.id, renderRow);
         return block;
       }
@@ -53,23 +70,26 @@ function renderSections(list, { tabs, windowNames, windowActions }, renderRow) {
         const divider = document.createElement('div');
         divider.className = 'window-divider';
         divider.textContent = label;
-        divider.style.setProperty('--w-hue', hue);
-        state.actions.forEach((action, i) => {
-          divider.appendChild(buildActionButton(action, event => state.actions[i].onClick?.({ event })));
+        divider.style.setProperty('--w-hue', String(hue));
+        state.actions?.forEach((action, i) => {
+          divider.appendChild(buildActionButton(action, event => state.actions?.[i].onClick?.({ event })));
         });
         return divider;
       });
     });
 }
 
+/** @param {GroupState} state */
 function renderHeader(state) {
   const {
     tabs, title = tabs[0]?.title ?? '', countLabel = '×' + tabs.length, headerIcon,
     headerActions = [], collapsible = true, classPrefix = 'tabset',
   } = state.options;
-  const icon = headerIcon ?? tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl;
+  const iconUrl = !state.options.renderItem && !headerIcon
+    ? state.options.tabs.find(t => !t.incognito && t.favIconUrl)?.favIconUrl
+    : undefined;
   return memoizeNode(state.header ??= {}, [
-    title, icon, countLabel, collapsible, ...actionInputs(headerActions),
+    title, headerIcon ?? iconUrl, countLabel, collapsible, ...actionInputs(headerActions),
   ], () => {
     const el = document.createElement('div');
     el.className = classPrefix + '-header';
@@ -80,11 +100,13 @@ function renderHeader(state) {
     count.className = classPrefix + '-count';
     count.textContent = countLabel;
     state.count = count;
-    el.append(headerIcon ?? buildFavicon(icon, { classPrefix }), titleEl, count);
+    el.append(headerIcon ?? buildFavicon(iconUrl, { classPrefix }), titleEl, count);
     headerActions.forEach((action, i) => {
       el.appendChild(buildActionButton(action, event => {
         const current = state.options;
-        current.headerActions[i].onClick?.({ event, tabs: current.tabs, groupEl: state.node });
+        if (current.headerActions) {
+          current.headerActions[i].onClick?.({ event, tabs: current.tabs, groupEl: state.node });
+        }
       }));
     });
     if (collapsible) {
@@ -95,7 +117,7 @@ function renderHeader(state) {
       el.appendChild(chevron);
       el.addEventListener('click', () => {
         setExpanded(state, !state.expanded);
-        state.options.onExpandedChange?.(state.expanded);
+        state.options.onExpandedChange?.(Boolean(state.expanded));
       });
       state.chevron = chevron;
     } else state.chevron = null;
@@ -103,6 +125,10 @@ function renderHeader(state) {
   });
 }
 
+/**
+ * @param {GroupState} state
+ * @param {HTMLElement} row
+ */
 function removeTabRow(state, row) {
   if (!state.node.contains(row)) return;
   state.tabCount--;
@@ -113,8 +139,13 @@ function removeTabRow(state, row) {
   }
 }
 
+/** @param {GroupState} state */
 function renderRows(state) {
   const { list, options } = state;
+  if (options.renderItem) {
+    renderKeyedList(list, options.tabs, item => item.id, options.renderItem);
+    return;
+  }
   if (options.renderContent) {
     const content = options.renderContent(state.content ??= {});
     if (content !== list.firstElementChild) list.replaceChildren(content);
@@ -122,6 +153,7 @@ function renderRows(state) {
   }
 
   renderSections(list, options, (tab, rowState) => {
+    /** @type {RowOptions['actions']} */
     const actions = (options.rowActions?.(tab) ?? []).map(action => ({
       ...action,
       onClick: ctx => action.onClick?.({
@@ -134,6 +166,10 @@ function renderRows(state) {
   });
 }
 
+/**
+ * @param {GroupState} state
+ * @param {boolean} expanded
+ */
 function setExpanded(state, expanded) {
   if (expanded && !state.rendered) {
     renderRows(state);
@@ -142,14 +178,20 @@ function setExpanded(state, expanded) {
   if (state.expanded === expanded) return;
   state.expanded = expanded;
   state.list.classList.toggle('open', expanded);
-  state.header.node.classList.toggle('expanded', expanded);
+  state.header.node?.classList.toggle('expanded', expanded);
   if (state.chevron) {
     state.chevron.textContent = expanded ? '▾' : '▸';
     state.chevron.setAttribute('aria-expanded', String(expanded));
   }
 }
 
-export function buildExpandableGroup(options, state = {}) {
+/**
+ * @param {GroupOptions} options
+ * @param {NodeState} [record]
+ */
+export function buildExpandableGroup(options, record = {}) {
+  // Initialize the persistent fields below before any click or lazy render.
+  const state = /** @type {GroupState} */ (record);
   const { tabs, collapsible = true, initiallyExpanded = false, classPrefix = 'tabset' } = options;
   // Header actions and lazy contents must see the latest selection even if
   // both the group label and the number of tabs stayed the same.
@@ -164,7 +206,7 @@ export function buildExpandableGroup(options, state = {}) {
     state.list.className = classPrefix + '-tab-list';
     state.node.append(header, state.list);
   } else if (state.node.firstElementChild !== header) {
-    state.node.firstElementChild.replaceWith(header);
+    state.node.firstElementChild?.replaceWith(header);
     state.expanded = undefined;
   }
   const expanded = !collapsible || initiallyExpanded;

@@ -80,6 +80,17 @@ The extension runs directly from the project directory. It needs no build step.
 
 ### Checks
 
+Install the development dependencies to run TypeScript's strict checks on the extension JavaScript.
+
+```sh
+npm install
+npm run typecheck
+```
+
+`tsconfig.json` enables `allowJs`, `checkJs` and `noEmit` for `core/`, `application/`, `platform/`, `background/` and `popup/`. Tests and Node scripts run separately. Chrome loads the JavaScript directly.
+
+Use JSDoc for local types and `@import` for shared declarations. Tab and window types live in `core/types.d.ts`. When changing a worker command, update its payload and result in `platform/chrome/command-types.d.ts` so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
+
 The Node tests and Manager benchmark need no external packages. Coverage with all source files included was tested on Node 26.
 
 ```sh

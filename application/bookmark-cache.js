@@ -1,3 +1,5 @@
+/** @import { Tab } from '../core/types.js' */
+
 import { isHttpTab } from '../core/urls.js';
 import { BookmarkService } from '../platform/chrome/bookmarks.js';
 
@@ -5,13 +7,17 @@ const MAX_LOOKUPS = 64;
 
 // One cache per open view. Never persist browsing history or look up private tabs.
 export function createBookmarkCache() {
+  /** @type {Map<string, Promise<boolean>>} */
   const entries = new Map();
+  /** @type {Map<string, (found: boolean) => void>} */
   const queued = new Map();
   const absent = Promise.resolve(false);
   let active = 0;
 
   async function runNext() {
-    const [url, resolve] = queued.entries().next().value;
+    const next = queued.entries().next();
+    if (next.done) return;
+    const [url, resolve] = next.value;
     queued.delete(url);
     const pending = entries.get(url);
     active++;
@@ -28,16 +34,23 @@ export function createBookmarkCache() {
     }
   }
 
+  /**
+   * @param {Pick<Tab, "url" | "incognito">} tab
+   * @returns {Promise<boolean>}
+   */
   function has(tab) {
     if (tab.incognito || !isHttpTab(tab)) return absent;
     const { url } = tab;
-    if (!entries.has(url)) {
-      entries.set(url, new Promise(resolve => queued.set(url, resolve)));
-      if (active < MAX_LOOKUPS) runNext();
-    }
-    return entries.get(url);
+    const cached = entries.get(url);
+    if (cached) return cached;
+    /** @type {Promise<boolean>} */
+    const pending = new Promise(resolve => queued.set(url, resolve));
+    entries.set(url, pending);
+    if (active < MAX_LOOKUPS) runNext();
+    return pending;
   }
 
+  /** @param {string} [url] */
   function invalidate(url) {
     if (url) {
       queued.get(url)?.(false);
@@ -52,6 +65,7 @@ export function createBookmarkCache() {
     return changed;
   }
 
+  /** @param {Tab[]} tabs */
   function retain(tabs) {
     if (!entries.size) return;
     const live = new Set(tabs.filter(tab => !tab.incognito).map(tab => tab.url));

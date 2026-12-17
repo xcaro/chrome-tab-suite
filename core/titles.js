@@ -1,3 +1,14 @@
+/** @import { WebTab } from './types.js' */
+/**
+ * @typedef {object} TitleRule
+ * @property {(host: string) => boolean} match
+ * @property {string[]} genericTitles
+ * @property {RegExp} stripSuffix
+ * @property {boolean} [alwaysResolve]
+ * @property {Set<string>} [_skip]
+ * @property {(tab: WebTab) => Promise<string | null>} resolveTitle
+ */
+
 // =============================================================
 // core/titles.js — smart bookmark title resolution
 // =============================================================
@@ -10,6 +21,7 @@ const _GENERIC_SITES = [
   'Spotify','Netflix','Google','AWS','Azure','Cloudflare','GitLab','Bitbucket',
 ];
 
+/** @type {TitleRule[]} */
 const DOMAIN_RULES = [
   {
     match:         h => h === 'instagram.com' || h.endsWith('.instagram.com'),
@@ -19,7 +31,7 @@ const DOMAIN_RULES = [
     _skip:         new Set(['p', 'reel', 'explore', 'stories', 'direct', 'accounts']),
     async resolveTitle(tab) {
       const m = new URL(tab.url).pathname.replace(/\/$/, '').match(/^\/([^/?#]+)/);
-      return m && !this._skip.has(m[1]) ? `@${m[1]}` : null;
+      return m && !this._skip?.has(m[1]) ? `@${m[1]}` : null;
     },
   },
   {
@@ -75,6 +87,7 @@ const DOMAIN_RULES = [
   },
 ];
 
+/** @param {WebTab} tab */
 export async function smartTitle(tab) {
   const raw = (tab.title || '').trim();
   let host  = '';
@@ -93,6 +106,7 @@ export async function smartTitle(tab) {
   return stripped;
 }
 
+/** @param {WebTab[]} tabs */
 export async function resolveAllTitles(tabs) {
   return Promise.all(tabs.map(tab => smartTitle(tab)));
 }

@@ -1,3 +1,5 @@
+/** @import { Tab, ConfirmedPage, SearchChild } from './types.js' */
+
 const SEARCH_PATHS = new Map([
   ['google.com', '/search'],
   ['google.com.vn', '/search'],
@@ -6,22 +8,32 @@ const SEARCH_PATHS = new Map([
   ['duckduckgo.com', '/'],
 ]);
 
+/** @param {URL} url */
 function isSearchPage(url) {
   return (url.protocol === 'https:' || url.protocol === 'http:')
     && SEARCH_PATHS.get(url.hostname.replace(/^www\./, '')) === url.pathname
     && Boolean(url.searchParams.get('q')?.trim());
 }
 
+/**
+ * @param {Tab[]} tabs
+ * @param {ConfirmedPage[]} candidates
+ * @param {number} now
+ * @param {(hostname: string) => boolean} [includeHost]
+ */
 export function getSearchTabChildren(tabs, candidates, now, includeHost = () => true) {
   const parentIds = new Set(candidates.map(item => item.id));
+  /** @type {Map<number, Tab>} */
   const parents = new Map();
   for (const tab of tabs) {
-    if (parentIds.has(tab.id) && isSearchPage(new URL(tab.url))) parents.set(tab.id, tab);
+    if (tab.url && parentIds.has(tab.id) && isSearchPage(new URL(tab.url))) parents.set(tab.id, tab);
   }
 
+  /** @type {Map<number, SearchChild[]>} */
   const children = new Map();
   if (!parents.size) return children;
   for (const tab of tabs) {
+    if (tab.openerTabId === undefined || !tab.url) continue;
     const parent = parents.get(tab.openerTabId);
     if (!parent || tab.id === parent.id || !Number.isInteger(tab.id) || tab.id < 0
       || Boolean(tab.incognito) !== Boolean(parent.incognito)) continue;
@@ -31,15 +43,17 @@ export function getSearchTabChildren(tabs, candidates, now, includeHost = () => 
     if (!['http:', 'https:', 'ftp:'].includes(url.protocol)) continue;
     if (!includeHost(url.hostname)) continue;
     const accessed = tab.lastAccessed;
-    const lastAccessed = Number.isFinite(accessed) && accessed > 0 && accessed <= now ? accessed : null;
-    if (!children.has(parent.id)) children.set(parent.id, []);
-    children.get(parent.id).push({
+    const lastAccessed = accessed !== undefined && Number.isFinite(accessed) && accessed > 0 && accessed <= now ? accessed : null;
+    const list = children.get(parent.id) ?? [];
+    children.set(parent.id, list);
+    list.push({
       id: tab.id, title: tab.title || url.href, host: url.hostname, lastAccessed, active: Boolean(tab.active),
     });
   }
 
   for (const [id, list] of children) {
-    if (list.some(child => child.lastAccessed > parents.get(id).lastAccessed)) {
+    const parentAccess = parents.get(id)?.lastAccessed;
+    if (parentAccess !== undefined && list.some(child => (child.lastAccessed ?? 0) > parentAccess)) {
       list.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0) || a.id - b.id);
     } else {
       children.delete(id);

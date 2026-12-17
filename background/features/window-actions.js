@@ -3,6 +3,7 @@ import { mergeWindowsInto } from '../../application/tab-actions.js';
 import { registerCommands } from '../../platform/chrome/commands.js';
 import { withWindows } from '../operations.js';
 
+/** Reserve the affected windows before starting a merge or move. */
 export function registerWindowActions() {
   let merging = false;
   registerCommands({

@@ -1,7 +1,10 @@
+/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+
 // =============================================================
 // popup/panels/vault.js
 // =============================================================
 
+import { byId } from '../ui/elements.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { isDomainToken } from '../../core/urls.js';
 import { createFilterState } from '../../core/filters.js';
@@ -9,27 +12,30 @@ import { createDomainFilter } from '../ui/domain-filter.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { buildTabRow, reuseTabRow } from '../ui/tab-row.js';
 import { renderKeyedList } from '../ui/keyed-list.js';
-import { showToast } from '../ui/toast.js';
+import { errorMessage, showToast } from '../ui/toast.js';
 import { collectVaultTabs, formatVaultDate } from '../../application/save-vault.js';
 import { saveVault } from '../commands.js';
 
+/** @param {number} pct */
 function setProgress(pct) {
-  const fill = document.getElementById('progressFill');
+  const fill = byId('progressFill');
   if (!fill) return;
   const bar = fill.closest('.progress-bar');
   fill.style.width = pct + '%';
   bar?.classList.toggle('active', pct > 0);
 }
 
+/** @param {string} domain */
 function capitalizeDomain(domain) {
   return domain.replace(/^([a-z])/, c => c.toUpperCase());
 }
 
+/** @param {TabSnapshot} snapshot */
 export function init(snapshot) {
   const filterState = createFilterState();
 
   function updateFolderName() {
-    const inp = document.getElementById('folderName');
+    const inp = byId('folderName');
     const domains = filterState.filters.filter(isDomainToken);
     inp.value = domains.length === 1 && filterState.filters.length === 1
       ? capitalizeDomain(domains[0])
@@ -37,10 +43,10 @@ export function init(snapshot) {
   }
 
   function renderMatchList() {
-    const section = document.getElementById('vaultMatchSection');
-    const list = document.getElementById('vaultMatchList');
-    const badge = document.getElementById('vaultMatchBadge');
-    const onBadge = document.getElementById('vaultFilterBadge');
+    const section = byId('vaultMatchSection');
+    const list = byId('vaultMatchList');
+    const badge = byId('vaultMatchBadge');
+    const onBadge = byId('vaultFilterBadge');
 
     onBadge.style.display = filterState.hasFilters() ? '' : 'none';
 
@@ -50,11 +56,11 @@ export function init(snapshot) {
     if (!tabs) return;
     const matched = collectVaultTabs(tabs, {
       filterState,
-      skipPinned: document.getElementById('skipPinned').checked,
-      skipDupes: document.getElementById('skipDupes').checked,
+      skipPinned: byId('skipPinned').checked,
+      skipDupes: byId('skipDupes').checked,
     });
     section.style.display = '';
-    badge.textContent = matched.length;
+    badge.textContent = String(matched.length);
 
     if (!matched.length) {
       renderEmptyState(list, {
@@ -71,11 +77,11 @@ export function init(snapshot) {
   }
 
   async function save() {
-    const btn = document.getElementById('saveBtn');
-    const folderName = document.getElementById('folderName').value.trim() || formatVaultDate();
-    const skipDupes = document.getElementById('skipDupes').checked;
-    const closeTabs = document.getElementById('closeTabs').checked;
-    const skipPinned = document.getElementById('skipPinned').checked;
+    const btn = byId('saveBtn');
+    const folderName = byId('folderName').value.trim() || formatVaultDate();
+    const skipDupes = byId('skipDupes').checked;
+    const closeTabs = byId('closeTabs').checked;
+    const skipPinned = byId('skipPinned').checked;
 
     btn.disabled = true;
     btn.innerHTML = '<span>⏳</span> Saving…';
@@ -107,7 +113,7 @@ export function init(snapshot) {
       showToast(notes.join(' · '), result.saveFailed || result.closure?.failed ? 'info' : 'success');
       setTimeout(() => setProgress(0), 1500);
     } catch (err) {
-      showToast('Error: ' + err.message, 'error');
+      showToast('Error: ' + errorMessage(err), 'error');
       setProgress(0);
     } finally {
       btn.disabled = false;
@@ -115,19 +121,19 @@ export function init(snapshot) {
     }
   }
 
-  document.getElementById('folderName').value = formatVaultDate();
+  byId('folderName').value = formatVaultDate();
 
   createDomainFilter({
-    tagsEl: document.getElementById('vaultDomainTags'),
-    inputEl: document.getElementById('vaultDomainInput'),
-    addBtn: document.getElementById('vaultAddDomainBtn'),
+    tagsEl: byId('vaultDomainTags'),
+    inputEl: byId('vaultDomainInput'),
+    addBtn: byId('vaultAddDomainBtn'),
     filterState,
     onChange: () => { updateFolderName(); renderMatchList(); },
   });
 
-  document.getElementById('saveBtn').addEventListener('click', save);
-  for (const id of ['skipDupes', 'skipPinned']) {
-    document.getElementById(id).addEventListener('change', renderMatchList);
+  byId('saveBtn').addEventListener('click', save);
+  for (const id of /** @type {const} */ (['skipDupes', 'skipPinned'])) {
+    byId(id).addEventListener('change', renderMatchList);
   }
   return renderMatchList;
 }

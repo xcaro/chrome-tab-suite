@@ -1,3 +1,5 @@
+/** @import { Tab, ReviewedTab, TabTarget, FilterState } from '../core/types.js' */
+
 // =============================================================
 // application/dedupe-tabs.js
 // =============================================================
@@ -8,6 +10,10 @@ import { getTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
 import { TabsService } from '../platform/chrome/tabs.js';
 import { closeMatchingTabs } from './tab-actions.js';
 
+/**
+ * @param {Tab[]} allTabs
+ * @param {FilterState} filterState
+ */
 export function buildDuplicateModel(allTabs, filterState) {
   const duplicateGroups = getDuplicateGroups(allTabs);
   const groups = filterState.hasFilters()
@@ -16,6 +22,11 @@ export function buildDuplicateModel(allTabs, filterState) {
   return { allTabs, groups };
 }
 
+/**
+ * Close only copies selected by both the reviewed and the live duplicate plans.
+ * @param {ReviewedTab[][]} groups
+ * @param {{ keepNewest: boolean }} options
+ */
 export async function closeDuplicateGroups(groups, { keepNewest }) {
   const selected = groups.flat();
   if (!selected.length) return { closed: 0, skipped: 0, failed: 0 };
@@ -34,6 +45,7 @@ export async function closeDuplicateGroups(groups, { keepNewest }) {
   return result;
 }
 
+/** @param {TabTarget[]} tabs */
 export function closeEntireDuplicateGroup(tabs) {
   return closeMatchingTabs(tabs);
 }

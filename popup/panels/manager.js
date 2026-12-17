@@ -1,9 +1,14 @@
+/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+/** @import { ManagerView } from '../../platform/chrome/storage.js' */
+/** @import { FilterState, Tab, Edge } from '../../core/types.js' */
+
+import { byId } from '../ui/elements.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '../commands.js';
 import { createManagerState } from '../state/manager.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { showActionResult } from '../ui/action-result.js';
-import { showToast } from '../ui/toast.js';
+import { errorMessage, showToast } from '../ui/toast.js';
 import { bindBulkAction } from '../ui/buttons.js';
 import { initMergeDialog } from '../ui/merge-dialog.js';
 import { initTabSort } from '../ui/tab-sort.js';
@@ -11,14 +16,20 @@ import { initBranchDialog } from '../ui/branch-dialog.js';
 import { initWindowFilter } from '../ui/window-filter.js';
 import { initManagerList } from '../ui/manager-list.js';
 
+/**
+ * @param {FilterState} filterState
+ * @param {TabSnapshot} snapshot
+ * @param {() => ManagerView} [getView]
+ */
 export function init(filterState, snapshot, getView = () => 'list') {
-  const hostToggle = document.getElementById('closerHostOnlyToggle');
-  const blankToggle = document.getElementById('closerBlankOnlyToggle');
+  const hostToggle = byId('closerHostOnlyToggle');
+  const blankToggle = byId('closerBlankOnlyToggle');
   const manager = createManagerState(filterState);
+  /** @type {Tab[] | null} */
   let pendingMove = null;
-  const moveDialog = document.getElementById('moveWindowConfirm');
-  const btnAll = document.getElementById('btnCloserCloseAll');
-  const btnNewWindow = document.getElementById('btnNewWindow');
+  const moveDialog = byId('moveWindowConfirm');
+  const btnAll = byId('btnCloserCloseAll');
+  const btnNewWindow = byId('btnNewWindow');
   const renderMerge = initMergeDialog(snapshot);
   const renderTabSort = initTabSort(snapshot);
   const renderWindowFilter = initWindowFilter(manager, render);
@@ -31,6 +42,10 @@ export function init(filterState, snapshot, getView = () => 'list') {
     requestMove, arrangeAtEdge,
   });
 
+  /**
+   * @param {Tab[]} tabs
+   * @param {{ windows?: Set<number>, removeRow?: () => void }} [options]
+   */
   async function closeTabs(tabs, { windows, removeRow } = {}) {
     try {
       const result = await closeManagerTabs(tabs, windows);
@@ -38,10 +53,15 @@ export function init(filterState, snapshot, getView = () => 'list') {
       showActionResult(result);
       await snapshot.refresh();
     } catch (err) {
-      showToast('Could not close tabs: ' + err.message, 'error');
+      showToast('Could not close tabs: ' + errorMessage(err), 'error');
     }
   }
 
+  /**
+   * @param {Tab[]} targets
+   * @param {number} windowId
+   * @param {Edge} edge
+   */
   async function arrangeAtEdge(targets, windowId, edge) {
     if (manager.arrangingWindows.has(windowId)) return;
     manager.arrangingWindows.add(windowId);
@@ -49,7 +69,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
       render();
       showActionResult(await moveTabsToWindowEdge(targets, windowId, edge));
     } catch (err) {
-      showToast('Could not arrange tabs: ' + err.message, 'error');
+      showToast('Could not arrange tabs: ' + errorMessage(err), 'error');
     } finally {
       manager.arrangingWindows.delete(windowId);
       await snapshot.refresh();
@@ -74,12 +94,16 @@ export function init(filterState, snapshot, getView = () => 'list') {
     renderList(model);
   }
 
+  /**
+   * @param {Tab[]} tabs
+   * @param {string} [root]
+   */
   function requestMove(tabs, root) {
     if (pendingMove || !tabs.length) return;
     pendingMove = tabs;
     const count = `${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`;
     const selection = root ? `${count} from ${root}` : `${count} matching your filter`;
-    document.getElementById('moveWindowNote').textContent = `${selection} will move. This cannot be undone.`;
+    byId('moveWindowNote').textContent = `${selection} will move. This cannot be undone.`;
     moveDialog.returnValue = 'cancel';
     moveDialog.showModal();
   }
@@ -90,19 +114,19 @@ export function init(filterState, snapshot, getView = () => 'list') {
       showActionResult(await moveTabsToNewWindow(pendingMove));
       await snapshot.refresh();
     } catch (err) {
-      showToast('Could not move tabs: ' + err.message, 'error');
+      showToast('Could not move tabs: ' + errorMessage(err), 'error');
     } finally {
       pendingMove = null;
     }
   });
 
-  const hint  = document.getElementById('closerFilterHint');
-  const badge = document.getElementById('closerFilterBadge');
+  const hint  = byId('closerFilterHint');
+  const badge = byId('closerFilterBadge');
 
   const domainFilter = createDomainFilter({
-    tagsEl: document.getElementById('closerDomainTags'),
-    inputEl: document.getElementById('closerDomainInput'),
-    addBtn: document.getElementById('closerAddDomainBtn'),
+    tagsEl: byId('closerDomainTags'),
+    inputEl: byId('closerDomainInput'),
+    addBtn: byId('closerAddDomainBtn'),
     filterState,
     onChange: () => {
       syncFilter();

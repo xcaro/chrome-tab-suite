@@ -31,6 +31,7 @@ async function updateBadge() {
 // once more after a 300ms quiet period following the last event.
 // This keeps the badge responsive for single tab changes while still
 // coalescing rapid bulk close/open sequences (e.g. "Close all").
+/** @type {number | null} */
 let _timer    = null;
 let _pending  = false;
 
@@ -42,7 +43,7 @@ function scheduleUpdate() {
     // Mark that another event arrived while the cooldown is running
     _pending = true;
   }
-  clearTimeout(_timer);
+  if (_timer !== null) clearTimeout(_timer);
   _timer = setTimeout(() => {
     _timer = null;
     if (_pending) {
@@ -52,6 +53,10 @@ function scheduleUpdate() {
   }, 300);
 }
 
+/**
+ * @param {number} _tabId
+ * @param {chrome.tabs.OnUpdatedInfo} changeInfo
+ */
 function onUpdated(_tabId, changeInfo) {
   if (changeInfo.status === 'complete' || changeInfo.url) scheduleUpdate();
 }

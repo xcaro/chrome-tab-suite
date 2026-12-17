@@ -1,7 +1,15 @@
+/** @import { Tab, TabTarget, Edge } from './types.js' */
+
+/** @param {Pick<Tab, "url" | "pendingUrl">} tab */
 export function hasPendingNavigation(tab) {
   return Boolean(tab.pendingUrl && tab.pendingUrl !== tab.url);
 }
 
+/**
+ * @param {TabTarget[]} targets
+ * @param {Tab[]} windowTabs
+ * @param {Edge} edge
+ */
 export function planTabEdgeMove(targets, windowTabs, edge) {
   if (edge !== 'left' && edge !== 'right') throw new Error('Unknown window edge');
   const expected = new Map(targets.map(tab => [tab.id, tab]));
@@ -22,6 +30,12 @@ export function planTabEdgeMove(targets, windowTabs, edge) {
   };
 }
 
+/**
+ * Revalidate reviewed identities before applying the caller’s live protection rules.
+ * @param {TabTarget[]} targets
+ * @param {Tab[]} liveTabs
+ * @param {(tab: Tab) => boolean} [protect]
+ */
 export function planTabClosures(targets, liveTabs, protect = () => false) {
   const uniqueTargets = new Map(targets.map(tab => [tab.id, tab]));
   const current = new Map(liveTabs.map(tab => [tab.id, tab]));

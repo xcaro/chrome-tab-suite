@@ -1,3 +1,10 @@
+/** @import { FilterState } from '../../core/types.js' */
+/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+/** @import { NodeState } from '../ui/keyed-list.js' */
+/** @import { Recommendation } from '../../application/recommend-tabs.js' */
+/** @import { ReviewRequest, ReviewResult } from '../../platform/chrome/command-types.js' */
+
+import { byId } from '../ui/elements.js';
 import { matchesRecommendation } from '../../core/recommendations.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { scanRecommendations } from '../../application/recommend-tabs.js';
@@ -9,6 +16,7 @@ import { renderEmptyState } from '../ui/empty-state.js';
 import { buildRecommendationRow } from '../ui/recommendation-row.js';
 import { showToast } from '../ui/toast.js';
 
+/** @param {number} id */
 async function jumpToTab(id) {
   try {
     await TabsService.focus(id);
@@ -17,6 +25,7 @@ async function jumpToTab(id) {
   }
 }
 
+/** @param {ReviewResult} result */
 function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed, revalidationFailed }) {
   const closeResult = `Closed ${closed} · Skipped ${skipped} after revalidation · Failed to close ${failed}`;
   if (saved === undefined) return closeResult;
@@ -25,32 +34,41 @@ function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed,
   return `${saveResult}. ${closeResult}.${revalidationFailed ? ' Could not refresh tabs after saving.' : ''}`;
 }
 
+/**
+ * @param {FilterState} filterState
+ * @param {TabSnapshot} snapshot
+ */
 export function init(filterState, snapshot) {
-  const list = document.getElementById('recommendationsList');
-  const exclusionNotice = document.getElementById('recommendationsExclusionNotice');
-  const hiddenCountLabel = document.getElementById('recommendationsHiddenCount');
-  const refresh = document.getElementById('recommendationsRefresh');
-  const close = document.getElementById('recommendationsClose');
-  const save = document.getElementById('recommendationsSave');
-  const count = document.getElementById('recommendationsSelection');
-  const status = document.getElementById('recommendationsResult');
-  const dialog = document.getElementById('recommendationsConfirm');
-  const confirmTitle = document.getElementById('recommendationsConfirmTitle');
-  const confirmNote = document.getElementById('recommendationsConfirmNote');
-  const confirmAction = document.getElementById('recommendationsConfirmAction');
+  const list = byId('recommendationsList');
+  const exclusionNotice = byId('recommendationsExclusionNotice');
+  const hiddenCountLabel = byId('recommendationsHiddenCount');
+  const refresh = byId('recommendationsRefresh');
+  const close = byId('recommendationsClose');
+  const save = byId('recommendationsSave');
+  const count = byId('recommendationsSelection');
+  const status = byId('recommendationsResult');
+  const dialog = byId('recommendationsConfirm');
+  const confirmTitle = byId('recommendationsConfirmTitle');
+  const confirmNote = byId('recommendationsConfirmNote');
+  const confirmAction = byId('recommendationsConfirmAction');
 
+  /** @type {Map<number, Recommendation>} */
   const selected = new Map();
+  /** @type {Map<number, HTMLInputElement>} */
   const checkboxes = new Map();
+  /** @type {Set<string>} */
   const expandedTiers = new Set();
+  /** @type {(ReviewRequest & { singleTab: boolean }) | null} */
   let pending = null;
   let working = false;
   let scanVersion = 0;
+  /** @type {string | null} */
   let rendered = null;
 
   const domainFilter = createDomainFilter({
-    tagsEl: document.getElementById('recommendationsDomainTags'),
-    inputEl: document.getElementById('recommendationsDomainInput'),
-    addBtn: document.getElementById('recommendationsAddDomainBtn'),
+    tagsEl: byId('recommendationsDomainTags'),
+    inputEl: byId('recommendationsDomainInput'),
+    addBtn: byId('recommendationsAddDomainBtn'),
     filterState,
     onChange: render,
   });
@@ -62,27 +80,36 @@ export function init(filterState, snapshot) {
     list.inert = working;
   }
 
+  /**
+   * @param {Recommendation[]} next
+   * @param {string} emptyTitle
+   */
   function showCandidates(next, emptyTitle) {
     const visible = new Map(next.map(item => [item.id, item]));
     for (const [id, item] of selected) {
-      if (!visible.has(id) || !matchesRecommendation(visible.get(id), item)) selected.delete(id);
+      const candidate = visible.get(id);
+      if (!candidate || !matchesRecommendation(candidate, item)) selected.delete(id);
     }
 
-    const badge = document.getElementById('recommendationsBadge');
-    badge.textContent = next.length;
+    const badge = byId('recommendationsBadge');
+    badge.textContent = String(next.length);
     badge.style.display = next.length ? '' : 'none';
     checkboxes.clear();
     if (!next.length) {
       renderEmptyState(list, { title: emptyTitle });
     } else {
       const expandedParents = new Set([...list.querySelectorAll('.recommendation-children[open]')]
-        .map(details => Number(details.dataset.parentId)));
+        .map(details => Number(/** @type {HTMLDetailsElement} */ (details).dataset.parentId)));
+      /** @type {Map<string, Recommendation[]>} */
       const tiers = new Map();
       for (const item of next) {
-        if (!tiers.has(item.tier)) tiers.set(item.tier, []);
-        tiers.get(item.tier).push(item);
+        const tier = tiers.get(item.tier);
+        if (tier) tier.push(item);
+        else tiers.set(item.tier, [item]);
       }
-      renderKeyedList(list, [...tiers], ([tier]) => tier, ([tier, items], state) => {
+      renderKeyedList(list, [...tiers], ([tier]) => tier, ([tier, items], record) => {
+        /** @type {NodeState & { marker?: HTMLElement }} */
+        const state = record;
         if (!state.marker) {
           state.marker = document.createElement('span');
           state.marker.className = 'recommendation-marker';
@@ -98,7 +125,7 @@ export function init(filterState, snapshot) {
             if (expanded) expandedTiers.add(tier);
             else expandedTiers.delete(tier);
           },
-          renderTabRow: (item, _options, rowState) => {
+          renderItem: (item, rowState) => {
             const row = memoizeNode(rowState, [JSON.stringify(item)], () => {
               const built = buildRecommendationRow(item, selected.has(item.id), {
                 onFocus: jumpToTab,
@@ -113,12 +140,13 @@ export function init(filterState, snapshot) {
               rowState.checkbox = built.checkbox;
               return built.row;
             });
+            if (!rowState.checkbox) throw new Error('Missing recommendation checkbox');
             rowState.checkbox.checked = selected.has(item.id);
             checkboxes.set(item.id, rowState.checkbox);
             return row;
           },
         }, state);
-        group.dataset.priority = items[0].priority;
+        group.dataset.priority = String(items[0].priority);
         return group;
       });
     }
@@ -147,6 +175,7 @@ export function init(filterState, snapshot) {
     }
   }
 
+  /** @param {{ saveFirst?: boolean, tab?: Recommendation | null }} [options] */
   function requestConfirmation({ saveFirst = false, tab = null } = {}) {
     if (pending || working || (!tab && !selected.size)) return;
     const targets = tab ? [tab] : [...selected.values()];
@@ -200,9 +229,9 @@ export function init(filterState, snapshot) {
   });
 
   refresh.addEventListener('click', () => snapshot.refresh());
-  document.getElementById('manageRecommendationExclusions').addEventListener('click', () => {
-    document.querySelector('button[data-panel="settings"]').click();
-    document.getElementById('excludedDomainsInput').focus();
+  byId('manageRecommendationExclusions').addEventListener('click', () => {
+    /** @type {HTMLButtonElement} */ (document.querySelector('button[data-panel="settings"]')).click();
+    byId('excludedDomainsInput').focus();
   });
   close.addEventListener('click', () => requestConfirmation());
   save.addEventListener('click', () => requestConfirmation({ saveFirst: true }));

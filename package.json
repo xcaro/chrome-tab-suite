@@ -5,9 +5,14 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
+    "typecheck": "tsc --project tsconfig.json",
     "test:coverage": "node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"application/*.js\" --test-coverage-include=\"background/**/*.js\" --test-coverage-include=\"core/*.js\" --test-coverage-include=\"platform/**/*.js\" --test-coverage-include=\"popup/**/*.js\"",
     "test:chrome": "node scripts/chrome-smoke.cjs --check-close",
     "benchmark": "node scripts/benchmark.js",
     "benchmark:chrome": "node scripts/chrome-smoke.cjs --benchmark"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.3.10",
+    "typescript": "6.0.3"
   }
 }

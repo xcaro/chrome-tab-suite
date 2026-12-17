@@ -7,6 +7,7 @@ import { createFilterState } from '../../core/filters.js';
 import { registerCommands } from '../../platform/chrome/commands.js';
 import { queueDedup } from '../operations.js';
 
+/** Rebuild filter state from the request and run confirmed tab operations in the worker. */
 export function registerTabActions() {
   registerCommands({
     'save-vault': ({ filters, folderName, skipDupes, skipPinned, closeTabs }, onProgress) => {

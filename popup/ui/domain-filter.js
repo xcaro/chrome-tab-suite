@@ -1,9 +1,16 @@
+/** @import { FilterState } from '../../core/types.js' */
+
 // =============================================================
 // popup/ui/domain-filter.js
 // =============================================================
 
 import { isDomainToken } from '../../core/urls.js';
 
+/**
+ * @param {string} value
+ * @param {string} removeLabel
+ * @param {() => void} onRemove
+ */
 export function buildDomainTag(value, removeLabel, onRemove) {
   const isText = !isDomainToken(value);
   const tag = document.createElement('div');
@@ -20,7 +27,16 @@ export function buildDomainTag(value, removeLabel, onRemove) {
   return tag;
 }
 
+/**
+ * @param {object} options
+ * @param {HTMLElement} options.tagsEl
+ * @param {HTMLInputElement} options.inputEl
+ * @param {HTMLButtonElement} options.addBtn
+ * @param {FilterState} options.filterState
+ * @param {() => void} [options.onChange]
+ */
 export function createDomainFilter({ tagsEl, inputEl, addBtn, filterState, onChange }) {
+  /** @type {string | undefined} */
   let renderedFilters;
 
   function renderTags() {
@@ -41,6 +57,7 @@ export function createDomainFilter({ tagsEl, inputEl, addBtn, filterState, onCha
     tagsEl.replaceChildren(tags);
   }
 
+  /** @param {string} raw */
   function add(raw) {
     filterState.add(raw);
     renderTags();

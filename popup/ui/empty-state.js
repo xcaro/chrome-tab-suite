@@ -2,7 +2,8 @@
 // popup/ui/empty-state.js
 // =============================================================
 
-export function buildEmptyState({ icon = '✓', title, subtitle, titleColor = '' }) {
+/** @param {{ icon?: string, title: string, subtitle?: string, titleColor?: string }} options */
+export function buildEmptyState({ icon = '✓', title, subtitle = '', titleColor = '' }) {
   const root = document.createElement('div');
   root.className = 'empty-state';
 
@@ -22,6 +23,10 @@ export function buildEmptyState({ icon = '✓', title, subtitle, titleColor = ''
   return root;
 }
 
+/**
+ * @param {HTMLElement} container
+ * @param {Parameters<typeof buildEmptyState>[0]} options
+ */
 export function renderEmptyState(container, options) {
   container.replaceChildren(buildEmptyState(options));
 }

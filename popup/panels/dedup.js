@@ -1,7 +1,12 @@
+/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+/** @import { NodeState } from '../ui/keyed-list.js' */
+/** @import { Tab, WindowNames } from '../../core/types.js' */
+
 // =============================================================
 // popup/panels/dedup.js
 // =============================================================
 
+import { byId } from '../ui/elements.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { closeMatchingTabs } from '../../application/tab-actions.js';
 import { duplicateKey } from '../../core/duplicates.js';
@@ -14,14 +19,17 @@ import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderKeyedList } from '../ui/keyed-list.js';
 import { renderEmptyState } from '../ui/empty-state.js';
 import { showActionResult } from '../ui/action-result.js';
-import { showToast } from '../ui/toast.js';
+import { errorMessage, showToast } from '../ui/toast.js';
 import { buildDuplicateModel } from '../../application/dedupe-tabs.js';
 import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../commands.js';
 
+/** @param {TabSnapshot} snapshot */
 export function init(snapshot) {
   const filterState = createFilterState();
+  /** @type {Set<string | null>} */
   const expandedGroups = new Set();
   let keepNewest = true;
+  /** @type {Tab[][]} */
   let visibleGroups = [];
 
   function render() {
@@ -29,8 +37,8 @@ export function init(snapshot) {
     if (!allTabs) return;
     const { groups } = buildDuplicateModel(allTabs, filterState);
     visibleGroups = groups;
-    const list = document.getElementById('dupList');
-    const badge = document.getElementById('dupBadge');
+    const list = byId('dupList');
+    const badge = byId('dupBadge');
     enableClose(groups.length > 0);
     const { windowNames } = buildWindowContext(allTabs);
 
@@ -42,11 +50,16 @@ export function init(snapshot) {
     }
 
     badge.style.display = '';
-    badge.textContent = groups.length;
+    badge.textContent = String(groups.length);
     renderKeyedList(list, groups, tabs => duplicateKey(tabs[0]),
       (tabs, state) => buildDuplicateGroup(tabs, windowNames, state));
   }
 
+  /**
+   * @param {Tab[]} tabs
+   * @param {WindowNames} windowNames
+   * @param {NodeState & { key: string | null }} state
+   */
   function buildDuplicateGroup(tabs, windowNames, state) {
     const key = state.key;
     return buildExpandableGroup({
@@ -64,12 +77,12 @@ export function init(snapshot) {
         label: '✕',
         className: 'close-tab-btn',
         title: 'Close all tabs in this duplicate group',
-        onClick: ({ event }) => withButtonLock(event.currentTarget, async () => {
+        onClick: ({ event }) => withButtonLock(/** @type {HTMLButtonElement} */ (event.currentTarget), async () => {
           try {
             showActionResult(await closeEntireDuplicateGroup(tabs));
             await snapshot.refresh();
           } catch (err) {
-            showToast('Could not close the duplicate group: ' + err.message, 'error');
+            showToast('Could not close the duplicate group: ' + errorMessage(err), 'error');
           }
         }),
       }],
@@ -92,18 +105,20 @@ export function init(snapshot) {
       showActionResult(await closeDuplicateGroups(visibleGroups, { keepNewest }));
       await snapshot.refresh();
     } catch (err) {
-      showToast('Could not close duplicate tabs: ' + err.message, 'error');
+      showToast('Could not close duplicate tabs: ' + errorMessage(err), 'error');
     }
   }
 
+  /** @param {boolean} newest */
   function applyKeepUI(newest) {
     keepNewest = newest;
-    const label = document.getElementById('keepModeLabel');
+    const label = byId('keepModeLabel');
     if (!label) return;
     label.textContent = newest ? 'Newest' : 'Oldest';
     label.style.color = newest ? 'var(--accent)' : 'var(--warn)';
   }
 
+  /** @param {boolean} newest */
   async function setKeepUI(newest) {
     applyKeepUI(newest);
     await StorageService.setEnabled('keepNewest', newest);
@@ -111,32 +126,32 @@ export function init(snapshot) {
 
   async function loadKeepMode() {
     const newest = await StorageService.isEnabled('keepNewest', true);
-    const keepToggle = document.getElementById('keepModeToggle');
+    const keepToggle = byId('keepModeToggle');
     if (keepToggle) keepToggle.checked = newest;
     applyKeepUI(newest);
   }
 
   createDomainFilter({
-    tagsEl: document.getElementById('dedupDomainTags'),
-    inputEl: document.getElementById('dedupDomainInput'),
-    addBtn: document.getElementById('dedupAddDomainBtn'),
+    tagsEl: byId('dedupDomainTags'),
+    inputEl: byId('dedupDomainInput'),
+    addBtn: byId('dedupAddDomainBtn'),
     filterState,
     onChange: () => {
-      document.getElementById('dedupFilterHint').style.display = filterState.hasFilters() ? '' : 'none';
-      document.getElementById('dedupFilterBadge').style.display = filterState.hasFilters() ? '' : 'none';
+      byId('dedupFilterHint').style.display = filterState.hasFilters() ? '' : 'none';
+      byId('dedupFilterBadge').style.display = filterState.hasFilters() ? '' : 'none';
       render();
     },
   });
 
-  const enableClose = bindBulkAction(document.getElementById('btnDedupeClose'), closeAll);
+  const enableClose = bindBulkAction(byId('btnDedupeClose'), closeAll);
 
-  document.getElementById('btnDedupeScan').addEventListener('click', () => {
-    const btn = document.getElementById('btnDedupeScan');
+  byId('btnDedupeScan').addEventListener('click', () => {
+    const btn = byId('btnDedupeScan');
     btn.textContent = '↻ Scanning...';
     snapshot.refresh().finally(() => { btn.textContent = '↻ Rescan'; });
   });
 
-  const keepToggle = document.getElementById('keepModeToggle');
+  const keepToggle = byId('keepModeToggle');
   if (keepToggle) {
     keepToggle.addEventListener('change', () => setKeepUI(keepToggle.checked));
   }

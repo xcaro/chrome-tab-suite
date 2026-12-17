@@ -1,3 +1,18 @@
+/** @import { ManagerModel } from '../state/manager.js' */
+/** @import { Tab } from '../../core/types.js' */
+/** @import { TreeRow } from '../../core/tab-tree.js' */
+/** @import { NodeState } from './keyed-list.js' */
+/**
+ * @typedef {object} TreeOptions
+ * @property {boolean} filtered
+ * @property {Set<number>} collapsed
+ * @property {Set<number>} expandedWindows
+ * @property {HTMLElement} treeWindowActions
+ * @property {(tab: Tab, state: NodeState, extra?: unknown[]) => HTMLElement} renderRow
+ * @property {(tabs: Tab[]) => void} onBranch
+ */
+/** @typedef {{ block?: HTMLElement, rows?: TreeRow[], options?: TreeOptions }} TreeView */
+
 import { buildTabTree } from '../../core/tab-tree.js';
 import { windowHueForId } from '../../core/windows.js';
 import { buildExpandableGroup } from './expandable-group.js';
@@ -5,6 +20,7 @@ import { renderKeyedList } from './keyed-list.js';
 import { reuseTabRow } from './tab-row.js';
 import { formatTabCount } from './stats.js';
 
+/** @param {Tab} tab */
 function contextRow(tab) {
   const row = document.createElement('div');
   row.className = 'tree-context';
@@ -12,6 +28,13 @@ function contextRow(tab) {
   return row;
 }
 
+/**
+ * @param {HTMLElement} row
+ * @param {TreeRow} item
+ * @param {Set<number>} collapsed
+ * @param {(collapsed: boolean) => void} onToggle
+ * @param {() => void} onBranch
+ */
 function addBranchControls(row, { tab, size }, collapsed, onToggle, onBranch) {
   const toggle = document.createElement('button');
   toggle.type = 'button';
@@ -50,17 +73,22 @@ function addBranchControls(row, { tab, size }, collapsed, onToggle, onBranch) {
     onBranch();
   });
   row.prepend(toggle);
-  row.querySelector('.focus-btn').before(count, actions);
+  row.querySelector('.focus-btn')?.before(count, actions);
 }
 
+/**
+ * @param {TreeRow[]} rows
+ * @param {TreeOptions} options
+ * @param {TreeView} view
+ */
 function renderWindow(rows, options, view) {
   const { filtered, collapsed, renderRow } = options;
   const block = view.block ??= document.createElement('div');
   block.className = 'window-block tab-tree';
-  view.rows = rows;
-  view.options = options;
+  const current = Object.assign(view, { rows, options });
 
   const visible = [];
+  /** @type {boolean[]} */
   const levels = [];
   for (let index = 0; index < rows.length; index++) {
     const { tab, depth, size } = rows[index];
@@ -72,7 +100,9 @@ function renderWindow(rows, options, view) {
     if (!filtered && collapsed.has(tab.id)) index += size - 1;
   }
 
-  renderKeyedList(block, visible, item => item.tab.id, (item, state) => {
+  renderKeyedList(block, visible, item => item.tab.id, (item, record) => {
+    /** @type {NodeState & { index?: number }} */
+    const state = record;
     const { tab, index, guides, contextOnly, size } = item;
     const branch = !filtered && size > 1;
     const extra = [contextOnly, branch ? size : 0, ...guides];
@@ -82,27 +112,35 @@ function renderWindow(rows, options, view) {
       : renderRow(tab, state, extra);
     state.index = index;
     if (previous === row) return row;
-    row.style.setProperty('--tree-depth', guides.length);
+    row.style.setProperty('--tree-depth', String(guides.length));
     if (guides.length) row.classList.add('tree-child');
     guides.forEach((continues, level) => {
       if (!continues) return;
       const line = document.createElement('span');
       line.className = 'tree-guide';
-      line.style.setProperty('--level', level + 1);
+      line.style.setProperty('--level', String(level + 1));
       row.append(line);
     });
     if (branch) {
       // The parent can survive a reorder or a change to a descendant. Resolve
       // the branch from the latest preorder, not the rows at creation time.
       addBranchControls(row, item, collapsed,
-        () => renderWindow(view.rows, view.options, view),
-        () => view.options.onBranch(view.rows.slice(state.index, state.index + size).map(item => item.tab)));
+        () => renderWindow(current.rows, current.options, view),
+        () => {
+          const start = state.index ?? index;
+          current.options.onBranch(current.rows.slice(start, start + size).map(item => item.tab));
+        });
     }
     return row;
   });
   return block;
 }
 
+/**
+ * @param {HTMLElement} list
+ * @param {ManagerModel} model
+ * @param {TreeOptions} options
+ */
 export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, options) {
   const { windowNames, windowTabCounts } = windowContext;
   const { expandedWindows, treeWindowActions, filtered } = options;
@@ -123,8 +161,12 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
     if (toggle) toggle.textContent = anyExpanded() ? 'Collapse all' : 'Expand all';
   }
 
+  /**
+   * @param {number} windowId
+   * @param {NodeState & { icon?: HTMLElement }} state
+   */
   function buildWindowGroup(windowId, state) {
-    const rows = tree.get(windowId);
+    const rows = tree.get(windowId) ?? [];
     const tabs = rows.filter(row => !row.contextOnly).map(row => row.tab);
     if (!state.icon) {
       state.icon = document.createElement('span');
@@ -133,10 +175,10 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
     }
     const group = buildExpandableGroup({
       classPrefix: 'manager',
-      title: windowNames.get(windowId).replace('WINDOW', 'Window'),
+      title: (windowNames.get(windowId) ?? 'W?').replace('WINDOW', 'Window'),
       headerIcon: state.icon,
       tabs,
-      countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId)),
+      countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId) ?? tabs.length),
       // Expose all matches while filtering without altering the saved expansion.
       collapsible: !filtered,
       initiallyExpanded: expandedWindows.has(windowId),
@@ -145,13 +187,13 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
         if (expanded) expandedWindows.add(windowId);
         else {
           expandedWindows.delete(windowId);
-          group.querySelector('.manager-header').scrollIntoView({ block: 'nearest' });
+          group.querySelector('.manager-header')?.scrollIntoView({ block: 'nearest' });
         }
         updateToggleAll();
       },
     }, state);
     group.classList.add('tree-window');
-    group.style.setProperty('--w-hue', windowHueForId(windowNames, windowId));
+    group.style.setProperty('--w-hue', String(windowHueForId(windowNames, windowId)));
     return group;
   }
 
@@ -160,7 +202,8 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
   }
 
   if (!filtered && windows.length > 1) {
-    const toggleAll = treeWindowActions.firstElementChild ?? document.createElement('button');
+    const toggleAll = /** @type {HTMLButtonElement | null} */ (treeWindowActions.firstElementChild)
+      ?? document.createElement('button');
     toggleAll.type = 'button';
     toggleAll.className = 'merge-link';
     toggleAll.onclick = () => {

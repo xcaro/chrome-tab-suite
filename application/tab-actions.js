@@ -1,6 +1,15 @@
+/** @import { MergeRequest } from '../platform/chrome/command-types.js' */
+/** @import { Tab, TabTarget, CloseResult, MoveResult } from '../core/types.js' */
+
 import { hasPendingNavigation, planTabClosures } from '../core/tab-actions.js';
 import { TabsService } from '../platform/chrome/tabs.js';
 
+/**
+ * Apply live protection rules, then count each removal independently.
+ * @param {TabTarget[]} targets
+ * @param {{ liveTabs?: Tab[], protect?: (tab: Tab) => boolean }} [options]
+ * @returns {Promise<CloseResult>}
+ */
 export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
   if (!targets.length) return { closed: 0, skipped: 0, failed: 0 };
 
@@ -10,6 +19,13 @@ export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
   return { closed, skipped, failed: ids.length - closed };
 }
 
+/**
+ * Append tabs in order, rechecking each source window and accumulating the result in place.
+ * @param {Tab[]} tabs
+ * @param {number} targetWindowId
+ * @param {MoveResult} result
+ * @param {{ matchUrl?: boolean }} [options]
+ */
 export async function appendTabs(tabs, targetWindowId, result, { matchUrl = false } = {}) {
   for (const tab of tabs) {
     // An earlier move may have yielded long enough for this tab to leave its source.
@@ -34,10 +50,12 @@ export async function appendTabs(tabs, targetWindowId, result, { matchUrl = fals
   }
 }
 
+/** @param {MergeRequest} request */
 export async function mergeWindowsInto({ sources, targetWindowId }) {
   const tabs = await TabsService.all();
   const target = tabs.find(tab => tab.windowId === targetWindowId);
   if (!target) throw new Error('The destination window has closed.');
+  /** @type {Map<number, number>} */
   const expected = new Map();
   for (const source of sources) {
     if (source.id === targetWindowId) continue;

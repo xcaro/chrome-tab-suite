@@ -1,3 +1,8 @@
+/** @import { Tab } from '../../core/types.js' */
+/** @import { NodeState } from './keyed-list.js' */
+/** @import { RowOptions } from './list-types.js' */
+/** @typedef {{ classPrefix?: string }} FaviconOptions */
+
 // =============================================================
 // popup/ui/tab-row.js
 // =============================================================
@@ -8,6 +13,12 @@ import { memoizeNode } from './keyed-list.js';
 
 // The position is only displayed for blank tabs. Other rows can move without
 // replacing the buttons that focus or close this page.
+/**
+ * @param {NodeState} state
+ * @param {Tab} tab
+ * @param {() => HTMLElement} create
+ * @param {unknown[]} [extra]
+ */
 export function reuseTabRow(state, tab, create, extra = []) {
   return memoizeNode(state, [
     tab.id, tab.windowId, tab.url, tab.title, tab.active, tab.incognito, tab.favIconUrl,
@@ -15,6 +26,10 @@ export function reuseTabRow(state, tab, create, extra = []) {
   ], create);
 }
 
+/**
+ * @param {string | null | undefined} favIconUrl
+ * @param {FaviconOptions} [options]
+ */
 function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   const fallback = () => {
     const el = document.createElement('span');
@@ -25,6 +40,10 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
 
   if (!favIconUrl) return fallback();
 
+  /**
+   * @param {string} src
+   * @param {() => HTMLElement} onError
+   */
   const makeImg = (src, onError) => {
     const img = document.createElement('img');
     img.className = `${classPrefix}-favicon`;
@@ -45,6 +64,11 @@ export function buildBookmarkRibbon(label = 'This URL is bookmarked') {
   return ribbon;
 }
 
+/**
+ * @param {{ active: boolean }} tab
+ * @param {HTMLElement} row
+ * @param {HTMLElement} subtitle
+ */
 export function markActiveTab(tab, row, subtitle) {
   if (!tab.active) return;
   row.classList.add('active-tab');
@@ -55,12 +79,16 @@ export function markActiveTab(tab, row, subtitle) {
   subtitle.prepend(label, ' ');
 }
 
+/**
+ * @param {Tab} tab
+ * @param {RowOptions} [options]
+ */
 export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset' } = {}) {
   const row = document.createElement('div');
   row.className = `${classPrefix}-tab-row`;
 
   let title = tab.title;
-  let subtitle = tab.url;
+  let subtitle = tab.url ?? '';
   if (isBlankTab(tab)) {
     const loading = hasPendingNavigation(tab);
     title = title?.trim() || (loading ? 'Loading…' : 'New Tab');
@@ -104,6 +132,10 @@ export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset'
   return row;
 }
 
+/**
+ * @param {string | null | undefined} favIconUrl
+ * @param {FaviconOptions} [options]
+ */
 export function buildFavicon(favIconUrl, options) {
   return makeFavicon(favIconUrl, options);
 }

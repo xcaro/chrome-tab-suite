@@ -1,3 +1,14 @@
+/** @import { Tab, TabTarget, FilterState, Edge } from '../core/types.js' */
+/** @typedef {Map<string, Tab[]>} DomainGroups */
+/**
+ * @typedef {object} ManagerFilters
+ * @property {FilterState} [filterState]
+ * @property {boolean} [hostOnly]
+ * @property {boolean} [blankOnly]
+ * @property {Set<number>} [selectedWindowIds]
+ * @property {boolean} [groupByDomain]
+ */
+
 // =============================================================
 // application/manage-tabs.js
 // =============================================================
@@ -10,25 +21,30 @@ import {
 } from '../core/urls.js';
 import { buildWindowContext, groupTabsByWindow } from '../core/windows.js';
 
+/** @param {Tab} tab */
 function managerGroup(tab) {
-  if (isBlankTab(tab)) return 'Blank tabs';
+  if (!tab.url || isBlankTab(tab)) return 'Blank tabs';
   const url = new URL(tab.url);
   if (url.protocol === 'chrome:') return 'chrome://' + url.host;
   return parseDomainLevels(url.hostname).root;
 }
 
+/** @param {Tab[]} tabs */
 export function groupTabsByDomain(tabs) {
+  /** @type {DomainGroups} */
   const tree = new Map();
   for (const tab of tabs) {
     try {
       const root = managerGroup(tab);
-      if (!tree.has(root)) tree.set(root, []);
-      tree.get(root).push(tab);
+      const group = tree.get(root);
+      if (group) group.push(tab);
+      else tree.set(root, [tab]);
     } catch { /* skip unparseable */ }
   }
   return tree;
 }
 
+/** @param {DomainGroups} tree */
 export function sortGroups(tree) {
   for (const [root, tabs] of tree) {
     const buckets = groupTabsByWindow(tabs);
@@ -45,14 +61,21 @@ export function sortGroups(tree) {
   return tree;
 }
 
+/** @param {DomainGroups} tree */
 export function sortedRoots(tree) {
+  /** @type {Map<string, number>} */
   const latestByRoot = new Map();
   for (const [root, tabs] of tree) {
     latestByRoot.set(root, tabs.reduce((latest, tab) => Math.max(latest, tab.lastAccessed || 0), 0));
   }
-  return [...tree.keys()].sort((a, b) => latestByRoot.get(b) - latestByRoot.get(a) || a.localeCompare(b));
+  return [...tree.keys()].sort((a, b) => (latestByRoot.get(b) ?? 0) - (latestByRoot.get(a) ?? 0) || a.localeCompare(b));
 }
 
+/**
+ * Compute the shared List and Tree selection. An active domain filter spans all windows.
+ * @param {Tab[]} allTabs
+ * @param {ManagerFilters} [options]
+ */
 export function buildManagerModel(allTabs, {
   filterState, hostOnly, blankOnly, selectedWindowIds, groupByDomain = true,
 } = {}) {
@@ -62,7 +85,7 @@ export function buildManagerModel(allTabs, {
     ? new Set([...selectedWindowIds].filter(id => windowContext.windowNames.has(id)))
     : null;
   const windowTabs = selected?.size ? allTabs.filter(tab => selected.has(tab.windowId)) : allTabs;
-  const candidates = filtered ? filterState.filterTabs(windowTabs) : windowTabs.filter(isManagerTab);
+  const candidates = filtered && filterState ? filterState.filterTabs(windowTabs) : windowTabs.filter(isManagerTab);
   const visibleTabs = hostOnly || blankOnly ? candidates.filter(tab =>
     (hostOnly && isHttpTab(tab) && isHostOnlyUrl(tab.url)) || (blankOnly && isBlankOrChromeTab(tab))
   ) : candidates;
@@ -76,6 +99,10 @@ export function buildManagerModel(allTabs, {
   };
 }
 
+/**
+ * @param {TabTarget[]} tabs
+ * @param {Iterable<number>} selectedWindowIds
+ */
 export function closeManagerGroup(tabs, selectedWindowIds) {
   // Capture the filter at click time. Refreshes can change it during tabs.query().
   const scope = new Set(selectedWindowIds);
@@ -84,6 +111,11 @@ export function closeManagerGroup(tabs, selectedWindowIds) {
   });
 }
 
+/**
+ * @param {TabTarget[]} targets
+ * @param {number} windowId
+ * @param {Edge} edge
+ */
 export async function moveTabsToWindowEdge(targets, windowId, edge) {
   const liveTabs = await TabsService.inWindow(windowId);
   const { ids, index, skipped } = planTabEdgeMove(targets, liveTabs, edge);
@@ -94,13 +126,18 @@ export async function moveTabsToWindowEdge(targets, windowId, edge) {
   return { moved: count, skipped, failed: ids.length - count };
 }
 
+/**
+ * Recheck the reviewed pages and keep private and regular tabs in separate windows.
+ * @param {TabTarget[]} tabs
+ * @param {(windowId: number) => void} [onWindowCreated]
+ */
 export async function moveTabsToNewWindow(tabs, onWindowCreated) {
   const current = new Map((await TabsService.all()).map(tab => [tab.id, tab]));
   const matches = tabs.map(tab => {
     const live = current.get(tab.id);
     if (!live || live.url !== tab.url || live.windowId !== tab.windowId || hasPendingNavigation(live)) return null;
     return live;
-  }).filter(Boolean).sort((a, b) => a.windowId - b.windowId || a.index - b.index);
+  }).filter(tab => tab !== null).sort((a, b) => a.windowId - b.windowId || a.index - b.index);
   const result = { moved: 0, skipped: tabs.length - matches.length, failed: 0 };
   if (!matches.length) return result;
 
@@ -116,6 +153,7 @@ export async function moveTabsToNewWindow(tabs, onWindowCreated) {
   let target;
   try {
     target = await TabsService.createWindowWithTab(first);
+    if (target?.id === undefined) throw new Error('Chrome did not return a window ID.');
   } catch {
     result.failed = compatible.length;
     return result;

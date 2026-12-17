@@ -1,7 +1,10 @@
+/** @import { ManagerView } from '../../platform/chrome/storage.js' */
+
 // =============================================================
 // popup/panels/settings.js
 // =============================================================
 
+import { byId } from '../ui/elements.js';
 import { StorageService } from '../../platform/chrome/storage.js';
 import { isDomainToken } from '../../core/urls.js';
 import { buildDomainTag } from '../ui/domain-filter.js';
@@ -10,18 +13,20 @@ import { setToggleLabel } from '../ui/toggles.js';
 
 async function loadAutoDetect() {
   const on = await StorageService.isEnabled('autoDetect', false);
-  const toggle = document.getElementById('settingsAutoDetect');
-  const status = document.getElementById('settingsAutoStatus');
+  const toggle = byId('settingsAutoDetect');
+  const status = byId('settingsAutoStatus');
   if (toggle) toggle.checked = on;
   if (status) setToggleLabel(status, on);
 }
 
+/** @param {() => void} onChange */
 function initRecommendationExclusions(onChange) {
-  const form = document.getElementById('recommendationExclusionsForm');
-  const input = document.getElementById('excludedDomainsInput');
-  const tags = document.getElementById('excludedDomainTags');
+  const form = byId('recommendationExclusionsForm');
+  const input = byId('excludedDomainsInput');
+  const tags = byId('excludedDomainTags');
   let receivedChange = false;
 
+  /** @param {Parameters<typeof StorageService.updateRecommendationExclusions>[0]} change */
   async function update(change) {
     try {
       await StorageService.updateRecommendationExclusions(change);
@@ -32,6 +37,7 @@ function initRecommendationExclusions(onChange) {
     }
   }
 
+  /** @param {string[]} domains */
   function render(domains) {
     tags.replaceChildren(...domains.map(domain => buildDomainTag(domain, `Remove ${domain} exclusion`, async () => {
       if (await update({ remove: domain })) input.focus();
@@ -71,12 +77,19 @@ function initRecommendationExclusions(onChange) {
   }).catch(() => showToast('Could not load excluded domains', 'error'));
 }
 
+/**
+ * @param {() => void} onExclusionsChange
+ * @param {(view: ManagerView) => void} onManagerViewChange
+ */
 export function init(onExclusionsChange, onManagerViewChange) {
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  /** @type {((event: MediaQueryListEvent) => void) | null} */
   let systemThemeListener = null;
-  const viewSelect = document.getElementById('settingsManagerView');
+  const viewSelect = byId('settingsManagerView');
+  /** @type {ManagerView | undefined} */
   let currentView;
 
+  /** @param {ManagerView} view */
   function applyManagerView(view) {
     currentView = viewSelect.value = view;
     onManagerViewChange(view);
@@ -98,15 +111,16 @@ export function init(onExclusionsChange, onManagerViewChange) {
   async function loadSettings() {
     const { uiMode, theme, managerView } = await StorageService.getUiPreferences();
     if (!currentView) applyManagerView(managerView);
-    const uiModeSelect = document.getElementById('settingsUiMode');
+    const uiModeSelect = byId('settingsUiMode');
     if (uiModeSelect) uiModeSelect.value = uiMode;
     document.body.dataset.uiMode = uiMode;
 
-    const themeSelect = document.getElementById('settingsTheme');
+    const themeSelect = byId('settingsTheme');
     if (themeSelect) themeSelect.value = theme;
     applyTheme(theme);
   }
 
+  /** @param {string} theme */
   function applyTheme(theme) {
     const prefersDark = darkQuery.matches;
     const useDark = theme === 'dark' || (theme === 'system' && prefersDark);
@@ -124,7 +138,7 @@ export function init(onExclusionsChange, onManagerViewChange) {
     }
   }
 
-  const uiModeSelect = document.getElementById('settingsUiMode');
+  const uiModeSelect = byId('settingsUiMode');
   if (uiModeSelect) {
     uiModeSelect.addEventListener('change', async () => {
       await StorageService.setUiMode(uiModeSelect.value);
@@ -133,7 +147,7 @@ export function init(onExclusionsChange, onManagerViewChange) {
     });
   }
 
-  const themeSelect = document.getElementById('settingsTheme');
+  const themeSelect = byId('settingsTheme');
   if (themeSelect) {
     themeSelect.addEventListener('change', async () => {
       const theme = themeSelect.value;
@@ -142,8 +156,8 @@ export function init(onExclusionsChange, onManagerViewChange) {
     });
   }
 
-  const autoToggle = document.getElementById('settingsAutoDetect');
-  const autoStatus = document.getElementById('settingsAutoStatus');
+  const autoToggle = byId('settingsAutoDetect');
+  const autoStatus = byId('settingsAutoStatus');
   if (autoToggle) {
     autoToggle.addEventListener('change', async () => {
       const on = autoToggle.checked;

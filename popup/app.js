@@ -1,3 +1,5 @@
+/** @import { ManagerView } from '../platform/chrome/storage.js' */
+
 import { createFilterState } from '../core/filters.js';
 import { createTabSnapshot } from './state/live-tab-refresh.js';
 import { initPanelNav } from './ui/nav.js';
@@ -18,6 +20,7 @@ if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
 }
 
 let activePanel = 'closer';
+/** @type {ManagerView} */
 let managerView = 'list';
 const snapshot = createTabSnapshot({
   onChange(current) {
@@ -33,6 +36,7 @@ const snapshot = createTabSnapshot({
 });
 
 const managerFilter = createFilterState();
+/** @type {Partial<Record<string, () => void | Promise<void>>>} */
 const renderers = {
   closer: initManager(managerFilter, snapshot, () => managerView),
   vault: initVault(snapshot),

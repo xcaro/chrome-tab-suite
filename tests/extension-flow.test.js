@@ -36,12 +36,12 @@ test('startup registers badge, native display mode, defaults and Merge responses
 test('popup shares Manager filters with Recommendations and persists Settings in the original areas', async t => {
   const lastAccessed = Date.now() - 10 * 86400000;
   const { get, filter, records } = await open(t, [tab(1, 'one.test', { lastAccessed }), tab(2, 'two.test', { lastAccessed })]);
-  assert.equal(get('gTabsOpen').textContent, 2);
+  assert.equal(get('gTabsOpen').textContent, '2');
   assert.equal(get('closerBadge').textContent, '2');
   filter('closer', 'one.test');
   get('nav-recommendations').click();
   await settle();
-  assert.equal(get('recommendationsBadge').textContent, 1);
+  assert.equal(get('recommendationsBadge').textContent, '1');
   assert.equal(get('nav-recommendations')['aria-current'], 'true');
   get('nav-settings').click();
   for (const [name, value] of [['ManagerView', 'tree'], ['Theme', 'dark'], ['UiMode', 'popup']]) {
@@ -67,7 +67,7 @@ test('Vault saves only matching URLs, in a flat folder, before closing eligible 
   ]);
   get('nav-vault').click();
   filter('vault', 'one.test');
-  assert.equal(get('vaultMatchBadge').textContent, 2);
+  assert.equal(get('vaultMatchBadge').textContent, '2');
   get('closeTabs').checked = true;
   get('saveBtn').click();
   await settle();
@@ -75,7 +75,7 @@ test('Vault saves only matching URLs, in a flat folder, before closing eligible 
     ['1', 'One.test'], ['2', 'https://one.test/'], ['2', 'https://one.test/p'],
   ]);
   assert.deepEqual(removed, [1]);
-  assert.equal(get('gTabsOpen').textContent, 2);
+  assert.equal(get('gTabsOpen').textContent, '2');
   assert.equal(get('saveBtn').disabled, false);
   assert.match(get('toast').textContent, /Saved 2 tabs.*1 closed.*1 kept open/);
 });
@@ -118,11 +118,11 @@ test('Dedup keeps the newest copy and refreshes the count after the close', asyn
   const { get, records, removed } = await open(t, [tab(1, 'one.test'), tab(2, 'one.test')]);
   records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 2, 2: 1 } };
   get('nav-dedup').click();
-  assert.equal(get('gDupCount').textContent, 1);
+  assert.equal(get('gDupCount').textContent, '1');
   get('btnDedupeClose').click();
   await settle();
   assert.deepEqual(removed, [2]);
-  assert.equal(get('gDupCount').textContent, 0);
+  assert.equal(get('gDupCount').textContent, '0');
 });
 
 test('Recommendations only saves and closes the selected stale page after confirmation', async t => {
@@ -264,7 +264,7 @@ test('the explicit Dedup group action still closes pinned and active copies', as
   get('dupList').querySelector('.dedup-header').querySelector('.close-tab-btn').click();
   await settle();
   assert.deepEqual(removed, [1, 2]);
-  assert.equal(get('gDupCount').textContent, 0);
+  assert.equal(get('gDupCount').textContent, '0');
 });
 
 test('a failed Vault write leaves the tab open and restores the Save button', async t => {
@@ -328,7 +328,7 @@ test('Merge sends only the reviewed source and refreshes its preview after the m
   get('mergeSubmit').click();
   await settle();
   assert.deepEqual(moved, [[2, 1]]);
-  assert.equal(get('gTabsOpen').textContent, 3);
+  assert.equal(get('gTabsOpen').textContent, '3');
   assert.equal(get('openMerge').disabled, false);
   assert.match(get('toast').textContent, /Moved 1 tab/);
 });

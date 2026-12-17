@@ -1,11 +1,18 @@
+/** @import { Recommendation } from '../../application/recommend-tabs.js' */
+
 import { buildBookmarkRibbon, markActiveTab } from './tab-row.js';
 
 const accessTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
+/**
+ * @param {Recommendation} item
+ * @param {boolean} expanded
+ * @param {(id: number) => void} onFocus
+ */
 function buildChildren(item, expanded, onFocus) {
   const details = document.createElement('details');
   details.className = 'recommendation-children';
-  details.dataset.parentId = item.id;
+  details.dataset.parentId = String(item.id);
   details.open = expanded;
   const summary = document.createElement('summary');
   const count = item.children.length;
@@ -35,6 +42,15 @@ function buildChildren(item, expanded, onFocus) {
   return details;
 }
 
+/**
+ * @param {Recommendation} item
+ * @param {boolean} checked
+ * @param {object} options
+ * @param {(checked: boolean) => void} options.onChange
+ * @param {() => void} options.onClose
+ * @param {(id: number) => void} options.onFocus
+ * @param {boolean} options.childrenExpanded
+ */
 export function buildRecommendationRow(item, checked, { onChange, onClose, onFocus, childrenExpanded }) {
   const row = document.createElement('div');
   row.className = 'tabset-tab-row';
@@ -70,7 +86,7 @@ export function buildRecommendationRow(item, checked, { onChange, onClose, onFoc
   details.id = `recommendation-reason-${item.id}`;
   const reason = document.createElement('span');
   reason.className = 'recommendation-reason';
-  reason.dataset.priority = item.priority;
+  reason.dataset.priority = String(item.priority);
   reason.textContent = `${item.tier} · ${item.reason}`;
   details.appendChild(reason);
   if (location) details.append(` · ${location}`);

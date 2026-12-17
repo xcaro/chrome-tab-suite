@@ -1,16 +1,32 @@
+/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+/** @import { WindowChoice, WindowNames } from '../../core/types.js' */
+/** @import { SortUndo } from '../../platform/chrome/command-types.js' */
+
+import { byId } from './elements.js';
+import { errorMessage } from './toast.js';
 import { buildWindowChoices } from '../../core/windows.js';
 import { runCommand } from '../../platform/chrome/commands.js';
 
+/**
+ * @param {TabSnapshot} snapshot
+ * @returns {(windowNames: WindowNames) => boolean}
+ */
 export function initTabSort(snapshot) {
-  const sort = document.getElementById('sortTabs');
-  const dialog = document.getElementById('tabSortDialog');
-  const target = document.getElementById('tabSortWindow');
-  const undoButton = document.getElementById('undoTabSort');
-  const status = document.getElementById('tabSortStatus');
+  const sort = byId('sortTabs');
+  const dialog = byId('tabSortDialog');
+  const target = byId('tabSortWindow');
+  const undoButton = byId('undoTabSort');
+  const status = byId('tabSortStatus');
+  /** @type {WindowChoice[]} */
   let available = [];
+  /** @type {{ windowId: number, order: SortUndo } | null | undefined} */
   let undo;
   let busy = false;
 
+  /**
+   * @param {number} windowId
+   * @param {SortUndo} [previousOrder]
+   */
   async function arrange(windowId, previousOrder) {
     if (busy) return;
     const revert = Boolean(previousOrder);
@@ -25,7 +41,7 @@ export function initTabSort(snapshot) {
         : result.moved ? 'Tabs arranged by domain.' : 'Tabs are already arranged by domain.');
       await snapshot.refresh();
     } catch (error) {
-      status.textContent = error.message;
+      status.textContent = errorMessage(error);
     } finally {
       busy = sort.disabled = undoButton.disabled = false;
       if (revert && !undo) sort.focus();
@@ -52,7 +68,7 @@ export function initTabSort(snapshot) {
       sort.disabled = false;
       dialog.showModal();
     } catch (error) {
-      status.textContent = error.message;
+      status.textContent = errorMessage(error);
     } finally {
       sort.disabled = undoButton.disabled = false;
     }
@@ -66,6 +82,7 @@ export function initTabSort(snapshot) {
   });
 
   return windowNames => {
+    if (!snapshot.current) return false;
     available = buildWindowChoices(snapshot.current.tabs, snapshot.current.windows, windowNames);
     sort.hidden = available.length === 0;
     if (available.length > 1) sort.setAttribute('aria-haspopup', 'dialog');
