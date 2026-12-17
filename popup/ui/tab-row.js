@@ -2,6 +2,9 @@
 // popup/ui/tab-row.js
 // =============================================================
 
+import { hasPendingNavigation } from '../../core/tab-actions.js';
+import { isBlankTab, isHttpTab } from '../../core/urls.js';
+
 function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
   const fallback = () => {
     const el = document.createElement('span');
@@ -46,19 +49,26 @@ export function buildTabRow(tab, { actions = [], onFocus, classPrefix = 'tabset'
   const row = document.createElement('div');
   row.className = `${classPrefix}-tab-row`;
 
-  let displayUrl = tab.url;
-  let fullUrl    = tab.url;
-  try {
-    const u    = new URL(tab.url);
-    fullUrl    = u.hostname.replace(/^www\./, '') + u.pathname + u.search + u.hash;
-    displayUrl = fullUrl.length > 38 ? fullUrl.slice(0, 36) + '…' : fullUrl;
-  } catch { /* keep raw */ }
+  let title = tab.title;
+  let subtitle = tab.url;
+  if (isBlankTab(tab)) {
+    const loading = hasPendingNavigation(tab);
+    title = title?.trim() || (loading ? 'Loading…' : 'New Tab');
+    const detail = loading ? 'Waiting for URL' : tab.url?.trim() || 'No URL';
+    subtitle = Number.isInteger(tab.index) ? `Tab ${tab.index + 1} · ${detail}` : detail;
+  } else if (isHttpTab(tab)) {
+    try {
+      const u = new URL(tab.url);
+      subtitle = u.hostname.replace(/^www\./, '') + u.pathname + u.search + u.hash;
+    } catch { /* keep raw */ }
+  }
+  const shortSubtitle = subtitle.length > 38 ? subtitle.slice(0, 36) + '…' : subtitle;
 
   const meta      = document.createElement('div'); meta.className = 'tab-meta';
   const metaTitle = document.createElement('div'); metaTitle.className = 'tab-meta-title';
-  metaTitle.title = tab.title || fullUrl; metaTitle.textContent = tab.title || displayUrl;
+  metaTitle.title = title || subtitle; metaTitle.textContent = title || shortSubtitle;
   const metaUrl   = document.createElement('div'); metaUrl.className = 'tab-meta-url';
-  metaUrl.title = fullUrl; metaUrl.textContent = displayUrl;
+  metaUrl.title = subtitle; metaUrl.textContent = shortSubtitle;
   markActiveTab(tab, row, metaUrl);
   meta.append(metaTitle, metaUrl);
 

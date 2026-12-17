@@ -1,4 +1,4 @@
-import { isHttpTab } from './urls.js';
+import { isHttpTab, isManagerTab } from './urls.js';
 import { groupTabsByWindow } from './windows.js';
 
 // Follow only Chrome's live opener links. Ancestors outside the filter provide
@@ -6,7 +6,7 @@ import { groupTabsByWindow } from './windows.js';
 export function buildTabTree(allTabs, visibleTabs = allTabs) {
   const matches = new Set(visibleTabs.map(tab => tab.id));
   const windows = new Map();
-  for (const [windowId, tabs] of groupTabsByWindow(allTabs.filter(isHttpTab))) {
+  for (const [windowId, tabs] of groupTabsByWindow(allTabs.filter(isManagerTab))) {
     if (!tabs.some(tab => matches.has(tab.id))) continue;
     const nodes = new Map();
     for (const tab of tabs.sort((a, b) => a.index - b.index)) {
@@ -41,7 +41,9 @@ function linkOpeners(nodes) {
       node.visited = true;
       path.push(node);
       const parent = nodes.get(node.tab.openerTabId);
-      if (parent && Boolean(parent.tab.incognito) === Boolean(node.tab.incognito)) node.parent = parent;
+      // Blank and Chrome pages stay separate from web branches and their save/close actions.
+      if (parent && isHttpTab(node.tab) && isHttpTab(parent.tab)
+          && Boolean(parent.tab.incognito) === Boolean(node.tab.incognito)) node.parent = parent;
       node = node.parent;
     }
     // Only a link back into this path is a cycle. Keep each member as a root.

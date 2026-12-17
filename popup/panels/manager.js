@@ -6,9 +6,11 @@ import { closeMatchingTabs, TabsService } from '../../platform/chrome/tabs.js';
 import { BookmarkService } from '../../platform/chrome/bookmarks.js';
 import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
 import { planTabEdgeMove } from '../../core/tab-actions.js';
+import { isHttpTab } from '../../core/urls.js';
 import { createDomainFilter } from '../ui/domain-filter.js';
 import { buildExpandableGroup } from '../ui/expandable-group.js';
 import { renderEmptyState } from '../ui/empty-state.js';
+import { formatTabCount } from '../ui/stats.js';
 import { buildBookmarkRibbon, buildTabRow } from '../ui/tab-row.js';
 import { showActionResult } from '../ui/action-result.js';
 import { showToast } from '../ui/toast.js';
@@ -23,7 +25,8 @@ import {
 } from '../usecases/manage-tabs.js';
 
 export function init(filterState, snapshot, getView = () => 'list') {
-  let hostOnly = false;
+  const hostToggle = document.getElementById('closerHostOnlyToggle');
+  const blankToggle = document.getElementById('closerBlankOnlyToggle');
   let visibleTabs = [];
   let pendingMove = null;
   const moveDialog = document.getElementById('moveWindowConfirm');
@@ -40,7 +43,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
   const openBranchDialog = initBranchDialog(snapshot);
 
   async function isBookmarked(tab) {
-    if (tab.incognito || !tab.url) return false;
+    if (tab.incognito || !isHttpTab(tab)) return false;
     if (!bookmarkLookups.has(tab.url)) {
       bookmarkLookups.set(tab.url, BookmarkService.hasUrl(tab.url).catch(() => false));
     }
@@ -53,16 +56,6 @@ export function init(filterState, snapshot, getView = () => 'list') {
       if (bookmarked) row.appendChild(buildBookmarkRibbon());
     });
     return row;
-  }
-
-  function setEmptyState(list, badge, btnAll, btnNewWindow, message) {
-    badge.style.display = btnAll.style.display = btnNewWindow.style.display = 'none';
-    btnAll.disabled = btnNewWindow.disabled = true;
-    renderEmptyState(list, {
-      icon: '✓',
-      title: message,
-      subtitle: filterState.hasFilters() ? 'No open tabs match the current filter' : 'No tabs are currently open',
-    });
   }
 
   function renderWindowFilter(windowNames, windowTabCounts, showActions) {
@@ -135,7 +128,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
       actions.push({
         label: '⧉',
         className: 'tab-group-btn',
-        title: `Move "${root}" tabs to new window`,
+        title: `Move tabs from "${root}" to a new window`,
         onClick: () => requestMove(tabs, root),
       });
     }
@@ -143,7 +136,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
     actions.push({
       label: '✕',
       className: 'tab-group-btn',
-      title: `Close all "${root}" tabs`,
+      title: `Close all tabs in "${root}"`,
       onClick: async () => {
         showActionResult(await closeMatchingTabs(tabs));
         await snapshot.refresh();
@@ -167,13 +160,9 @@ export function init(filterState, snapshot, getView = () => 'list') {
     }
   }
 
-  function renderGrouped({ allTabs, scopedTabs, visibleTabs, tree }, list, badge, btnAll, btnNewWindow, windowNames) {
-    if (!scopedTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
-    if (!visibleTabs.length) return setEmptyState(list, badge, btnAll, btnNewWindow, 'No open tabs');
-
-    badge.style.display = '';
-    badge.textContent = visibleTabs.length;
-    btnAll.style.display = btnNewWindow.style.display = 'none';
+  function renderGrouped({ allTabs, tree, windowContext }, list) {
+    const { windowNames } = windowContext;
+    const onlyBlankTabs = blankToggle.checked && !hostToggle.checked;
     const groups = document.createDocumentFragment();
     const allByWindow = groupTabsByWindow(allTabs);
 
@@ -194,7 +183,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
             return {
               label: edge === 'left' ? '⇤' : '⇥',
               className: 'window-edge-btn',
-              title: `Move unpinned ${root} tabs to the ${edge} edge of ${label}`,
+              title: `Move unpinned tabs from "${root}" to the ${edge} edge of ${label}`,
               disabled: arrangingWindows.has(windowId) || !plan.ids.length,
               onClick: () => arrangeAtEdge(targets, windowId, edge),
             };
@@ -204,6 +193,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
         renderTabRow,
         windowNames,
         onFocus: TabsService.focus,
+        collapsible: !onlyBlankTabs,
         initiallyExpanded: expandedRoots.has(root),
         onExpandedChange: expanded => {
           if (expanded) expandedRoots.add(root);
@@ -230,17 +220,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
     list.replaceChildren(groups);
   }
 
-  function renderRows(model, list, badge, btnAll, btnNewWindow, treeView) {
-    const filtered = filterState.hasFilters();
-    if (!model.visibleTabs.length) {
-      return setEmptyState(list, badge, btnAll, btnNewWindow, filtered ? 'No matching tabs' : 'No open tabs');
-    }
-
-    badge.style.display = '';
-    badge.textContent = model.visibleTabs.length;
-    const allowBulk = filtered && !hostOnly;
-    btnAll.disabled = btnNewWindow.disabled = !allowBulk;
-    btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
+  function renderRows(model, list, treeView, filtered) {
     const renderRow = tab => renderTabRow(tab, {
       actions: [closeRowAction(tab)],
       onFocus: TabsService.focus,
@@ -248,7 +228,7 @@ export function init(filterState, snapshot, getView = () => 'list') {
     });
     if (treeView) {
       renderTabTree(list, model, {
-        filtered: filtered || hostOnly, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
+        filtered, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
         renderRow, onBranch: openBranchDialog,
       });
     } else {
@@ -268,19 +248,46 @@ export function init(filterState, snapshot, getView = () => 'list') {
     const treeView = getView() === 'tree';
     const model = buildManagerModel(tabs, {
       filterState,
-      hostOnly,
+      hostOnly: hostToggle.checked,
+      blankOnly: blankToggle.checked,
       selectedWindowIds: selectedWindows,
       groupByDomain: !treeView,
     });
     visibleTabs = model.visibleTabs;
-    const { windowContext } = model;
-    const { windowNames, windowTabCounts } = windowContext;
+    const { windowNames, windowTabCounts } = model.windowContext;
 
     const canMerge = renderMerge(windowNames);
     const canSort = renderTabSort(windowNames);
     renderWindowFilter(windowNames, windowTabCounts, canMerge || canSort);
-    if (treeView || filterState.hasFilters()) renderRows(model, list, badge, btnAll, btnNewWindow, treeView);
-    else renderGrouped(model, list, badge, btnAll, btnNewWindow, windowNames);
+
+    const hasDomainFilter = filterState.hasFilters();
+    const hasTypeFilter = hostToggle.checked || blankToggle.checked;
+    const filtered = hasDomainFilter || hasTypeFilter;
+    const allowBulk = hasDomainFilter && !hasTypeFilter && visibleTabs.length > 0;
+    btnAll.disabled = btnNewWindow.disabled = !allowBulk;
+    btnAll.style.display = btnNewWindow.style.display = allowBulk ? '' : 'none';
+    label.textContent = filtered ? 'Matched tabs'
+      : visibleTabs.length < model.totalTabs ? 'Visible tabs' : 'All tabs';
+    badge.style.display = model.totalTabs ? '' : 'none';
+    badge.textContent = formatTabCount(visibleTabs.length, model.totalTabs);
+
+    if (!visibleTabs.length) {
+      if (!model.totalTabs) {
+        return renderEmptyState(list, { title: 'No open tabs', subtitle: 'No tabs are currently open' });
+      }
+      if (hasDomainFilter && blankToggle.checked && !hostToggle.checked) {
+        return renderEmptyState(list, {
+          title: 'Domain filters only match web tabs',
+          subtitle: 'Remove the domain filter to see blank tabs and Chrome pages.',
+        });
+      }
+      return renderEmptyState(list, {
+        title: filtered ? 'No matching tabs' : 'No tabs to display',
+        subtitle: filtered ? 'No open tabs match the current filter' : 'Window totals include tabs with unsupported URLs.',
+      });
+    }
+    if (treeView || hasDomainFilter) renderRows(model, list, treeView, filtered);
+    else renderGrouped(model, list);
   }
 
   async function closeAll() {
@@ -339,13 +346,10 @@ export function init(filterState, snapshot, getView = () => 'list') {
       : 'Showing only tabs matching domain filter';
     hint.style.display = hasFilter ? '' : 'none';
     badge.style.display = hasFilter ? '' : 'none';
-    if (label) label.textContent = hasFilter ? 'Matched tabs' : 'All tabs';
   }
 
-  document.getElementById('closerHostOnlyToggle').addEventListener('change', e => {
-    hostOnly = e.target.checked;
-    render();
-  });
+  hostToggle.addEventListener('change', render);
+  blankToggle.addEventListener('change', render);
 
   document.getElementById('btnCloserCloseAll').addEventListener('click', closeAll);
   document.getElementById('btnNewWindow').addEventListener('click', () => requestMove(visibleTabs));

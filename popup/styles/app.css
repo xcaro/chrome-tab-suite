@@ -256,6 +256,7 @@ body.light-mode .window-tag-active {
 
 /* ─── CHECKBOXES ─────────────────────────── */
 .check-list { display: flex; flex-direction: column; gap: 8px; }
+.manager-tab-filters { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .check-row {
   display: flex; align-items: center; gap: 9px;
   cursor: pointer; user-select: none;
@@ -364,6 +365,7 @@ body.light-mode .toggle.accent input:checked ~ .toggle-thumb { box-shadow: none;
 .tabset-header:hover,
 .dedup-header:hover,
 .manager-header:hover { background: var(--surface2); }
+.manager-header:not(:has(.group-toggle)) { cursor: default; background: var(--surface); }
 .tabset-header.expanded,
 .dedup-header.expanded,
 .manager-header.expanded { border-bottom: 1px solid var(--border); }
@@ -513,7 +515,6 @@ body.light-mode .active-tab-label { color: #785819; }
 #treeWindowActions .merge-link { font-size: 11px; font-weight: 500; }
 .manager-group.tree-window { overflow: clip; }
 .tree-window .manager-header { position: sticky; top: 0; z-index: 1; }
-.tree-window .manager-header:not(:has(.group-toggle)) { cursor: default; background: var(--surface); }
 .tree-window-icon {
   height: 12px;
   border: 1.5px solid hsl(var(--w-hue), 58%, 62%);

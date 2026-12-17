@@ -18,6 +18,19 @@ export function isHttpTab(tab) {
   return !!(tab.url && /^https?:\/\/|^ftp:\/\//.test(tab.url));
 }
 
+export function isBlankTab(tab) {
+  const url = tab.url?.trim();
+  return !url || /^(?:about:(?:blank|newtab)|chrome:\/\/(?:newtab|new-tab-page(?:-third-party)?))\/?(?:[?#].*)?$/i.test(url);
+}
+
+export function isBlankOrChromeTab(tab) {
+  return isBlankTab(tab) || /^chrome:\/\//i.test(tab.url);
+}
+
+export function isManagerTab(tab) {
+  return isHttpTab(tab) || isBlankOrChromeTab(tab);
+}
+
 export function isProcessableUrl(url) {
   return !!(url && /^(https?|ftp):\/\//.test(url));
 }

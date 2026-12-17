@@ -22,8 +22,48 @@ test('Tree never links windows or privacy modes, and missing or internal openers
   const tabs = [tab(1), tab(2, 1, { windowId: 2 }), tab(3, 1, { incognito: true }),
     tab(4, 3, { incognito: true }), tab(5, 99), tab(6, 1, { url: 'chrome://settings' }), tab(7, 6)];
   const tree = buildTabTree(tabs);
-  assert.deepEqual(tree.get(1).map(row => [row.tab.id, row.depth]), [[1, 0], [3, 0], [4, 1], [5, 0], [7, 0]]);
+  assert.deepEqual(tree.get(1).map(row => [row.tab.id, row.depth]), [[1, 0], [3, 0], [4, 1], [5, 0], [6, 0], [7, 0]]);
   assert.deepEqual(tree.get(2).map(row => [row.tab.id, row.depth]), [[2, 0]]);
+});
+
+test('blank and Chrome tabs appear as standalone rows and stay outside filtered results and web branches', () => {
+  const tabs = [tab(1), tab(2, 1, { url: '' }), tab(3, 2), tab(4, 3, { url: 'about:blank' }),
+    tab(5, undefined, { windowId: 2, url: 'chrome://newtab/' }),
+    tab(6, 5, { windowId: 2, url: 'chrome://history/' })];
+  const model = buildManagerModel(tabs, { groupByDomain: false });
+  const tree = buildTabTree(tabs, model.visibleTabs);
+  assert.deepEqual(tree.get(1).map(row => [row.tab.id, row.size]), [[1, 1], [2, 1], [3, 1], [4, 1]]);
+  assert.deepEqual(tree.get(2).map(row => [row.tab.id, row.depth]), [[5, 0], [6, 0]]);
+  const filterState = createFilterState(['site.test']);
+  const filtered = buildManagerModel(tabs, { filterState, groupByDomain: false });
+  assert.deepEqual(filtered.visibleTabs.map(tab => tab.id), [1, 3]);
+  const matches = buildTabTree(tabs, filtered.visibleTabs);
+  assert.deepEqual(matches.get(1).map(row => row.tab.id), [1, 3]);
+  assert.equal(matches.has(2), false);
+});
+
+test('Blank tabs filters List and Tree within the selected windows and combines with Host-only tabs', () => {
+  const tabs = [undefined, '', 'about:blank', 'chrome://newtab/', 'chrome://new-tab-page/',
+    'chrome://settings/', 'https://site.test/', 'https://site.test/path', 'about:blank']
+    .map((url, id) => tab(id, undefined, { url, windowId: id === 8 ? 2 : 1 }));
+  const options = { blankOnly: true, selectedWindowIds: new Set([1]) };
+  const list = buildManagerModel(tabs, options);
+  const tree = buildManagerModel(tabs, { ...options, groupByDomain: false });
+  assert.equal(list.totalTabs, 8);
+  assert.deepEqual(list.visibleTabs, tabs.slice(0, 6));
+  assert.deepEqual(list.tree.get('Blank tabs'), tabs.slice(0, 5));
+  assert.deepEqual(list.tree.get('chrome://settings'), [tabs[5]]);
+  assert.deepEqual(tree.visibleTabs, list.visibleTabs);
+  const rows = buildTabTree(tabs, tree.visibleTabs);
+  assert.deepEqual(rows.get(1).map(row => row.tab), list.visibleTabs);
+  assert.equal(rows.has(2), false);
+
+  const both = buildManagerModel(tabs, { ...options, hostOnly: true });
+  assert.deepEqual(both.visibleTabs, [...list.visibleTabs, tabs[6]]);
+  const filterState = createFilterState(['site.test']);
+  assert.deepEqual(buildManagerModel(tabs, { blankOnly: true, filterState }).visibleTabs, []);
+  tabs[0].url = 'https://site.test/loaded';
+  assert.deepEqual(buildManagerModel(tabs, options).visibleTabs, tabs.slice(1, 6));
 });
 
 test('self-links and cycles cannot hide, duplicate or group unrelated tabs', () => {
@@ -58,6 +98,7 @@ test('Tree windows use the List disclosure, defer rows and retain expansion thro
   globalThis.document = { createElement: () => new Element(), createDocumentFragment: () => new Element() };
   t.after(() => { delete globalThis.document; });
   const tabs = Array.from({ length: 240 }, (_, id) => tab(id, undefined, { windowId: 1 + Math.floor(id / 80) }));
+  tabs.push(tab(240, undefined, { windowId: 2, url: 'chrome-extension://abc/options.html' }));
   const model = buildManagerModel(tabs, { groupByDomain: false });
   const list = new Element();
   const expandedWindows = new Set();
@@ -75,6 +116,7 @@ test('Tree windows use the List disclosure, defer rows and retain expansion thro
   refresh();
   assert.equal(rendered.length, 0);
   const header = list.children[1].querySelector('.manager-header');
+  assert.equal(header.querySelector('.manager-count').textContent, '80 of 81');
   header.click();
   assert.deepEqual(rendered, Array(80).fill(2));
   header.click();

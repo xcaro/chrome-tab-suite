@@ -4,15 +4,23 @@
 
 import { hasPendingNavigation, planTabEdgeMove } from '../../core/tab-actions.js';
 import { appendTabs, TabsService } from '../../platform/chrome/tabs.js';
-import { isHttpTab, isHostOnlyUrl, parseDomainLevels } from '../../core/urls.js';
+import {
+  isBlankOrChromeTab, isBlankTab, isHostOnlyUrl, isHttpTab, isManagerTab, parseDomainLevels,
+} from '../../core/urls.js';
 import { buildWindowContext, groupTabsByWindow } from '../../core/windows.js';
+
+function managerGroup(tab) {
+  if (isBlankTab(tab)) return 'Blank tabs';
+  const url = new URL(tab.url);
+  if (url.protocol === 'chrome:') return 'chrome://' + url.host;
+  return parseDomainLevels(url.hostname).root;
+}
 
 export function groupTabsByDomain(tabs) {
   const tree = new Map();
   for (const tab of tabs) {
     try {
-      const host = new URL(tab.url).hostname;
-      const { root } = parseDomainLevels(host);
+      const root = managerGroup(tab);
       if (!tree.has(root)) tree.set(root, []);
       tree.get(root).push(tab);
     } catch { /* skip unparseable */ }
@@ -44,19 +52,23 @@ export function sortedRoots(tree) {
   return [...tree.keys()].sort((a, b) => latestByRoot.get(b) - latestByRoot.get(a) || a.localeCompare(b));
 }
 
-export function buildManagerModel(allTabs, { filterState, hostOnly, selectedWindowIds, groupByDomain = true } = {}) {
+export function buildManagerModel(allTabs, {
+  filterState, hostOnly, blankOnly, selectedWindowIds, groupByDomain = true,
+} = {}) {
   const windowContext = buildWindowContext(allTabs);
   const filtered = filterState?.hasFilters();
-  const baseTabs = filtered ? filterState.filterTabs(allTabs) : allTabs.filter(isHttpTab);
-  const scopedTabs = hostOnly ? baseTabs.filter(tab => isHostOnlyUrl(tab.url)) : baseTabs;
   const selected = !filtered && windowContext.windowNames.size > 1 && selectedWindowIds?.size
     ? new Set([...selectedWindowIds].filter(id => windowContext.windowNames.has(id)))
     : null;
-  const visibleTabs = selected?.size ? scopedTabs.filter(tab => selected.has(tab.windowId)) : scopedTabs;
+  const windowTabs = selected?.size ? allTabs.filter(tab => selected.has(tab.windowId)) : allTabs;
+  const candidates = filtered ? filterState.filterTabs(windowTabs) : windowTabs.filter(isManagerTab);
+  const visibleTabs = hostOnly || blankOnly ? candidates.filter(tab =>
+    (hostOnly && isHttpTab(tab) && isHostOnlyUrl(tab.url)) || (blankOnly && isBlankOrChromeTab(tab))
+  ) : candidates;
 
   return {
     allTabs,
-    scopedTabs,
+    totalTabs: windowTabs.length,
     visibleTabs,
     windowContext,
     tree: filtered || !groupByDomain ? null : sortGroups(groupTabsByDomain(visibleTabs)),

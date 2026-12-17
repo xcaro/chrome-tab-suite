@@ -1,12 +1,14 @@
 import { countDuplicateGroups } from '../../core/duplicates.js';
-import { isHttpTab } from '../../core/urls.js';
+
+export function formatTabCount(shown, total) {
+  return shown < total ? `${shown} of ${total}` : String(shown);
+}
 
 export function renderGlobalStats({ tabs, windowCount }) {
   document.getElementById('gWindowsOpen').textContent = windowCount;
-  const webTabs = tabs.filter(isHttpTab);
-  document.getElementById('gTabsOpen').textContent = webTabs.length;
+  document.getElementById('gTabsOpen').textContent = tabs.length;
 
-  const dupCount = countDuplicateGroups(webTabs);
+  const dupCount = countDuplicateGroups(tabs);
   const badge = document.getElementById('gDupCount');
   badge.textContent = dupCount;
   badge.classList.toggle('zero', dupCount === 0);

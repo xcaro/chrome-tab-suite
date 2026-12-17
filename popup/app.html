@@ -78,10 +78,16 @@
         <div id="closerFilterHint" style="display:none; font-size:10px; color:var(--muted); margin-top:6px;">
           Showing only tabs matching domain filter
         </div>
-        <label class="check-row">
-          <input type="checkbox" id="closerHostOnlyToggle" />
-          <span class="check-label">Host-only tabs</span>
-        </label>
+        <div class="manager-tab-filters">
+          <label class="check-row">
+            <input type="checkbox" id="closerHostOnlyToggle" />
+            <span class="check-label">Host-only tabs</span>
+          </label>
+          <label class="check-row" title="Show blank tabs and all chrome:// pages">
+            <input type="checkbox" id="closerBlankOnlyToggle" />
+            <span class="check-label">Blank tabs</span>
+          </label>
+        </div>
       </div>
       <div class="section" id="closerWindowFilterRow" style="display:none;">
         <div class="merge-heading">

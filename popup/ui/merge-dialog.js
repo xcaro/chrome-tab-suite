@@ -13,7 +13,6 @@ export function initMergeDialog(snapshot) {
   const selectAll = byId('mergeSelectAll');
   const submit = byId('mergeSubmit');
   let windows = [];
-  let available = [];
   let currentId;
   let destination;
   let sources = [];
@@ -33,15 +32,40 @@ export function initMergeDialog(snapshot) {
     submit.disabled = !count;
   }
 
-  function showDestination(id) {
+  function showDestination(id, refresh = false) {
     destination = windows.find(win => win.id === id);
+    if (!destination) {
+      dialog.close();
+      showToast('The destination is no longer available for merging.', 'info');
+      return;
+    }
+    const previous = sources;
     sources = windows.filter(win => win.id !== id && win.incognito === destination.incognito);
-    selected.clear();
-    if (sources.length === 1) selected.add(sources[0].id);
+    let needsReview = false;
+    if (refresh) {
+      // A live update must never add unreviewed tabs to a pending move.
+      for (const source of previous) {
+        if (!selected.has(source.id)) continue;
+        const current = sources.find(win => win.id === source.id);
+        const reviewed = new Set(source.tabIds);
+        if (!current || current.tabIds.some(tabId => !reviewed.has(tabId))) {
+          selected.delete(source.id);
+          needsReview = true;
+        }
+      }
+    } else {
+      selected.clear();
+      if (sources.length === 1) selected.add(sources[0].id);
+    }
+    target.replaceChildren(...windows.map(win => new Option([
+      win.label, win.id === currentId ? 'Current' : '', win.incognito ? 'Incognito' : '', win.title,
+    ].filter(Boolean).join(' · '), String(win.id))));
     target.value = String(id);
     target.style.setProperty('--w-hue', destination.hue);
     byId('mergeTargetDetails').textContent = [destination.title, tabCount(destination.tabIds.length)].filter(Boolean).join(' · ');
 
+    const focusedId = refresh && document.activeElement?.value;
+    let focusedCheck;
     list.replaceChildren(...sources.map(win => {
       const row = document.createElement('label');
       row.className = 'check-row merge-source';
@@ -50,6 +74,7 @@ export function initMergeDialog(snapshot) {
       check.type = 'checkbox';
       check.value = String(win.id);
       check.checked = selected.has(win.id);
+      if (check.value === focusedId) focusedCheck = check;
       const name = document.createElement('span');
       name.className = 'merge-name';
       name.textContent = win.label + (win.id === currentId ? ' · Current' : '');
@@ -63,18 +88,16 @@ export function initMergeDialog(snapshot) {
       row.append(check, name, count);
       return row;
     }));
+    focusedCheck?.focus({ preventScroll: true });
     updateSummary();
+    if (needsReview) byId('mergeNotice').prepend('Source windows changed. Review your selection. ');
   }
 
   open.addEventListener('click', async () => {
     if (busy) return;
     try {
       currentId = (await chrome.windows.getCurrent()).id;
-      windows = available;
       if (!windows.length || dialog.open) return;
-      target.replaceChildren(...windows.map(win => new Option([
-        win.label, win.id === currentId ? 'Current' : '', win.incognito ? 'Incognito' : '', win.title,
-      ].filter(Boolean).join(' · '), String(win.id))));
       showDestination(windows.find(win => win.id === currentId)?.id ?? windows[0].id);
       dialog.showModal();
     } catch (error) {
@@ -119,8 +142,12 @@ export function initMergeDialog(snapshot) {
   });
 
   return windowNames => {
-    available = buildMergeWindows(snapshot.current.tabs, snapshot.current.windows, windowNames);
-    open.hidden = available.length === 0;
+    const previous = windows;
+    windows = buildMergeWindows(snapshot.current.tabs, snapshot.current.windows, windowNames);
+    if (dialog.open && JSON.stringify(windows) !== JSON.stringify(previous)) {
+      showDestination(destination.id, true);
+    }
+    open.hidden = windows.length === 0;
     return !open.hidden;
   };
 }

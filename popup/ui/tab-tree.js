@@ -1,6 +1,7 @@
 import { buildTabTree } from '../../core/tab-tree.js';
 import { windowHueForId } from '../../core/windows.js';
 import { buildExpandableGroup } from './expandable-group.js';
+import { formatTabCount } from './stats.js';
 
 function contextRow(tab) {
   const row = document.createElement('div');
@@ -105,7 +106,7 @@ function renderWindow(rows, { filtered, collapsed, renderRow, onBranch }) {
 }
 
 export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, options) {
-  const { windowNames } = windowContext;
+  const { windowNames, windowTabCounts } = windowContext;
   const { expandedWindows, treeWindowActions, filtered } = options;
   const tree = buildTabTree(allTabs, visibleTabs);
   const liveIds = new Set(allTabs.map(tab => tab.id));
@@ -135,7 +136,7 @@ export function renderTabTree(list, { allTabs, visibleTabs, windowContext }, opt
       title: windowNames.get(windowId).replace('WINDOW', 'Window'),
       headerIcon: icon,
       tabs,
-      countLabel: String(tabs.length),
+      countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId)),
       // Expose all matches while filtering without altering the saved expansion.
       collapsible: !filtered,
       initiallyExpanded: expandedWindows.has(windowId),

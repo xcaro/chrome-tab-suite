@@ -26,31 +26,32 @@ export function windowHueForId(windowNames, windowId) {
 
 export function buildWindowContext(tabs) {
   const windowTabCounts = new Map();
+  const webWindows = new Set();
   for (const tab of tabs) {
-    if (isHttpTab(tab)) windowTabCounts.set(tab.windowId, (windowTabCounts.get(tab.windowId) ?? 0) + 1);
+    windowTabCounts.set(tab.windowId, (windowTabCounts.get(tab.windowId) ?? 0) + 1);
+    if (isHttpTab(tab)) webWindows.add(tab.windowId);
   }
-  const allWindowIds = [...windowTabCounts.keys()].sort((a, b) => a - b);
+  // Keep existing labels and colors by numbering web windows before New Tab-only windows.
+  const allWindowIds = [...windowTabCounts.keys()].sort((a, b) =>
+    Number(webWindows.has(b)) - Number(webWindows.has(a)) || a - b);
   return {
     windowNames: new Map(allWindowIds.map((id, i) => [id, `WINDOW ${i + 1}`])),
     windowTabCounts,
   };
 }
 
-export function buildWindowChoices(tabs, windows, windowNames) {
+export function buildWindowChoices(tabs, windows, windowNames = buildWindowContext(tabs).windowNames) {
   const buckets = groupTabsByWindow(tabs);
-  const names = new Map(windowNames);
   return windows
     .filter(win => win.type === 'normal' && buckets.has(win.id))
     .sort((a, b) => a.id - b.id)
     .map(win => {
       const members = buckets.get(win.id);
-      // Keep Manager's chip labels and colors, including when a New Tab-only window appears.
-      if (!names.has(win.id)) names.set(win.id, `WINDOW ${names.size + 1}`);
       return {
         id: win.id,
         incognito: Boolean(win.incognito),
-        label: names.get(win.id),
-        hue: windowHueForId(names, win.id),
+        label: windowNames.get(win.id),
+        hue: windowHueForId(windowNames, win.id),
         title: members.find(tab => tab.active)?.title ?? '',
         tabIds: members.map(tab => tab.id),
         hasGroups: members.some(tab => tab.groupId >= 0),
