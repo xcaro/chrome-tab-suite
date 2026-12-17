@@ -118,6 +118,30 @@ test('moving a selection rechecks live tabs and opens a compatible window in tab
   ]);
 });
 
+test('moving a selection rechecks URLs after creating the new window, while Merge follows tab IDs', async t => {
+  const source = [1, 2, 3, 4].map(id => ({ id, index: id - 1, windowId: 1, url: 'chrome://newtab/' }));
+  const moved = [];
+  globalThis.chrome = {
+    windows: { create: async ({ tabId }) => {
+      moved.push(tabId);
+      source[1].url = 'https://example.org/';
+      source[2].pendingUrl = 'https://example.net/';
+      return { id: 2 };
+    } },
+    tabs: {
+      query: async () => [...structuredClone(source), { id: 5, windowId: 2 }],
+      get: async id => ({ ...source[id - 1] }),
+      move: async (id, { windowId }) => { moved.push(id); return { id, windowId }; },
+    },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  assert.deepEqual(await moveTabsToNewWindow(structuredClone(source)), { moved: 2, skipped: 2, failed: 0 });
+  assert.deepEqual(moved, [1, 4]);
+  moved.length = 0;
+  await mergeWindowsInto({ sources: [{ id: 1, tabIds: [2, 3] }], targetWindowId: 2 });
+  assert.deepEqual(moved, [2, 3]);
+});
+
 test('new windows order each pinned and unpinned section by live access time across windows', async t => {
   const live = [
     { id: 1, windowId: 1, index: 0, pinned: true, lastAccessed: 40 },

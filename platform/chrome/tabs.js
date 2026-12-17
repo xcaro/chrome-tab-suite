@@ -1,4 +1,4 @@
-import { planTabClosures } from '../../core/tab-actions.js';
+import { hasPendingNavigation, planTabClosures } from '../../core/tab-actions.js';
 
 export const TabsService = {
   all() {
@@ -45,11 +45,12 @@ export async function closeMatchingTabs(targets, { liveTabs, protect } = {}) {
   return { closed, skipped, failed: ids.length - closed };
 }
 
-export async function appendTabs(tabs, targetWindowId, result) {
+export async function appendTabs(tabs, targetWindowId, result, { matchUrl = false } = {}) {
   for (const tab of tabs) {
     // An earlier move may have yielded long enough for this tab to leave its source.
     const live = await chrome.tabs.get(tab.id).catch(() => null);
-    if (!live || live.windowId !== tab.windowId || Boolean(live.incognito) !== Boolean(tab.incognito)) {
+    if (!live || live.windowId !== tab.windowId || Boolean(live.incognito) !== Boolean(tab.incognito)
+        || (matchUrl && (live.url !== tab.url || hasPendingNavigation(live)))) {
       result.skipped++;
       continue;
     }

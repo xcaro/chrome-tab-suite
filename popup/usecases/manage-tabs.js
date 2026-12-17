@@ -112,6 +112,6 @@ export async function moveTabsToNewWindow(tabs) {
     return result;
   }
   result.moved++;
-  await appendTabs(rest, target.id, result);
+  await appendTabs(rest, target.id, result, { matchUrl: true });
   return result;
 }
