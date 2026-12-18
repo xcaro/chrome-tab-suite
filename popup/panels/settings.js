@@ -87,33 +87,49 @@ function initRecommendationExclusions(onChange) {
 /**
  * @template {string} View
  * @param {HTMLSelectElement} select
+ * @param {HTMLElement} panelSwitch
  * @param {(value: string) => Promise<void>} save
  * @param {(listener: (view: View) => void) => void} subscribe
  * @param {(view: View) => void} onChange
  */
-function bindViewSelect(select, save, subscribe, onChange) {
+function bindViewControls(select, panelSwitch, save, subscribe, onChange) {
   const initialValue = select.value;
   /** @type {View | undefined} */
   let currentView;
 
+  const buttons = Array.from(select.options, option => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = option.value;
+    button.textContent = option.textContent;
+    button.addEventListener('click', () => saveView(button.value));
+    return button;
+  });
+  panelSwitch.replaceChildren(...buttons);
+
   /** @param {View} view */
   function apply(view) {
     currentView = select.value = view;
+    for (const button of buttons) button.setAttribute('aria-pressed', String(button.value === view));
     onChange(view);
   }
 
-  subscribe(apply);
-  select.addEventListener('change', async () => {
+  /** @param {string} value */
+  async function saveView(value) {
+    if (select.disabled || value === currentView) return;
     select.disabled = true;
     try {
-      await save(select.value);
+      await save(value);
     } catch {
       select.value = currentView ?? initialValue;
       showToast('Could not save ' + (select.ariaLabel || 'view preference'), 'error');
     } finally {
       select.disabled = false;
     }
-  });
+  }
+
+  subscribe(apply);
+  select.addEventListener('change', () => saveView(select.value));
 
   // A sync change may arrive before the initial preferences read finishes.
   /** @param {View} view */
@@ -132,12 +148,13 @@ export function init({ onExclusionsChange, onManagerViewChange, onRecommendation
   const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
   /** @type {((event: MediaQueryListEvent) => void) | null} */
   let systemThemeListener = null;
-  const loadManagerView = bindViewSelect(
-    byId('settingsManagerView'), StorageService.setManagerView, StorageService.onManagerViewChanged, onManagerViewChange,
+  const loadManagerView = bindViewControls(
+    byId('settingsManagerView'), byId('managerView'),
+    StorageService.setManagerView, StorageService.onManagerViewChanged, onManagerViewChange,
   );
-  const loadRecommendationsView = bindViewSelect(
-    byId('settingsRecommendationsView'), StorageService.setRecommendationsView,
-    StorageService.onRecommendationsViewChanged, onRecommendationsViewChange,
+  const loadRecommendationsView = bindViewControls(
+    byId('settingsRecommendationsView'), byId('recommendationsView'),
+    StorageService.setRecommendationsView, StorageService.onRecommendationsViewChanged, onRecommendationsViewChange,
   );
 
   async function loadSettings() {

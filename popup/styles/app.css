@@ -159,6 +159,21 @@ body.light-mode {
   color: var(--muted); margin-bottom: 8px;
   display: flex; align-items: center; gap: 6px;
 }
+.view-switch {
+  display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+  margin-left: auto; flex-shrink: 0;
+  background: var(--surface); box-shadow: inset 0 0 0 1px var(--border);
+}
+.view-switch button {
+  border: 0; background: transparent; color: var(--muted);
+  font: 600 11px Arial, sans-serif; cursor: pointer;
+  min-height: 24px; padding: 0 9px;
+}
+.view-switch button:hover { color: var(--text); }
+.view-switch button[aria-pressed="true"] {
+  color: var(--text); background: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 
 /* ─── INPUTS ─────────────────────────────── */
 .input-row { display: flex; gap: 6px; }
@@ -510,9 +525,6 @@ body.light-mode .active-tab-label { color: #785819; }
 .tab-group-btn:hover { background: var(--accent-bg); border-color: var(--accent-dim); color: var(--accent); }
 
 /* ─── MANAGER TREE ───────────────────────── */
-#treeWindowActions { margin-left: auto; }
-#treeWindowActions:empty { display: none; }
-#treeWindowActions .merge-link { font-size: 11px; font-weight: 500; }
 .manager-group.tree-window { overflow: clip; }
 .tree-window .manager-header { position: sticky; top: 0; z-index: 1; }
 .tree-window-icon {

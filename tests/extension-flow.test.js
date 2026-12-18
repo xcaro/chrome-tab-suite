@@ -58,7 +58,49 @@ test('popup shares Manager filters with Recommendations and persists Settings in
   assert.equal(get('settingsAutoStatus').textContent, 'on');
   get('nav-closer').click();
   assert.equal(get('closerBadge').textContent, '1 of 2');
+  assert.equal(get('managerView').children[1]['aria-pressed'], 'true');
   assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
+});
+
+test('Manager switches views in place and keeps the filter and Settings in sync', async t => {
+  const { get, filter, records } = await open(t, [tab(1, 'one.test'), tab(2, 'two.test')]);
+  const [list, tree] = get('managerView').children;
+  const settings = get('settingsManagerView');
+  assert.deepEqual([list.textContent, tree.textContent], ['List', 'Tree']);
+  assert.equal(list['aria-pressed'], 'true');
+  list.click();
+  assert.deepEqual(records.sync, {});
+
+  filter('closer', 'one.test');
+  tree.click();
+  await settle();
+  assert.deepEqual(records.sync, { managerView: 'tree' });
+  assert.equal(settings.value, 'tree');
+  assert.equal(list['aria-pressed'], 'false');
+  assert.equal(tree['aria-pressed'], 'true');
+  assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
+  assert.equal(get('closerBadge').textContent, '1 of 2');
+
+  list.click();
+  await settle();
+  assert.equal(settings.value, 'list');
+  assert.equal(get('closerList').querySelector('.tree-window'), null);
+  assert.equal(get('closerList').querySelectorAll('.manager-tab-row').length, 1);
+});
+
+test('a failed view change keeps the saved selection and allows retrying', async t => {
+  const { get } = await open(t, []);
+  const [list, tree] = get('managerView').children;
+  t.mock.method(chrome.storage.sync, 'set', async () => { throw Error('Storage unavailable'); }, { times: 1 });
+  tree.click();
+  await settle();
+  assert.match(get('toast').textContent, /Could not save/);
+  assert.equal(get('settingsManagerView').value, 'list');
+  assert.equal(list['aria-pressed'], 'true');
+  tree.click();
+  await settle();
+  assert.equal(get('settingsManagerView').value, 'tree');
+  assert.equal(tree['aria-pressed'], 'true');
 });
 
 test('Recommendations switches between priority and root domain without losing selections or expanded groups', async t => {
@@ -69,25 +111,25 @@ test('Recommendations switches between priority and root domain without losing s
     tab(3, 'www.example.co.uk', { lastAccessed: ago(100) }),
   ]);
   const view = get('settingsRecommendationsView');
+  const [priority, byDomain] = get('recommendationsView').children;
   const list = get('recommendationsList');
   const titles = () => list.querySelectorAll('.tabset-title').map(node => node.textContent);
   get('nav-recommendations').click();
   await settle();
   assert.equal(view.value, 'priority');
+  assert.equal(priority['aria-pressed'], 'true');
   assert.deepEqual(titles(), ['Very stale', 'Stale', 'Review']);
   list.children[2].querySelector('.tabset-header').click();
   const checkbox = list.querySelector('.recommendation-selection').firstElementChild;
   checkbox.checked = true;
   checkbox.dispatchEvent(new Event('change'));
 
-  get('nav-settings').click();
-  view.value = 'domain';
-  view.dispatchEvent(new Event('change'));
+  byDomain.click();
   await settle();
   assert.deepEqual(records.sync, { recommendationsView: 'domain' });
+  assert.equal(view.value, 'domain');
+  assert.equal(byDomain['aria-pressed'], 'true');
   assert.equal(get('settingsManagerView').value, 'list');
-  get('nav-recommendations').click();
-  await settle();
   assert.deepEqual(titles(), ['example.co.uk', 'another.co.uk']);
   assert.equal(get('recommendationsBadge').textContent, '3');
   const domain = list.firstElementChild;
@@ -99,9 +141,15 @@ test('Recommendations switches between priority and root domain without losing s
   assert.deepEqual(selections.map(el => el.firstElementChild.checked), [false, true]);
   assert.equal(get('recommendationsSelection').textContent, '1 selected');
 
-  await chrome.storage.sync.set({ recommendationsView: 'priority' });
+  get('nav-settings').click();
+  view.value = 'priority';
+  view.dispatchEvent(new Event('change'));
   await settle();
-  assert.equal(view.value, 'priority');
+  assert.equal(records.sync.recommendationsView, 'priority');
+  assert.equal(priority['aria-pressed'], 'true');
+  assert.equal(byDomain['aria-pressed'], 'false');
+  get('nav-recommendations').click();
+  await settle();
   assert.deepEqual(titles(), ['Very stale', 'Stale', 'Review']);
   assert.equal(list.children[2].querySelector('.recommendation-selection').firstElementChild.checked, true);
 });
@@ -397,6 +445,8 @@ test('opening a view reads saved preferences without rewriting them or loading h
   assert.deepEqual(records, before);
   assert.equal(get('settingsTheme').value, 'light');
   assert.equal(get('settingsRecommendationsView').value, 'domain');
+  assert.equal(get('managerView').children[1]['aria-pressed'], 'true');
+  assert.equal(get('recommendationsView').children[1]['aria-pressed'], 'true');
   assert.equal(document.body.dataset.uiMode, 'popup');
   assert.equal(get('keepModeToggle').checked, false);
   assert.equal(get('settingsAutoDetect').checked, true);

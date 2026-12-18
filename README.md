@@ -6,6 +6,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 
 ### Manager
 
+- Switch between **List** (default) and **Tree** above the tab list or in **Settings → Manager → View**. Both controls share the same saved preference.
 - List groups web tabs by root domain and Chrome pages by address, such as `chrome://settings` or `chrome://history`. New Tab pages, `about:blank` and tabs without a URL appear under **Blank tabs**.
 - Tree shows Chrome pages and blank tabs as separate rows in each window. Domain and host-only filters only match web tabs.
 - **Open tabs** and window totals count every tab. **3 of 5** means Manager shows 3 of the 5 tabs in the selected windows.
@@ -38,7 +39,8 @@ Chrome extension for managing open tabs from one popup or side panel.
 ### Recommendations
 
 - Reviews inactive tabs by last access: Review (7+ days), Stale (30+ days), and Very stale (90+ days). Active and pinned tabs are excluded.
-- Choose **Settings → Recommendations → View** to group tabs by **Priority** (default) or **Domain**. Domain combines subdomains under the same root domain as Manager. The oldest tab in each group determines the group's order and dot color. Switching views keeps your selection.
+- Choose **Priority** (default) or **Domain** above the recommended tabs or in **Settings → Recommendations → View**. Both controls share the same saved preference. Switching views keeps your selection.
+- Domain combines subdomains under the same root domain as Manager. The oldest tab in each group determines the group's order and dot color.
 - Can save selected tabs to Vault before closing.
 - A ribbon marks public tab URLs that already have a matching bookmark.
 - Inactive Google (.com, .com.vn, .co.uk), Bing, and DuckDuckGo search pages can show the tabs they opened when at least one was active more recently. Expand the list to jump to a child tab. Selection and closure apply to the parent row.

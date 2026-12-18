@@ -14,10 +14,10 @@ type IdsByTag = {
     | 'mergeNotice' | 'toast';
   span:
     | 'closerFilterBadge' | 'windowFilterLabel' | 'tabSortStatus'
-    | 'closerListLabel' | 'closerBadge' | 'treeWindowActions'
+    | 'closerListLabel' | 'closerBadge' | 'managerView'
     | 'vaultFilterBadge' | 'vaultMatchBadge' | 'dedupFilterBadge'
     | 'dupBadge' | 'recommendationsHiddenCount' | 'recommendationsBadge'
-    | 'mergeSourceLabel';
+    | 'recommendationsView' | 'mergeSourceLabel';
   input:
     | 'closerDomainInput' | 'closerHostOnlyToggle' | 'closerBlankOnlyToggle'
     | 'vaultDomainInput' | 'folderName' | 'skipDupes'

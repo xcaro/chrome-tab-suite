@@ -92,12 +92,10 @@ test('Tree windows use the List disclosure, defer rows and retain expansion thro
   const rendered = [];
   function refresh(filtered = false) {
     rendered.length = 0;
-    const treeWindowActions = document.createElement('div');
     renderTabTree(list, model, {
-      filtered, expandedWindows, treeWindowActions, collapsed: new Set(),
+      filtered, expandedWindows, collapsed: new Set(),
       renderRow(item) { rendered.push(item.windowId); return document.createElement('div'); },
     });
-    return treeWindowActions.children[0];
   }
 
   refresh();
@@ -110,14 +108,14 @@ test('Tree windows use the List disclosure, defer rows and retain expansion thro
   assert.equal(header.children.at(-1)['aria-expanded'], 'false');
   header.click();
   assert.equal(rendered.length, 80);
-  assert.equal(refresh(true), undefined);
+  refresh(true);
   assert.equal(rendered.length, 240);
-  const toggleAll = refresh();
+  refresh();
   assert.deepEqual(rendered, Array(80).fill(2));
-  toggleAll.click();
-  assert.equal(expandedWindows.size, 0);
-  toggleAll.click();
-  assert.deepEqual([...expandedWindows], [1, 2, 3]);
+  list.children[0].querySelector('.manager-header').click();
+  assert.deepEqual(expandedWindows, new Set([1, 2]));
+  list.children[1].querySelector('.manager-header').click();
+  assert.deepEqual(expandedWindows, new Set([1]));
   assert.equal(model.visibleTabs.length, 240);
 });
 

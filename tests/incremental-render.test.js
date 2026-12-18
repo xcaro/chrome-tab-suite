@@ -128,11 +128,8 @@ test('Tree reuses parents with new descendants and keeps fold, action targets an
   assert.equal(block.children[2].querySelector('.tab-meta-title').textContent, 'New child');
   parent.querySelector('.tree-actions').click();
   assert.deepEqual(get('branchTabs').children.map(row => row.title), [tabs[0].url, 'https://site.test/4']);
-  const toggle = get('treeWindowActions').firstElementChild;
-  assert.equal(toggle.textContent, 'Collapse all');
-  toggle.click();
-  assert.equal(toggle.textContent, 'Expand all');
-  toggle.click();
+  assert.equal(list.children[1].querySelector('.tab-tree'), null);
+  list.children[1].querySelector('.manager-header').click();
   assert.equal(list.children[1].querySelector('.tab-tree').children.length, 1);
 });
 

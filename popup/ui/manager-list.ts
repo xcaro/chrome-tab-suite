@@ -28,7 +28,6 @@ export function initManagerList(manager: ManagerState, {
   isBookmarked, onFocus, onCloseTab, onCloseGroup, requestMove, arrangeAtEdge, openBranchDialog,
 }: ManagerActions): (model: ManagerModel) => void {
   const { expandedRoots, collapsedBranches, expandedWindows, arrangingWindows } = manager;
-  const treeWindowActions = byId('treeWindowActions');
   const list = byId('closerList');
   const badge = byId('closerBadge');
   const label = byId('closerListLabel');
@@ -155,7 +154,7 @@ export function initManagerList(manager: ManagerState, {
     }, state, extra);
     if (treeView) {
       renderTabTree(list, model, {
-        filtered, collapsed: collapsedBranches, expandedWindows, treeWindowActions,
+        filtered, collapsed: collapsedBranches, expandedWindows,
         renderRow, onBranch: openBranchDialog,
       });
     } else {
@@ -165,7 +164,6 @@ export function initManagerList(manager: ManagerState, {
 
   return model => {
     const { treeView, visibleTabs, filtered, hasDomainFilter, onlyBlankTabs } = model;
-    if (!treeView || !visibleTabs.length) treeWindowActions.replaceChildren();
     label.textContent = filtered ? 'Matched tabs'
       : visibleTabs.length < model.totalTabs ? 'Visible tabs' : 'All tabs';
     badge.style.display = model.totalTabs ? '' : 'none';

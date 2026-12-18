@@ -11,7 +11,6 @@ export type TreeOptions = {
   filtered: boolean;
   collapsed: Set<number>;
   expandedWindows: Set<number>;
-  treeWindowActions: HTMLElement;
   renderRow: (tab: Tab, state: NodeState, extra?: unknown[]) => HTMLElement;
   onBranch: (tabs: Tab[]) => void;
 };
@@ -132,7 +131,7 @@ export function renderTabTree(
   options: TreeOptions,
 ): void {
   const { windowNames, windowTabCounts } = windowContext;
-  const { expandedWindows, treeWindowActions, filtered } = options;
+  const { expandedWindows, filtered } = options;
   const tree = buildTabTree(allTabs, visibleTabs);
   const liveIds = new Set(allTabs.map(tab => tab.id));
   for (const id of options.collapsed) {
@@ -144,11 +143,6 @@ export function renderTabTree(
   }
 
   const windows = [...windowNames.keys()].filter(id => tree.has(id));
-  const anyExpanded = () => windows.some(id => expandedWindows.has(id));
-  function updateToggleAll() {
-    const toggle = treeWindowActions.firstElementChild;
-    if (toggle) toggle.textContent = anyExpanded() ? 'Collapse all' : 'Expand all';
-  }
 
   function buildWindowGroup(windowId: number, state: WindowState) {
     const rows = tree.get(windowId) ?? [];
@@ -174,7 +168,6 @@ export function renderTabTree(
           expandedWindows.delete(windowId);
           group.querySelector('.manager-header')?.scrollIntoView({ block: 'nearest' });
         }
-        updateToggleAll();
       },
     }, state);
     group.classList.add('tree-window');
@@ -182,28 +175,5 @@ export function renderTabTree(
     return group;
   }
 
-  function renderWindows() {
-    renderKeyedList(list, windows, id => 'window-' + id, buildWindowGroup);
-  }
-
-  if (!filtered && windows.length > 1) {
-    const toggleAll = (treeWindowActions.firstElementChild as HTMLButtonElement | null)
-      ?? document.createElement('button');
-    toggleAll.type = 'button';
-    toggleAll.className = 'merge-link';
-    toggleAll.onclick = () => {
-      const collapse = anyExpanded();
-      for (const id of windows) {
-        if (collapse) expandedWindows.delete(id);
-        else expandedWindows.add(id);
-      }
-      renderWindows();
-      updateToggleAll();
-    };
-    if (!treeWindowActions.firstElementChild) treeWindowActions.append(toggleAll);
-    updateToggleAll();
-  } else {
-    treeWindowActions.replaceChildren();
-  }
-  renderWindows();
+  renderKeyedList(list, windows, id => 'window-' + id, buildWindowGroup);
 }

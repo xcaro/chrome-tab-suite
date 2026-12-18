@@ -37,6 +37,8 @@ export function extension(t, tabs) {
   globalThis.Option = function (label, value) {
     return Object.assign(document.createElement('option'), { textContent: label, value });
   };
+  get('settingsManagerView').options = [new Option('List', 'list'), new Option('Tree', 'tree')];
+  get('settingsRecommendationsView').options = [new Option('Priority', 'priority'), new Option('Domain', 'domain')];
   get('progressFill').closest = () => null;
   const records = { local: {}, sync: {}, session: {} };
   const storage = { onChanged: event() };
