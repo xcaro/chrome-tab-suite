@@ -1,5 +1,5 @@
-import type { Tab, WindowNames } from '../../core/types.js';
-import type { Recommendation } from '../../application/recommend-tabs.js';
+import type { Tab, WindowNames } from '@core/types';
+import type { Recommendation } from '@application/recommend-tabs';
 import type { NodeState } from './keyed-list.js';
 import type { TreeView } from './tab-tree.js';
 

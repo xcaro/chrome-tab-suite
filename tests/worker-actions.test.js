@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { registerTabSort } from '../background/features/sort-tabs.js';
-import { registerWindowActions } from '../background/features/window-actions.js';
-import { registerTabActions } from '../background/features/tab-actions.js';
-import { createFilterState } from '../core/filters.js';
-import { runCommand } from '../platform/chrome/commands.js';
+import { registerTabSort } from '@background/features/sort-tabs';
+import { registerWindowActions } from '@background/features/window-actions';
+import { registerTabActions } from '@background/features/tab-actions';
+import { createFilterState } from '@core/filters';
+import { runCommand } from '@platform/chrome/commands';
 import {
   closeDuplicateGroups, closeTabBranch, moveTabsToNewWindow, moveTabsToWindowEdge, saveTabBranch, saveVault,
-} from '../popup/commands.js';
+} from '@popup/commands';
 import { extension, settle, tab } from './helpers/extension.js';
 
 test('Sort, Merge and moves share reservations including a newly created window, then release them', async t => {
@@ -112,7 +112,7 @@ test('Auto Dedup waits for manual removal before making a conflicting keep decis
   records.local.keepNewest = false;
   records.session.tabSortOpenedOrder = { last: 2, tabs: { 1: 1, 2: 2 } };
   registerTabActions();
-  const { registerAutoDedup } = await import('../background/features/auto-dedup.js');
+  const { registerAutoDedup } = await import('@background/features/auto-dedup');
   registerAutoDedup({ batchMs: 0 });
   const gate = Promise.withResolvers();
   const remove = chrome.tabs.remove;

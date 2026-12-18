@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { closeTabBranch, saveTabBranch } from '../application/tab-branch.js';
+import { closeTabBranch, saveTabBranch } from '@application/tab-branch';
 
 const branch = [
   { id: 1, active: true },

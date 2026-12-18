@@ -1,23 +1,23 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { extension, settle, tab } from './helpers/extension.js';
-import { registerWindowActions } from '../background/features/window-actions.js';
-import { registerTabActions } from '../background/features/tab-actions.js';
-import { registerTabSort } from '../background/features/sort-tabs.js';
+import { registerWindowActions } from '@background/features/window-actions';
+import { registerTabActions } from '@background/features/tab-actions';
+import { registerTabSort } from '@background/features/sort-tabs';
 
 async function open(t, tabs) {
   const view = extension(t, tabs);
   registerWindowActions();
   registerTabActions();
   registerTabSort();
-  await import('../popup/app.js?' + encodeURIComponent(t.name));
+  await import('@popup/app?' + encodeURIComponent(t.name));
   await settle();
   return view;
 }
 
 test('startup registers badge, native display mode, defaults and Merge responses', async t => {
   const { calls, records } = extension(t, [tab(1, 'a.test'), tab(2, 'a.test')]);
-  await import('../background/index.js');
+  await import('@background/index');
   await settle();
   assert.deepEqual(calls.badges, ['1']);
   assert.deepEqual(calls.popups, ['']);
@@ -392,7 +392,7 @@ test('opening a view reads saved preferences without rewriting them or loading h
   records.local.autoDetect = true;
   records.local.keepNewest = false;
   const before = structuredClone(records);
-  await import('../popup/app.js');
+  await import('@popup/app');
   await settle();
   assert.deepEqual(records, before);
   assert.equal(get('settingsTheme').value, 'light');

@@ -1,7 +1,7 @@
-import { moveTabsToNewWindow, moveTabsToWindowEdge } from '../../application/manage-tabs.js';
-import { mergeWindowsInto } from '../../application/tab-actions.js';
-import { registerCommands } from '../../platform/chrome/commands.js';
-import { withWindows } from '../operations.js';
+import { moveTabsToNewWindow, moveTabsToWindowEdge } from '@application/manage-tabs';
+import { mergeWindowsInto } from '@application/tab-actions';
+import { registerCommands } from '@platform/chrome/commands';
+import { withWindows } from '@background/operations';
 
 /** Reserve the affected windows before starting a merge or move. */
 export function registerWindowActions() {

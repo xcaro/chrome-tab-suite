@@ -1,13 +1,13 @@
-/** @import { Tab, WebTab, FilterState, Progress, BookmarkOutcome } from '../core/types.js' */
+/** @import { Tab, WebTab, FilterState, Progress, BookmarkOutcome } from '@core/types' */
 /** @typedef {{ skipPinned?: boolean, skipDupes?: boolean }} VaultFilters */
 /** @typedef {{ folderName: string, grouped?: boolean, skipDupes?: boolean, onProgress?: Progress }} BookmarkOptions */
 
-import { BookmarkService } from '../platform/chrome/bookmarks.js';
-import { TabsService } from '../platform/chrome/tabs.js';
+import { BookmarkService } from '@platform/chrome/bookmarks';
+import { TabsService } from '@platform/chrome/tabs';
 import { closeMatchingTabs } from './tab-actions.js';
-import { smartTitle } from '../core/titles.js';
-import { createFilterState } from '../core/filters.js';
-import { normalizeUrl, parseDomainLevels } from '../core/urls.js';
+import { smartTitle } from '@core/titles';
+import { createFilterState } from '@core/filters';
+import { normalizeUrl, parseDomainLevels } from '@core/urls';
 
 const MAX_BOOKMARK_WRITES = 8;
 

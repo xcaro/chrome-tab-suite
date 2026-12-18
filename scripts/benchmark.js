@@ -1,8 +1,8 @@
 // Repeatable Manager workload. Measure outstanding API calls separately from JS time.
 import assert from 'node:assert/strict';
-import { createFilterState } from '../core/filters.js';
-import { init } from '../popup/panels/manager.js';
-import { createBookmarkCache } from '../application/bookmark-cache.js';
+import { createFilterState } from '@core/filters';
+import { init } from '@popup/panels/manager';
+import { createBookmarkCache } from '@application/bookmark-cache';
 import { mockDocument } from '../tests/helpers/dom.js';
 
 async function measure(size) {

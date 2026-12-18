@@ -1,6 +1,6 @@
-/** @import { ManagerView, RecommendationsView } from '../platform/chrome/storage.js' */
+/** @import { ManagerView, RecommendationsView } from '@platform/chrome/storage' */
 
-import { createFilterState } from '../core/filters.js';
+import { createFilterState } from '@core/filters';
 import { createTabSnapshot } from './state/live-tab-refresh.js';
 import { initPanelNav } from './ui/nav.js';
 import { renderGlobalStats } from './ui/stats.js';

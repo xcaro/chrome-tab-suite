@@ -1,4 +1,4 @@
-/** @import { OpeningOrder } from '../../core/types.js' */
+/** @import { OpeningOrder } from '@core/types' */
 /** @typedef {{ last: number, tabs: OpeningOrder }} SessionOrder */
 /** @typedef {(order: SessionOrder) => boolean} Change */
 

@@ -1,13 +1,13 @@
-/** @import { Tab, ReviewedTab, TabTarget, FilterState } from '../core/types.js' */
+/** @import { Tab, ReviewedTab, TabTarget, FilterState } from '@core/types' */
 
 // =============================================================
 // application/dedupe-tabs.js
 // =============================================================
 
-import { getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '../core/duplicates.js';
-import { hasPendingNavigation } from '../core/tab-actions.js';
-import { getTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
-import { TabsService } from '../platform/chrome/tabs.js';
+import { getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '@core/duplicates';
+import { hasPendingNavigation } from '@core/tab-actions';
+import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { TabsService } from '@platform/chrome/tabs';
 import { closeMatchingTabs } from './tab-actions.js';
 
 /**

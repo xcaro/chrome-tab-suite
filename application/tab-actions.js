@@ -1,8 +1,8 @@
-/** @import { MergeRequest } from '../platform/chrome/command-types.js' */
-/** @import { Tab, TabTarget, CloseResult, MoveResult } from '../core/types.js' */
+/** @import { MergeRequest } from '@platform/chrome/command-types' */
+/** @import { Tab, TabTarget, CloseResult, MoveResult } from '@core/types' */
 
-import { hasPendingNavigation, planTabClosures } from '../core/tab-actions.js';
-import { TabsService } from '../platform/chrome/tabs.js';
+import { hasPendingNavigation, planTabClosures } from '@core/tab-actions';
+import { TabsService } from '@platform/chrome/tabs';
 
 /**
  * Apply live protection rules, then count each removal independently.

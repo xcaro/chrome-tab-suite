@@ -1,4 +1,4 @@
-/** @import { TabTarget, Tab } from '../../core/types.js' */
+/** @import { TabTarget, Tab } from '@core/types' */
 
 // Unlike session restore entries, tabs returned by a live query have IDs.
 /** @param {chrome.tabs.QueryInfo} options */

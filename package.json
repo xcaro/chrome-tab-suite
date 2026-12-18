@@ -4,15 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "build": "npm run typecheck && node esbuild.config.js",
+    "watch": "node esbuild.config.js --watch",
+    "test": "npm run build && node --import tsx --test",
     "typecheck": "tsc --project tsconfig.json",
-    "test:coverage": "node --test --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"application/*.js\" --test-coverage-include=\"background/**/*.js\" --test-coverage-include=\"core/*.js\" --test-coverage-include=\"platform/**/*.js\" --test-coverage-include=\"popup/**/*.js\"",
-    "test:chrome": "node scripts/chrome-smoke.cjs --check-close",
-    "benchmark": "node scripts/benchmark.js",
-    "benchmark:chrome": "node scripts/chrome-smoke.cjs --benchmark"
+    "test:coverage": "npm test -- --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"application/*.js\" --test-coverage-include=\"background/**/*.js\" --test-coverage-include=\"core/*.js\" --test-coverage-include=\"platform/**/*.js\" --test-coverage-include=\"popup/**/*.js\" --test-coverage-include=\"popup/ui/*.ts\" --test-coverage-exclude=\"popup/ui/*.d.ts\"",
+    "test:chrome": "npm run build && node scripts/chrome-smoke.cjs --check-close",
+    "benchmark": "node --import tsx scripts/benchmark.js",
+    "benchmark:chrome": "npm run build -- --benchmark && node scripts/chrome-smoke.cjs --benchmark"
   },
   "devDependencies": {
     "@types/chrome": "0.3.10",
+    "esbuild": "0.28.0",
+    "tsx": "4.23.16",
     "typescript": "6.0.3"
   }
 }

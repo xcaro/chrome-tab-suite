@@ -1,13 +1,13 @@
-/** @import { Preferences } from '../../platform/chrome/storage.js' */
-/** @import { Tab } from '../../core/types.js' */
+/** @import { Preferences } from '@platform/chrome/storage' */
+/** @import { Tab } from '@core/types' */
 
-import { duplicateKey, getDuplicateGroups, getDuplicateTabIdsToClose } from '../../core/duplicates.js';
-import { hasPendingNavigation } from '../../core/tab-actions.js';
-import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeMatchingTabs } from '../../application/tab-actions.js';
-import { getBackgroundPreferences } from '../preferences.js';
-import { queueDedup } from '../operations.js';
+import { duplicateKey, getDuplicateGroups, getDuplicateTabIdsToClose } from '@core/duplicates';
+import { hasPendingNavigation } from '@core/tab-actions';
+import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { TabsService } from '@platform/chrome/tabs';
+import { closeMatchingTabs } from '@application/tab-actions';
+import { getBackgroundPreferences } from '@background/preferences';
+import { queueDedup } from '@background/operations';
 
 /** @param {Preferences} settings */
 function enabled(settings) {

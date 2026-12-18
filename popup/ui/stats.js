@@ -1,7 +1,7 @@
-/** @import { SnapshotData } from '../state/live-tab-refresh.js' */
+/** @import { SnapshotData } from '@popup/state/live-tab-refresh' */
 
 import { byId } from './elements.js';
-import { countDuplicateGroups } from '../../core/duplicates.js';
+import { countDuplicateGroups } from '@core/duplicates';
 
 /**
  * @param {number} shown

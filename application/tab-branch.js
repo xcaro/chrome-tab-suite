@@ -1,8 +1,8 @@
-/** @import { ReviewedTab, WebTab } from '../core/types.js' */
+/** @import { ReviewedTab, WebTab } from '@core/types' */
 
-import { buildTabTree } from '../core/tab-tree.js';
-import { hasPendingNavigation } from '../core/tab-actions.js';
-import { TabsService } from '../platform/chrome/tabs.js';
+import { buildTabTree } from '@core/tab-tree';
+import { hasPendingNavigation } from '@core/tab-actions';
+import { TabsService } from '@platform/chrome/tabs';
 import { closeMatchingTabs } from './tab-actions.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 

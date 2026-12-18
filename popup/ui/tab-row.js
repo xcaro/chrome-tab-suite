@@ -1,5 +1,5 @@
-/** @import { Tab } from '../../core/types.js' */
-/** @import { NodeState } from './keyed-list.js' */
+/** @import { Tab } from '@core/types' */
+/** @import { NodeState } from './keyed-list.ts' */
 /** @import { RowOptions } from './list-types.js' */
 /** @typedef {{ classPrefix?: string }} FaviconOptions */
 
@@ -7,9 +7,9 @@
 // popup/ui/tab-row.js
 // =============================================================
 
-import { hasPendingNavigation } from '../../core/tab-actions.js';
-import { isBlankTab, isHttpTab } from '../../core/urls.js';
-import { memoizeNode } from './keyed-list.js';
+import { hasPendingNavigation } from '@core/tab-actions';
+import { isBlankTab, isHttpTab } from '@core/urls';
+import { memoizeNode } from './keyed-list.ts';
 
 // The position is only displayed for blank tabs. Other rows can move without
 // replacing the buttons that focus or close this page.

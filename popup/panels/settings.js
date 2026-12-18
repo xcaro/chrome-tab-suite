@@ -1,15 +1,15 @@
-/** @import { ManagerView, RecommendationsView } from '../../platform/chrome/storage.js' */
+/** @import { ManagerView, RecommendationsView } from '@platform/chrome/storage' */
 
 // =============================================================
 // popup/panels/settings.js
 // =============================================================
 
-import { byId } from '../ui/elements.js';
-import { StorageService } from '../../platform/chrome/storage.js';
-import { parseRecommendationExclusion } from '../../core/recommendations.js';
-import { buildDomainTag } from '../ui/domain-filter.js';
-import { showToast } from '../ui/toast.js';
-import { setToggleLabel } from '../ui/toggles.js';
+import { byId } from '@popup/ui/elements';
+import { StorageService } from '@platform/chrome/storage';
+import { parseRecommendationExclusion } from '@core/recommendations';
+import { buildDomainTag } from '@popup/ui/domain-filter';
+import { showToast } from '@popup/ui/toast';
+import { setToggleLabel } from '@popup/ui/toggles';
 
 async function loadAutoDetect() {
   const on = await StorageService.isEnabled('autoDetect', false);

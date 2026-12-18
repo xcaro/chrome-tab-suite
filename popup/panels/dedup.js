@@ -1,28 +1,28 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { NodeState } from '../ui/keyed-list.js' */
-/** @import { Tab, WindowNames } from '../../core/types.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { NodeState } from '@popup/ui/keyed-list' */
+/** @import { Tab, WindowNames } from '@core/types' */
 
 // =============================================================
 // popup/panels/dedup.js
 // =============================================================
 
-import { byId } from '../ui/elements.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeMatchingTabs } from '../../application/tab-actions.js';
-import { duplicateKey } from '../../core/duplicates.js';
-import { createFilterState } from '../../core/filters.js';
-import { StorageService } from '../../platform/chrome/storage.js';
-import { buildWindowContext } from '../../core/windows.js';
-import { bindBulkAction, withButtonLock } from '../ui/buttons.js';
-import { confirmCloseDuplicates, confirmCloseTabs } from '../ui/close-tabs-dialog.js';
-import { createDomainFilter } from '../ui/domain-filter.js';
-import { buildExpandableGroup } from '../ui/expandable-group.js';
-import { renderKeyedList } from '../ui/keyed-list.js';
-import { renderEmptyState } from '../ui/empty-state.js';
-import { showActionResult } from '../ui/action-result.js';
-import { errorMessage, showToast } from '../ui/toast.js';
-import { buildDuplicateModel } from '../../application/dedupe-tabs.js';
-import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../commands.js';
+import { byId } from '@popup/ui/elements';
+import { TabsService } from '@platform/chrome/tabs';
+import { closeMatchingTabs } from '@application/tab-actions';
+import { duplicateKey } from '@core/duplicates';
+import { createFilterState } from '@core/filters';
+import { StorageService } from '@platform/chrome/storage';
+import { buildWindowContext } from '@core/windows';
+import { bindBulkAction, withButtonLock } from '@popup/ui/buttons';
+import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
+import { createDomainFilter } from '@popup/ui/domain-filter';
+import { buildExpandableGroup } from '@popup/ui/expandable-group';
+import { renderKeyedList } from '@popup/ui/keyed-list';
+import { renderEmptyState } from '@popup/ui/empty-state';
+import { showActionResult } from '@popup/ui/action-result';
+import { errorMessage, showToast } from '@popup/ui/toast';
+import { buildDuplicateModel } from '@application/dedupe-tabs';
+import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@popup/commands';
 
 /** @param {TabSnapshot} snapshot */
 export function init(snapshot) {

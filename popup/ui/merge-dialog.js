@@ -1,9 +1,9 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { WindowChoice, WindowNames } from '../../core/types.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { WindowChoice, WindowNames } from '@core/types' */
 
 import { byId } from './elements.js';
-import { buildMergeWindows } from '../../core/windows.js';
-import { runCommand } from '../../platform/chrome/commands.js';
+import { buildMergeWindows } from '@core/windows';
+import { runCommand } from '@platform/chrome/commands';
 import { showActionResult } from './action-result.js';
 import { errorMessage, showToast } from './toast.js';
 

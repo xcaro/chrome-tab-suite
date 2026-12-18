@@ -7,7 +7,7 @@ import {
   matchesDomainFilter,
   normalizeUrl,
   parseDomainLevels,
-} from '../core/urls.js';
+} from '@core/urls';
 
 test('normalizeUrl rejects browser-internal protocols', () => {
   assert.equal(normalizeUrl('chrome://extensions'), null);

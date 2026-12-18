@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createFilterState } from '../core/filters.js';
+import { createFilterState } from '@core/filters';
 
 test('filter state normalizes and dedupes added tokens', () => {
   const filter = createFilterState();

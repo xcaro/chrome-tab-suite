@@ -1,6 +1,6 @@
 import type {
   BookmarkOutcome, CloseResult, ConfirmedPage, Edge, MoveResult, Progress, ReviewedTab, TabTarget,
-} from '../../core/types.js';
+} from '@core/types';
 
 export type SortUndo = { current: string; order: number[] };
 export type SortResult = { moved?: number; error?: string; undo?: SortUndo | null };

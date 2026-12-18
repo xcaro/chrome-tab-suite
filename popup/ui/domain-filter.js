@@ -1,10 +1,10 @@
-/** @import { FilterState } from '../../core/types.js' */
+/** @import { FilterState } from '@core/types' */
 
 // =============================================================
 // popup/ui/domain-filter.js
 // =============================================================
 
-import { isDomainToken } from '../../core/urls.js';
+import { isDomainToken } from '@core/urls';
 
 /**
  * @param {string} value

@@ -3,10 +3,20 @@
     "allowJs": true,
     "checkJs": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
     "strict": true,
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
+    "paths": {
+      "@application/*": ["./application/*"],
+      "@background/*": ["./background/*"],
+      "@core/*": ["./core/*"],
+      "@platform/*": ["./platform/*"],
+      "@popup/*": ["./popup/*"]
+    },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["chrome"]
   },
@@ -15,6 +25,7 @@
     "background/**/*.js",
     "core/**/*.js",
     "platform/**/*.js",
-    "popup/**/*.js"
+    "popup/**/*.js",
+    "popup/**/*.ts"
   ]
 }

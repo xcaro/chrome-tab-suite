@@ -4,9 +4,9 @@
 // Clears the badge automatically when there are no duplicates.
 // =============================================================
 
-import { getBackgroundPreferences } from '../preferences.js';
-import { countDuplicateGroups } from '../../core/duplicates.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
+import { getBackgroundPreferences } from '@background/preferences';
+import { countDuplicateGroups } from '@core/duplicates';
+import { TabsService } from '@platform/chrome/tabs';
 
 const BADGE_COLOR = '#E0462A';
 

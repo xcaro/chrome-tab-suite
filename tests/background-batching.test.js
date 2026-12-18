@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getTabOpeningOrder, registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
+import { getTabOpeningOrder, registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
 
 function event() {
   const listeners = [];
@@ -65,7 +65,7 @@ test('opening order batches 500 creations, replacements and removals in event or
 
 test('Auto Dedup scans once for 100 events and limits actions to still matching triggers', async t => {
   const { live, counts, removed, tabs } = mockWorker(t);
-  const { registerAutoDedup } = await import('../background/features/auto-dedup.js');
+  const { registerAutoDedup } = await import('@background/features/auto-dedup');
   registerAutoDedup({ batchMs: 0 });
   const complete = tab => tabs.onUpdated.dispatch(tab.id, { status: 'complete' }, tab);
   for (let id = 0; id < 500; id++) live.set(id, { id, url: 'https://example.org/' + id });

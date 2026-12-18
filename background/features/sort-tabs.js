@@ -1,11 +1,11 @@
-/** @import { Tab } from '../../core/types.js' */
-/** @import { SortUndo } from '../../platform/chrome/command-types.js' */
+/** @import { Tab } from '@core/types' */
+/** @import { SortUndo } from '@platform/chrome/command-types' */
 
-import { registerCommands } from '../../platform/chrome/commands.js';
-import { withWindows } from '../operations.js';
-import { isFixedTab, planTabMoves, planTabOrder } from '../../core/tab-order.js';
-import { getTabOpeningOrder } from '../../platform/chrome/tab-opening-order.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
+import { registerCommands } from '@platform/chrome/commands';
+import { withWindows } from '@background/operations';
+import { isFixedTab, planTabMoves, planTabOrder } from '@core/tab-order';
+import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { TabsService } from '@platform/chrome/tabs';
 
 /** @param {number} windowId */
 function orderedTabs(windowId) {

@@ -1,8 +1,8 @@
-/** @import { ManagerState, ManagerModel } from '../state/manager.js' */
+/** @import { ManagerState, ManagerModel } from '@popup/state/manager' */
 
 import { byId } from './elements.js';
-import { windowHueForId } from '../../core/windows.js';
-import { renderKeyedList } from './keyed-list.js';
+import { windowHueForId } from '@core/windows';
+import { renderKeyedList } from './keyed-list.ts';
 
 /**
  * @param {ManagerState} manager

@@ -1,4 +1,4 @@
-/** @import { Tab, TabTarget, FilterState, Edge } from '../core/types.js' */
+/** @import { Tab, TabTarget, FilterState, Edge } from '@core/types' */
 /** @typedef {Map<string, Tab[]>} DomainGroups */
 /**
  * @typedef {object} ManagerFilters
@@ -13,13 +13,13 @@
 // application/manage-tabs.js
 // =============================================================
 
-import { hasPendingNavigation, planTabEdgeMove } from '../core/tab-actions.js';
-import { TabsService } from '../platform/chrome/tabs.js';
+import { hasPendingNavigation, planTabEdgeMove } from '@core/tab-actions';
+import { TabsService } from '@platform/chrome/tabs';
 import { appendTabs, closeMatchingTabs } from './tab-actions.js';
 import {
   isBlankOrChromeTab, isBlankTab, isHostOnlyUrl, isHttpTab, isManagerTab, parseDomainLevels,
-} from '../core/urls.js';
-import { buildWindowContext, groupTabsByWindow } from '../core/windows.js';
+} from '@core/urls';
+import { buildWindowContext, groupTabsByWindow } from '@core/windows';
 
 /** @param {Tab} tab */
 function managerGroup(tab) {

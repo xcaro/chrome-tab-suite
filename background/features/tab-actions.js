@@ -1,11 +1,11 @@
-import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../../application/dedupe-tabs.js';
-import { closeManagerGroup } from '../../application/manage-tabs.js';
-import { closeRecommendedTabs, saveAndCloseRecommendedTabs } from '../../application/recommend-tabs.js';
-import { saveVault } from '../../application/save-vault.js';
-import { closeTabBranch, saveTabBranch } from '../../application/tab-branch.js';
-import { createFilterState } from '../../core/filters.js';
-import { registerCommands } from '../../platform/chrome/commands.js';
-import { queueDedup } from '../operations.js';
+import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@application/dedupe-tabs';
+import { closeManagerGroup } from '@application/manage-tabs';
+import { closeRecommendedTabs, saveAndCloseRecommendedTabs } from '@application/recommend-tabs';
+import { saveVault } from '@application/save-vault';
+import { closeTabBranch, saveTabBranch } from '@application/tab-branch';
+import { createFilterState } from '@core/filters';
+import { registerCommands } from '@platform/chrome/commands';
+import { queueDedup } from '@background/operations';
 
 /** Rebuild filter state from the request and run confirmed tab operations in the worker. */
 export function registerTabActions() {

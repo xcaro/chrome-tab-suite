@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { registerActionMode } from '../background/action-mode.js';
-import { createFilterState } from '../core/filters.js';
-import { parseDomainLevels } from '../core/urls.js';
+import ts from 'typescript';
+import { registerActionMode } from '@background/action-mode';
+import { createFilterState } from '@core/filters';
+import { parseDomainLevels } from '@core/urls';
 
 test('pasted addresses keep the path and optional query or fragment', () => {
   const filter = createFilterState();
@@ -50,6 +51,23 @@ test('the declared Chrome baseline has valid extension entry points', () => {
   }
 });
 
+test('Chrome loads self-contained popup and service worker bundles', () => {
+  const manifestUrl = new URL('../manifest.json', import.meta.url);
+  const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8'));
+  const panelUrl = new URL(manifest.side_panel.default_path, manifestUrl);
+  const html = readFileSync(panelUrl, 'utf8');
+  const script = html.match(/<script\b[^>]*\bsrc="([^"]+)"/);
+  assert.ok(script, 'Missing popup entry point');
+  assert.equal(manifest.background.type, 'module');
+  const worker = new URL(manifest.background.service_worker, manifestUrl);
+  for (const url of [worker, new URL(script[1], panelUrl)]) {
+    // Node's tsx loader can resolve aliases that Chrome cannot.
+    const source = readFileSync(url, 'utf8');
+    assert.ok(source.length, url.pathname);
+    assert.deepEqual(ts.preProcessFile(source).importedFiles, [], url.pathname);
+  }
+});
+
 test('the popup element types match every static ID and tag in the shared document', () => {
   const html = readFileSync(new URL('../popup/app.html', import.meta.url), 'utf8');
   const types = readFileSync(new URL('../popup/ui/element-types.d.ts', import.meta.url), 'utf8');
@@ -83,7 +101,7 @@ test('a displaced panel waits for its own window and ignores outdated focus chec
     },
   };
   t.after(() => { delete globalThis.window; delete globalThis.chrome; });
-  await import('../popup/inactive.js');
+  await import('@popup/inactive');
   await focusChanged(2);
   assert.equal(closed, 0);
 

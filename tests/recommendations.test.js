@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { getRecommendations } from '../core/recommendations.js';
+import { getRecommendations } from '@core/recommendations';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = Date.UTC(2026, 0, 1);

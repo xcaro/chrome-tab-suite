@@ -1,9 +1,9 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { Tab } from '../../core/types.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { Tab } from '@core/types' */
 
 import { byId } from './elements.js';
-import { canCloseInBranch } from '../../application/tab-branch.js';
-import { closeTabBranch, saveTabBranch } from '../commands.js';
+import { canCloseInBranch } from '@application/tab-branch';
+import { closeTabBranch, saveTabBranch } from '@popup/commands';
 import { showActionResult } from './action-result.js';
 import { errorMessage, showToast } from './toast.js';
 

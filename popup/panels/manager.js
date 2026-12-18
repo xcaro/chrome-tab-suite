@@ -1,21 +1,21 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { ManagerView } from '../../platform/chrome/storage.js' */
-/** @import { FilterState, Tab, Edge } from '../../core/types.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { ManagerView } from '@platform/chrome/storage' */
+/** @import { FilterState, Tab, Edge } from '@core/types' */
 
-import { byId } from '../ui/elements.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '../commands.js';
-import { createManagerState } from '../state/manager.js';
-import { createDomainFilter } from '../ui/domain-filter.js';
-import { showActionResult } from '../ui/action-result.js';
-import { errorMessage, showToast } from '../ui/toast.js';
-import { bindBulkAction } from '../ui/buttons.js';
-import { confirmCloseTabs } from '../ui/close-tabs-dialog.js';
-import { initMergeDialog } from '../ui/merge-dialog.js';
-import { initTabSort } from '../ui/tab-sort.js';
-import { initBranchDialog } from '../ui/branch-dialog.js';
-import { initWindowFilter } from '../ui/window-filter.js';
-import { initManagerList } from '../ui/manager-list.js';
+import { byId } from '@popup/ui/elements';
+import { TabsService } from '@platform/chrome/tabs';
+import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '@popup/commands';
+import { createManagerState } from '@popup/state/manager';
+import { createDomainFilter } from '@popup/ui/domain-filter';
+import { showActionResult } from '@popup/ui/action-result';
+import { errorMessage, showToast } from '@popup/ui/toast';
+import { bindBulkAction } from '@popup/ui/buttons';
+import { confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
+import { initMergeDialog } from '@popup/ui/merge-dialog';
+import { initTabSort } from '@popup/ui/tab-sort';
+import { initBranchDialog } from '@popup/ui/branch-dialog';
+import { initWindowFilter } from '@popup/ui/window-filter';
+import { initManagerList } from '@popup/ui/manager-list';
 
 /**
  * @param {FilterState} filterState

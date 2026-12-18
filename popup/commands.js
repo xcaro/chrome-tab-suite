@@ -1,7 +1,7 @@
-/** @import { TabTarget, ReviewedTab, Edge, FilterState, Progress } from '../core/types.js' */
-/** @import { VaultRequest, ReviewRequest } from '../platform/chrome/command-types.js' */
+/** @import { TabTarget, ReviewedTab, Edge, FilterState, Progress } from '@core/types' */
+/** @import { VaultRequest, ReviewRequest } from '@platform/chrome/command-types' */
 
-import { runCommand } from '../platform/chrome/commands.js';
+import { runCommand } from '@platform/chrome/commands';
 
 // Send the reviewed identity, not titles, icons or mutable UI objects.
 /** @param {TabTarget} tab */

@@ -1,6 +1,6 @@
-/** @import { Preferences } from '../platform/chrome/storage.js' */
+/** @import { Preferences } from '@platform/chrome/storage' */
 
-import { StorageService } from '../platform/chrome/storage.js';
+import { StorageService } from '@platform/chrome/storage';
 
 /** @type {Preferences} */
 const defaults = { autoDetect: false, keepNewest: true, enabledFeatures: {} };

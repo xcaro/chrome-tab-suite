@@ -1,22 +1,18 @@
-/** @typedef {{ node?: HTMLElement, inputs?: unknown[] }} NodeState */
-/** @typedef {NodeState & { key: unknown }} KeyedState */
+export type NodeState = { node?: HTMLElement; inputs?: readonly unknown[] };
+type KeyedState<K = unknown> = NodeState & { key: K };
 
 // Attach state to live nodes so switching views or showing an empty state
 // also releases the old items, including their handlers and tab data.
-/** @type {WeakMap<Element, KeyedState>} */
-const records = new WeakMap();
+const records = new WeakMap<Element, KeyedState>();
 
-/**
- * Reuse each child’s state while its key remains in the same list.
- * @template T, K
- * @param {HTMLElement} parent
- * @param {T[]} items
- * @param {(item: T) => K} keyOf
- * @param {(item: T, state: NodeState & { key: K }) => HTMLElement} render
- */
-export function renderKeyedList(parent, items, keyOf, render) {
-  /** @type {Map<unknown, KeyedState>} */
-  const previous = new Map();
+/** Reuse each child’s state while its key remains in the same list. */
+export function renderKeyedList<T, K>(
+  parent: HTMLElement,
+  items: readonly T[],
+  keyOf: (item: T) => K,
+  render: (item: T, state: KeyedState<K>) => HTMLElement,
+): void {
+  const previous = new Map<unknown, KeyedState>();
   for (const node of parent.children) {
     const record = records.get(node);
     if (record) previous.set(record.key, record);
@@ -24,7 +20,8 @@ export function renderKeyedList(parent, items, keyOf, render) {
 
   const nodes = items.map(item => {
     const key = keyOf(item);
-    const record = /** @type {NodeState & { key: K }} */ (previous.get(key) ?? { key });
+    // A reused record was indexed by this exact key.
+    const record = (previous.get(key) ?? { key }) as KeyedState<K>;
     const node = render(item, record);
     records.set(node, record);
     record.node = node;
@@ -39,8 +36,7 @@ export function renderKeyedList(parent, items, keyOf, render) {
 
   // Remove obsolete nodes first. A deletion should not move every following
   // sibling and blur its focused button.
-  /** @type {Set<Element>} */
-  const keep = new Set(nodes);
+  const keep = new Set<Element>(nodes);
   for (const node of [...parent.children]) {
     if (!keep.has(node)) node.remove();
   }
@@ -50,13 +46,8 @@ export function renderKeyedList(parent, items, keyOf, render) {
   });
 }
 
-/**
- * Reuse the existing element when every input retains its value or object identity.
- * @param {NodeState} state
- * @param {unknown[]} inputs
- * @param {() => HTMLElement} create
- */
-export function memoizeNode(state, inputs, create) {
+/** Reuse the existing element when every input retains its value or object identity. */
+export function memoizeNode(state: NodeState, inputs: readonly unknown[], create: () => HTMLElement): HTMLElement {
   const previous = state.inputs;
   if (state.node && previous?.length === inputs.length && inputs.every((value, i) => value === previous[i])) {
     return state.node;

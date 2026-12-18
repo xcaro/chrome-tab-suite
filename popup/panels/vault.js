@@ -1,20 +1,20 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
 
 // =============================================================
 // popup/panels/vault.js
 // =============================================================
 
-import { byId } from '../ui/elements.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { isDomainToken } from '../../core/urls.js';
-import { createFilterState } from '../../core/filters.js';
-import { createDomainFilter } from '../ui/domain-filter.js';
-import { renderEmptyState } from '../ui/empty-state.js';
-import { buildTabRow, reuseTabRow } from '../ui/tab-row.js';
-import { renderKeyedList } from '../ui/keyed-list.js';
-import { errorMessage, showToast } from '../ui/toast.js';
-import { collectVaultTabs, formatVaultDate } from '../../application/save-vault.js';
-import { saveVault } from '../commands.js';
+import { byId } from '@popup/ui/elements';
+import { TabsService } from '@platform/chrome/tabs';
+import { isDomainToken } from '@core/urls';
+import { createFilterState } from '@core/filters';
+import { createDomainFilter } from '@popup/ui/domain-filter';
+import { renderEmptyState } from '@popup/ui/empty-state';
+import { buildTabRow, reuseTabRow } from '@popup/ui/tab-row';
+import { renderKeyedList } from '@popup/ui/keyed-list';
+import { errorMessage, showToast } from '@popup/ui/toast';
+import { collectVaultTabs, formatVaultDate } from '@application/save-vault';
+import { saveVault } from '@popup/commands';
 
 /** @param {number} pct */
 function setProgress(pct) {

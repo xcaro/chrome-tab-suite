@@ -1,4 +1,4 @@
-/** @import { Tab, WindowInfo } from '../../core/types.js' */
+/** @import { Tab, WindowInfo } from '@core/types' */
 /** @typedef {{ tabs: Tab[], windows: WindowInfo[], windowCount: number }} SnapshotData */
 /** @typedef {ReturnType<typeof createTabSnapshot>} TabSnapshot */
 /**
@@ -11,8 +11,8 @@
  * @property {number} [debounceMs]
  */
 
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { createBookmarkCache } from '../../application/bookmark-cache.js';
+import { TabsService } from '@platform/chrome/tabs';
+import { createBookmarkCache } from '@application/bookmark-cache';
 
 /** @param {chrome.tabs.OnUpdatedInfo} changes */
 function relevantUpdate(changes) {

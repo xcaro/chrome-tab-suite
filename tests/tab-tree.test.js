@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFilterState } from '../core/filters.js';
-import { buildTabTree } from '../core/tab-tree.js';
-import { StorageService } from '../platform/chrome/storage.js';
-import { renderTabTree } from '../popup/ui/tab-tree.js';
-import { buildManagerModel } from '../application/manage-tabs.js';
+import { createFilterState } from '@core/filters';
+import { buildTabTree } from '@core/tab-tree';
+import { StorageService } from '@platform/chrome/storage';
+import { renderTabTree } from '@popup/ui/tab-tree';
+import { buildManagerModel } from '@application/manage-tabs';
 import { mockDocument } from './helpers/dom.js';
 
 function tab(id, openerTabId, overrides) {

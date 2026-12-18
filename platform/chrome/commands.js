@@ -1,5 +1,5 @@
 /** @import { Commands, Handlers, Reply } from './command-types.js' */
-/** @import { Progress } from '../../core/types.js' */
+/** @import { Progress } from '@core/types' */
 
 // A closed popup cannot receive progress. The worker must still finish the operation.
 /**

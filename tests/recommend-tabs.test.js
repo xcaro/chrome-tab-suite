@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { createFilterState } from '../core/filters.js';
-import { createBookmarkCache } from '../application/bookmark-cache.js';
-import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '../application/recommend-tabs.js';
+import { createFilterState } from '@core/filters';
+import { createBookmarkCache } from '@application/bookmark-cache';
+import { closeRecommendedTabs, saveAndCloseRecommendedTabs, scanRecommendations } from '@application/recommend-tabs';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = Date.now();

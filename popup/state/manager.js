@@ -1,8 +1,8 @@
-/** @import { Tab, FilterState } from '../../core/types.js' */
+/** @import { Tab, FilterState } from '@core/types' */
 /** @typedef {ReturnType<typeof createManagerState>} ManagerState */
 /** @typedef {ReturnType<ManagerState['update']>} ManagerModel */
 
-import { buildManagerModel } from '../../application/manage-tabs.js';
+import { buildManagerModel } from '@application/manage-tabs';
 
 // Each open view owns its selection. List and Tree share the same action targets.
 /** @param {FilterState} filterState */

@@ -3,8 +3,8 @@
 // =============================================================
 
 import { registerActionMode } from './action-mode.js';
-import { StorageService } from '../platform/chrome/storage.js';
-import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
+import { StorageService } from '@platform/chrome/storage';
+import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
 import { registerAutoDedup } from './features/auto-dedup.js';
 import { registerBadge } from './features/badge.js';
 import { registerWindowActions } from './features/window-actions.js';

@@ -1,20 +1,13 @@
-/** @import { Tab } from '../../core/types.js' */
-/** @import { NodeState } from './keyed-list.js' */
-/** @import { ActionLabel, GroupOptions, GroupState, RowOptions, TabGroup, WindowAction } from './list-types.js' */
-
-// =============================================================
-// popup/ui/expandable-group.js
-// =============================================================
-
-import { groupTabsByWindow, windowHueForId } from '../../core/windows.js';
-import { memoizeNode, renderKeyedList } from './keyed-list.js';
+import type { Tab } from '@core/types';
+import type { ActionLabel, GroupOptions, GroupState, RowOptions, TabGroup, WindowAction } from './list-types.js';
+import { groupTabsByWindow, windowHueForId } from '@core/windows';
+import { memoizeNode, renderKeyedList, type NodeState } from './keyed-list.ts';
 import { buildFavicon, buildTabRow, reuseTabRow } from './tab-row.js';
 
-/**
- * @param {ActionLabel} action
- * @param {(event: MouseEvent) => void} onClick
- */
-function buildActionButton(action, onClick) {
+type WindowSection = { id: number; hue: number; label: string; members?: Tab[] };
+type SectionState = NodeState & { actions?: WindowAction[] };
+
+function buildActionButton(action: ActionLabel, onClick: (event: MouseEvent) => void) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = action.className;
@@ -32,33 +25,28 @@ function buildActionButton(action, onClick) {
   return btn;
 }
 
-/** @param {ActionLabel[]} actions */
-function actionInputs(actions) {
+function actionInputs(actions: ActionLabel[]) {
   return actions.flatMap(action => [action.label, action.className, action.title, action.disabled, action.opensDialog]);
 }
 
-/**
- * @param {HTMLElement} list
- * @param {TabGroup} options
- * @param {(tab: Tab, state: NodeState) => HTMLElement} renderRow
- */
-function renderSections(list, { tabs, windowNames, windowActions }, renderRow) {
+function renderSections(
+  list: HTMLElement,
+  { tabs, windowNames, windowActions }: TabGroup,
+  renderRow: (tab: Tab, state: NodeState) => HTMLElement,
+) {
   if (!windowNames) {
     renderKeyedList(list, tabs, tab => tab.id, renderRow);
     return;
   }
 
-  /** @type {Array<{ id: number, hue: number, label: string, members?: Tab[] }>} */
-  const sections = [];
+  const sections: WindowSection[] = [];
   for (const [id, members] of groupTabsByWindow(tabs)) {
     const hue = windowHueForId(windowNames, id);
     const label = windowNames.get(id) ?? 'W?';
     sections.push({ id, hue, label }, { id, hue, label, members });
   }
   renderKeyedList(list, sections, item => item.members ? item.id : 'divider-' + item.id,
-    ({ id, hue, label, members }, record) => {
-      /** @type {NodeState & { actions?: WindowAction[] }} */
-      const state = record;
+    ({ id, hue, label, members }, state: SectionState) => {
       if (members) {
         const block = state.node ?? document.createElement('div');
         block.className = 'window-block';
@@ -80,8 +68,7 @@ function renderSections(list, { tabs, windowNames, windowActions }, renderRow) {
     });
 }
 
-/** @param {GroupState} state */
-function renderHeader(state) {
+function renderHeader(state: GroupState) {
   const {
     tabs, title = tabs[0]?.title ?? '', countLabel = '×' + tabs.length, headerIcon,
     headerActions = [], collapsible = true, classPrefix = 'tabset',
@@ -126,11 +113,7 @@ function renderHeader(state) {
   });
 }
 
-/**
- * @param {GroupState} state
- * @param {HTMLElement} row
- */
-function removeTabRow(state, row) {
+function removeTabRow(state: GroupState, row: HTMLElement) {
   if (!state.node.contains(row)) return;
   state.tabCount--;
   if (!state.tabCount || (state.options.removeGroupWhenSingle && state.tabCount === 1)) state.node.remove();
@@ -140,8 +123,7 @@ function removeTabRow(state, row) {
   }
 }
 
-/** @param {GroupState} state */
-function renderRows(state) {
+function renderRows(state: GroupState) {
   const { list, options } = state;
   if (options.renderItem) {
     renderKeyedList(list, options.tabs, item => item.id, options.renderItem);
@@ -154,8 +136,7 @@ function renderRows(state) {
   }
 
   renderSections(list, options, (tab, rowState) => {
-    /** @type {RowOptions['actions']} */
-    const actions = (options.rowActions?.(tab) ?? []).map(action => ({
+    const actions: RowOptions['actions'] = (options.rowActions?.(tab) ?? []).map(action => ({
       ...action,
       onClick: ctx => action.onClick?.({
         ...ctx, groupEl: state.node, countEl: state.count, removeTabRow: () => removeTabRow(state, ctx.rowEl),
@@ -167,11 +148,7 @@ function renderRows(state) {
   });
 }
 
-/**
- * @param {GroupState} state
- * @param {boolean} expanded
- */
-function setExpanded(state, expanded) {
+function setExpanded(state: GroupState, expanded: boolean) {
   if (expanded && !state.rendered) {
     renderRows(state);
     state.rendered = true;
@@ -186,13 +163,9 @@ function setExpanded(state, expanded) {
   }
 }
 
-/**
- * @param {GroupOptions} options
- * @param {NodeState} [record]
- */
-export function buildExpandableGroup(options, record = {}) {
+export function buildExpandableGroup(options: GroupOptions, record: NodeState = {}): HTMLElement {
   // Initialize the persistent fields below before any click or lazy render.
-  const state = /** @type {GroupState} */ (record);
+  const state = record as GroupState;
   const { tabs, collapsible = true, initiallyExpanded = false, classPrefix = 'tabset' } = options;
   // Header actions and lazy contents must see the latest selection even if
   // both the group label and the number of tabs stayed the same.

@@ -1,51 +1,39 @@
-/** @import { TreeOptions } from './tab-tree.js' */
-/** @import { Tab, Edge } from '../../core/types.js' */
-/** @import { ManagerState, ManagerModel } from '../state/manager.js' */
-/** @import { NodeState } from './keyed-list.js' */
-/** @import { Action, RowClick, RowOptions } from './list-types.js' */
-/**
- * @typedef {object} ManagerActions
- * @property {(tab: Tab) => Promise<boolean>} isBookmarked
- * @property {(tab: Tab) => void} onFocus
- * @property {(tab: Tab, removeRow?: () => void) => void} onCloseTab
- * @property {(tabs: Tab[], root: string) => void} onCloseGroup
- * @property {(tabs: Tab[], root: string) => void} requestMove
- * @property {(tabs: Tab[], windowId: number, edge: Edge) => void} arrangeAtEdge
- * @property {(tabs: Tab[]) => void} openBranchDialog
- */
-
+import type { Tab, Edge } from '@core/types';
+import type { ManagerState, ManagerModel } from '@popup/state/manager';
+import type { Action, RowClick, RowOptions } from './list-types.js';
 import { byId } from './elements.js';
-import { sortedRoots } from '../../application/manage-tabs.js';
-import { groupTabsByWindow } from '../../core/windows.js';
-import { planTabEdgeMove } from '../../core/tab-actions.js';
-import { buildExpandableGroup } from './expandable-group.js';
+import { sortedRoots } from '@application/manage-tabs';
+import { groupTabsByWindow } from '@core/windows';
+import { planTabEdgeMove } from '@core/tab-actions';
+import { buildExpandableGroup } from './expandable-group.ts';
 import { renderEmptyState } from './empty-state.js';
-import { renderKeyedList } from './keyed-list.js';
+import { renderKeyedList, type NodeState } from './keyed-list.ts';
 import { formatTabCount } from './stats.js';
 import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from './tab-row.js';
-import { renderTabTree } from './tab-tree.js';
+import { renderTabTree, type TreeOptions } from './tab-tree.ts';
 
-/**
- * @param {ManagerState} manager
- * @param {ManagerActions} actions
- * @returns {(model: ManagerModel) => void}
- */
-export function initManagerList(manager, {
+export type ManagerActions = {
+  isBookmarked: (tab: Tab) => Promise<boolean>;
+  onFocus: (tab: Tab) => void;
+  onCloseTab: (tab: Tab, removeRow?: () => void) => void;
+  onCloseGroup: (tabs: Tab[], root: string) => void;
+  requestMove: (tabs: Tab[], root: string) => void;
+  arrangeAtEdge: (tabs: Tab[], windowId: number, edge: Edge) => void;
+  openBranchDialog: (tabs: Tab[]) => void;
+};
+
+type BookmarkState = NodeState & { bookmarkHeader?: Element; lookups?: Promise<boolean>[] };
+
+export function initManagerList(manager: ManagerState, {
   isBookmarked, onFocus, onCloseTab, onCloseGroup, requestMove, arrangeAtEdge, openBranchDialog,
-}) {
+}: ManagerActions): (model: ManagerModel) => void {
   const { expandedRoots, collapsedBranches, expandedWindows, arrangingWindows } = manager;
   const treeWindowActions = byId('treeWindowActions');
   const list = byId('closerList');
   const badge = byId('closerBadge');
   const label = byId('closerListLabel');
 
-  /**
-   * @param {Tab} tab
-   * @param {RowOptions} options
-   * @param {NodeState} state
-   * @param {unknown[]} [extra]
-   */
-  function renderTabRow(tab, options, state, extra = []) {
+  function renderTabRow(tab: Tab, options: RowOptions, state: NodeState, extra: unknown[] = []) {
     const lookup = isBookmarked(tab);
     return reuseTabRow(state, tab, () => {
       const row = buildTabRow(tab, options);
@@ -56,12 +44,7 @@ export function initManagerList(manager, {
     }, [lookup, ...extra]);
   }
 
-  /**
-   * @param {NodeState & { bookmarkHeader?: Element, lookups?: Promise<boolean>[] }} state
-   * @param {Element} header
-   * @param {Tab[]} tabs
-   */
-  function refreshGroupBookmarks(state, header, tabs) {
+  function refreshGroupBookmarks(state: BookmarkState, header: Element, tabs: Tab[]) {
     const lookups = tabs.map(isBookmarked);
     if (state.bookmarkHeader === header && lookups.length === state.lookups?.length
         && lookups.every((lookup, i) => lookup === state.lookups?.[i])) return;
@@ -75,22 +58,14 @@ export function initManagerList(manager, {
     });
   }
 
-  /**
-   * @param {Tab} tab
-   * @returns {Action<RowClick & { removeTabRow?: () => void }>}
-   */
-  function closeRowAction(tab) {
+  function closeRowAction(tab: Tab): Action<RowClick & { removeTabRow?: () => void }> {
     return {
       label: '✕', className: 'close-tab-btn', title: 'Close this tab',
       onClick: ({ removeTabRow }) => onCloseTab(tab, removeTabRow),
     };
   }
 
-  /**
-   * @param {string} root
-   * @param {Tab[]} tabs
-   */
-  function makeGroupActions(root, tabs) {
+  function makeGroupActions(root: string, tabs: Tab[]) {
     const actions = [];
     if (tabs.length > 1) {
       actions.push({
@@ -112,8 +87,7 @@ export function initManagerList(manager, {
     return actions;
   }
 
-  /** @param {ManagerModel} model */
-  function renderGrouped({ allTabs, tree, windowContext, onlyBlankTabs }) {
+  function renderGrouped({ allTabs, tree, windowContext, onlyBlankTabs }: ManagerModel) {
     if (!tree) return;
     const { windowNames } = windowContext;
     const allByWindow = groupTabsByWindow(allTabs);
@@ -130,7 +104,7 @@ export function initManagerList(manager, {
         headerActions: makeGroupActions(root, tabs),
         windowActions: (windowId, label) => {
           const targets = byWindow.get(windowId) ?? [];
-          return /** @type {const} */ (['left', 'right']).map(edge => {
+          return (['left', 'right'] as const).map(edge => {
             const plan = planTabEdgeMove(targets, allByWindow.get(windowId) ?? [], edge);
             return {
               label: edge === 'left' ? '⇤' : '⇥',
@@ -155,7 +129,7 @@ export function initManagerList(manager, {
 
       if (tabs.length > 1) {
         const countEl = group.querySelector('.manager-count');
-        let winBadge = /** @type {HTMLElement | null} */ (group.querySelector('.win-count-badge'));
+        let winBadge = group.querySelector<HTMLElement>('.win-count-badge');
         if (!winBadge) {
           winBadge = document.createElement('span');
           winBadge.className = 'manager-count win-count-badge';
@@ -172,11 +146,9 @@ export function initManagerList(manager, {
     });
   }
 
-  /** @param {ManagerModel} model */
-  function renderRows(model) {
+  function renderRows(model: ManagerModel) {
     const { treeView, filtered } = model;
-    /** @type {TreeOptions['renderRow']} */
-    const renderRow = (tab, state, extra) => renderTabRow(tab, {
+    const renderRow: TreeOptions['renderRow'] = (tab, state, extra) => renderTabRow(tab, {
       actions: [closeRowAction(tab)],
       onFocus,
       classPrefix: 'manager',

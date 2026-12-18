@@ -62,7 +62,19 @@ Chrome extension for managing open tabs from one popup or side panel.
 
 ## Development
 
-The extension runs directly from the project directory. It needs no build step.
+Build the extension before loading it. The build checks types and uses esbuild to produce two independent ES modules with source maps.
+
+```sh
+npm install
+npm run build
+```
+
+In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the project root containing `manifest.json`. If it is already loaded, keep the same directory and click **Reload**.
+
+- `popup/app.js` builds to `dist/popup/app.js` for both the popup and side panel.
+- `background/index.js` builds to `dist/background/index.js` for the Manifest V3 service worker.
+
+`npm run watch` rebuilds both bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `npm run typecheck` separately while using watch mode.
 
 | Directory | Responsibility |
 |---|---|
@@ -73,6 +85,18 @@ The extension runs directly from the project directory. It needs no build step.
 | `popup/state/` | Live snapshots and Manager selection for each open view |
 | `popup/panels/`, `popup/ui/` | Panel controllers and reusable DOM components |
 
+### Imports
+
+`tsconfig.json` defines `@application`, `@background`, `@core`, `@platform` and `@popup`. Use an extensionless alias when an import would go up a directory. Keep `./` and the file extension for local modules.
+
+```js
+import { createFilterState } from '@core/filters';
+import { runCommand } from '@platform/chrome/commands';
+import { renderKeyedList } from './keyed-list.ts';
+```
+
+esbuild resolves the aliases for Chrome. Node tests and benchmarks use `tsx` with the same paths. To run a single test file, use `node --import tsx --test tests/filters.test.js`.
+
 ### Action boundaries
 
 - The view captures filters or reviewed targets when the user acts. The worker rechecks live tabs before applying the action. Manager group closure uses the selected windows. Merge follows tab IDs in the original windows, while moving a selection also checks its URLs.
@@ -82,20 +106,14 @@ The extension runs directly from the project directory. It needs no build step.
 
 ### Checks
 
-Install the development dependencies to run TypeScript's strict checks on the extension JavaScript.
+`npm run typecheck` checks the extension's JavaScript and TypeScript together in strict mode without writing files.
+
+In JavaScript, use JSDoc for local types and `@import` for shared declarations. In TypeScript, use `import type` for type-only imports. Tab and window types live in `core/types.d.ts`. When changing a worker command, update its payload and result in `platform/chrome/command-types.d.ts` so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
+
+`npm test` builds the extension before running the Node tests. Coverage with all source files included was tested on Node 26.
 
 ```sh
-npm install
 npm run typecheck
-```
-
-`tsconfig.json` enables `allowJs`, `checkJs` and `noEmit` for `core/`, `application/`, `platform/`, `background/` and `popup/`. Tests and Node scripts run separately. Chrome loads the JavaScript directly.
-
-Use JSDoc for local types and `@import` for shared declarations. Tab and window types live in `core/types.d.ts`. When changing a worker command, update its payload and result in `platform/chrome/command-types.d.ts` so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
-
-The Node tests and Manager benchmark need no external packages. Coverage with all source files included was tested on Node 26.
-
-```sh
 npm test
 npm run test:coverage
 npm run benchmark
@@ -110,4 +128,6 @@ npm run test:chrome
 npm run benchmark:chrome
 ```
 
-For a before-and-after comparison, run `node scripts/chrome-smoke.cjs /path/to/checkout` for each unpacked extension. This runs the same flows with the popup left open. Add `--benchmark` to measure bookmark lookups against Chrome using 100, 500 and 1,000 synthetic URLs with a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.
+For a before-and-after comparison, run `node scripts/chrome-smoke.cjs /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.
+
+`npm run benchmark:chrome` also builds the bookmark cache as a standalone module for the benchmark. For a separate checkout, run `npm run build -- --benchmark` there before passing `--benchmark` to the smoke script. It measures Chrome bookmark lookups with 100, 500 and 1,000 synthetic URLs and a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { registerTabSort } from '../background/features/sort-tabs.js';
-import { isFixedTab, planTabMoves, planTabOrder } from '../core/tab-order.js';
-import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
+import { registerTabSort } from '@background/features/sort-tabs';
+import { isFixedTab, planTabMoves, planTabOrder } from '@core/tab-order';
+import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
 
 test('Sort keeps the first domain order and puts newly opened tabs on the right within each section', () => {
   const tabs = [

@@ -3,12 +3,12 @@ import test from 'node:test';
 
 import {
   buildManagerModel, closeManagerGroup, groupTabsByDomain, moveTabsToNewWindow, moveTabsToWindowEdge, sortedRoots, sortGroups,
-} from '../application/manage-tabs.js';
-import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '../core/windows.js';
-import { mergeWindowsInto } from '../application/tab-actions.js';
-import { initMergeDialog } from '../popup/ui/merge-dialog.js';
-import { renderGlobalStats } from '../popup/ui/stats.js';
-import { buildTabRow } from '../popup/ui/tab-row.js';
+} from '@application/manage-tabs';
+import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '@core/windows';
+import { mergeWindowsInto } from '@application/tab-actions';
+import { initMergeDialog } from '@popup/ui/merge-dialog';
+import { renderGlobalStats } from '@popup/ui/stats';
+import { buildTabRow } from '@popup/ui/tab-row';
 
 const tabs = [
   { id: 1, url: 'https://older.example.com/a', windowId: 2, lastAccessed: 10 },

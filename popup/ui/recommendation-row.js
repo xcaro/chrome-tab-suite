@@ -1,4 +1,4 @@
-/** @import { Recommendation } from '../../application/recommend-tabs.js' */
+/** @import { Recommendation } from '@application/recommend-tabs' */
 
 import { buildBookmarkRibbon, markActiveTab } from './tab-row.js';
 

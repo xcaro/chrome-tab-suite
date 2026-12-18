@@ -1,11 +1,11 @@
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { WindowChoice, WindowNames } from '../../core/types.js' */
-/** @import { SortUndo } from '../../platform/chrome/command-types.js' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { WindowChoice, WindowNames } from '@core/types' */
+/** @import { SortUndo } from '@platform/chrome/command-types' */
 
 import { byId } from './elements.js';
 import { errorMessage } from './toast.js';
-import { buildWindowChoices } from '../../core/windows.js';
-import { runCommand } from '../../platform/chrome/commands.js';
+import { buildWindowChoices } from '@core/windows';
+import { runCommand } from '@platform/chrome/commands';
 
 /**
  * @param {TabSnapshot} snapshot

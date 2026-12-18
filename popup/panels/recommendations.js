@@ -1,22 +1,22 @@
-/** @import { FilterState } from '../../core/types.js' */
-/** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
-/** @import { NodeState } from '../ui/keyed-list.js' */
-/** @import { Recommendation } from '../../application/recommend-tabs.js' */
-/** @import { RecommendationsView } from '../../platform/chrome/storage.js' */
-/** @import { ReviewRequest, ReviewResult } from '../../platform/chrome/command-types.js' */
+/** @import { FilterState } from '@core/types' */
+/** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
+/** @import { NodeState } from '@popup/ui/keyed-list' */
+/** @import { Recommendation } from '@application/recommend-tabs' */
+/** @import { RecommendationsView } from '@platform/chrome/storage' */
+/** @import { ReviewRequest, ReviewResult } from '@platform/chrome/command-types' */
 
-import { byId } from '../ui/elements.js';
-import { matchesRecommendation } from '../../core/recommendations.js';
-import { parseDomainLevels } from '../../core/urls.js';
-import { TabsService } from '../../platform/chrome/tabs.js';
-import { scanRecommendations } from '../../application/recommend-tabs.js';
-import { reviewTabs } from '../commands.js';
-import { createDomainFilter } from '../ui/domain-filter.js';
-import { buildExpandableGroup } from '../ui/expandable-group.js';
-import { memoizeNode, renderKeyedList } from '../ui/keyed-list.js';
-import { renderEmptyState } from '../ui/empty-state.js';
-import { buildRecommendationRow } from '../ui/recommendation-row.js';
-import { showToast } from '../ui/toast.js';
+import { byId } from '@popup/ui/elements';
+import { matchesRecommendation } from '@core/recommendations';
+import { parseDomainLevels } from '@core/urls';
+import { TabsService } from '@platform/chrome/tabs';
+import { scanRecommendations } from '@application/recommend-tabs';
+import { reviewTabs } from '@popup/commands';
+import { createDomainFilter } from '@popup/ui/domain-filter';
+import { buildExpandableGroup } from '@popup/ui/expandable-group';
+import { memoizeNode, renderKeyedList } from '@popup/ui/keyed-list';
+import { renderEmptyState } from '@popup/ui/empty-state';
+import { buildRecommendationRow } from '@popup/ui/recommendation-row';
+import { showToast } from '@popup/ui/toast';
 
 /** @param {number} id */
 async function jumpToTab(id) {

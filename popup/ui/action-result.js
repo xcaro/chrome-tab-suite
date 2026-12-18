@@ -1,4 +1,4 @@
-/** @import { CloseResult, MoveResult } from '../../core/types.js' */
+/** @import { CloseResult, MoveResult } from '@core/types' */
 
 import { showToast } from './toast.js';
 

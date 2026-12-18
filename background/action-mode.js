@@ -1,4 +1,4 @@
-import { StorageService } from '../platform/chrome/storage.js';
+import { StorageService } from '@platform/chrome/storage';
 
 /** @param {{ onError?: (error: unknown) => void }} [options] */
 export function registerActionMode({ onError = error => console.warn('Could not apply display mode', error) } = {}) {

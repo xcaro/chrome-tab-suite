@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFilterState } from '../core/filters.js';
-import { createManagerState } from '../popup/state/manager.js';
+import { createFilterState } from '@core/filters';
+import { createManagerState } from '@popup/state/manager';
 
 test('Manager scopes both views to live windows, clears hidden selections and gates bulk actions', () => {
   const filters = createFilterState();

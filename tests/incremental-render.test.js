@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFilterState } from '../core/filters.js';
-import { init as initManager } from '../popup/panels/manager.js';
-import { init as initDedup } from '../popup/panels/dedup.js';
-import { init as initVault } from '../popup/panels/vault.js';
-import { init as initRecommendations } from '../popup/panels/recommendations.js';
-import { createBookmarkCache } from '../application/bookmark-cache.js';
-import { buildExpandableGroup } from '../popup/ui/expandable-group.js';
+import { createFilterState } from '@core/filters';
+import { init as initManager } from '@popup/panels/manager';
+import { init as initDedup } from '@popup/panels/dedup';
+import { init as initVault } from '@popup/panels/vault';
+import { init as initRecommendations } from '@popup/panels/recommendations';
+import { createBookmarkCache } from '@application/bookmark-cache';
+import { buildExpandableGroup } from '@popup/ui/expandable-group';
 import { mockDocument } from './helpers/dom.js';
 
 const tab = (id, overrides) => ({ id, windowId: 1, index: id, url: 'https://site.test/' + id, ...overrides });

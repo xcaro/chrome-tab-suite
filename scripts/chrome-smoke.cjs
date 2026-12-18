@@ -15,8 +15,11 @@ async function until(check, message) {
 }
 
 async function benchmark(driver, root) {
-  const modulePath = existsSync(path.join(root, 'application/bookmark-cache.js'))
-    ? 'application/bookmark-cache.js' : 'popup/usecases/bookmark-cache.js';
+  // Also allow comparisons against earlier checkouts that load source modules.
+  const modulePath = [
+    'dist/application/bookmark-cache.js', 'application/bookmark-cache.js', 'popup/usecases/bookmark-cache.js',
+  ].find(file => existsSync(path.join(root, file)));
+  if (!modulePath) throw new Error('No bookmark cache module found for the benchmark');
   const rows = await driver.evaluate(async modulePath => {
     const { createBookmarkCache } = await import(chrome.runtime.getURL(modulePath));
     const pages = Array.from({ length: 1000 }, (_, i) => ({ url: 'https://benchmark.test/' + i }));

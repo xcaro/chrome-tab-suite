@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createFilterState } from '../core/filters.js';
-import { getDuplicateGroups } from '../core/duplicates.js';
-import { registerTabOpeningOrder } from '../platform/chrome/tab-opening-order.js';
-import { closeDuplicateGroups, closeEntireDuplicateGroup } from '../application/dedupe-tabs.js';
-import { saveVault } from '../application/save-vault.js';
+import { createFilterState } from '@core/filters';
+import { getDuplicateGroups } from '@core/duplicates';
+import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@application/dedupe-tabs';
+import { saveVault } from '@application/save-vault';
 
 const url = 'https://example.com/work';
 
@@ -57,7 +57,7 @@ test('Auto Dedup receives cold-start events, serializes a group, and protects pi
       remove: async ids => ids.forEach(id => live.delete(id)),
     },
   });
-  const { registerAutoDedup } = await import('../background/features/auto-dedup.js');
+  const { registerAutoDedup } = await import('@background/features/auto-dedup');
   registerTabOpeningOrder();
   registerAutoDedup();
   await created.dispatch({ id: 6 });

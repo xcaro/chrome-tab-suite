@@ -6,7 +6,7 @@ import {
   getDuplicateGroups,
   getDuplicateTabIdsToClose,
   getDuplicateTabsForUrl,
-} from '../core/duplicates.js';
+} from '@core/duplicates';
 
 const tabs = [
   { id: 1, url: 'https://example.com/a', lastAccessed: 10 },
