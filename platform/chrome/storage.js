@@ -1,7 +1,8 @@
 /** @typedef {'list' | 'tree'} ManagerView */
+/** @typedef {'priority' | 'domain'} RecommendationsView */
 /** @typedef {'autoDetect' | 'keepNewest'} Toggle */
 /** @typedef {{ autoDetect: boolean, keepNewest: boolean, enabledFeatures: { badge?: boolean, dedup?: boolean } }} Preferences */
-/** @typedef {{ uiMode: string, theme: string, managerView: string }} UiPreferences */
+/** @typedef {{ uiMode: string, theme: string, managerView: string, recommendationsView: string }} UiPreferences */
 
 // =============================================================
 // platform/chrome/storage.js — Chrome storage adapter
@@ -13,6 +14,12 @@ const exclusionKey = 'recommendationExcludedDomains';
  * @returns {ManagerView}
  */
 const normalizeManagerView = value => value === 'tree' ? 'tree' : 'list';
+
+/**
+ * @param {unknown} value
+ * @returns {RecommendationsView}
+ */
+const normalizeRecommendationsView = value => value === 'domain' ? 'domain' : 'priority';
 
 export const StorageService = {
   /**
@@ -45,10 +52,13 @@ export const StorageService = {
 
   async getUiPreferences() {
     /** @type {UiPreferences} */
-    const prefs = await chrome.storage.sync.get({ theme: 'system', uiMode: 'sidepanel', managerView: 'list' });
+    const prefs = await chrome.storage.sync.get({
+      theme: 'system', uiMode: 'sidepanel', managerView: 'list', recommendationsView: 'priority',
+    });
     return {
       ...prefs,
       managerView: normalizeManagerView(prefs.managerView),
+      recommendationsView: normalizeRecommendationsView(prefs.recommendationsView),
       uiMode: prefs.uiMode === 'popup' || prefs.uiMode === 'sidepanel' ? prefs.uiMode : 'sidepanel',
     };
   },
@@ -78,6 +88,18 @@ export const StorageService = {
   onManagerViewChanged(listener) {
     chrome.storage.sync.onChanged.addListener(changes => {
       if (changes.managerView) listener(normalizeManagerView(changes.managerView.newValue));
+    });
+  },
+
+  /** @param {string} value */
+  async setRecommendationsView(value) {
+    return chrome.storage.sync.set({ recommendationsView: normalizeRecommendationsView(value) });
+  },
+
+  /** @param {(view: RecommendationsView) => void} listener */
+  onRecommendationsViewChanged(listener) {
+    chrome.storage.sync.onChanged.addListener(changes => {
+      if (changes.recommendationsView) listener(normalizeRecommendationsView(changes.recommendationsView.newValue));
     });
   },
 

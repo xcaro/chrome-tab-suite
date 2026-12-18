@@ -155,7 +155,9 @@ test('Manager defaults to List and syncs only the view preference across extensi
   t.after(() => { delete globalThis.chrome; });
   assert.equal((await StorageService.getUiPreferences()).managerView, 'list');
   await StorageService.setManagerView('tree');
-  assert.deepEqual(await StorageService.getUiPreferences(), { theme: 'dark', uiMode: 'popup', managerView: 'tree' });
+  assert.deepEqual(await StorageService.getUiPreferences(), {
+    theme: 'dark', uiMode: 'popup', managerView: 'tree', recommendationsView: 'priority',
+  });
   values.managerView = 'unsupported';
   assert.equal((await StorageService.getUiPreferences()).managerView, 'list');
   StorageService.onManagerViewChanged(value => received.push(value));

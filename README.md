@@ -38,6 +38,7 @@ Chrome extension for managing open tabs from one popup or side panel.
 ### Recommendations
 
 - Reviews inactive tabs by last access: Review (7+ days), Stale (30+ days), and Very stale (90+ days). Active and pinned tabs are excluded.
+- Choose **Settings → Recommendations → View** to group tabs by **Priority** (default) or **Domain**. Domain combines subdomains under the same root domain as Manager. The oldest tab in each group determines the group's order and dot color. Switching views keeps your selection.
 - Can save selected tabs to Vault before closing.
 - A ribbon marks public tab URLs that already have a matching bookmark.
 - Inactive Google (.com, .com.vn, .co.uk), Bing, and DuckDuckGo search pages can show the tabs they opened when at least one was active more recently. Expand the list to jump to a child tab. Selection and closure apply to the parent row.

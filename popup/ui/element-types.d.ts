@@ -10,7 +10,7 @@ type IdsByTag = {
     | 'dupList' | 'keepModeLabel' | 'panel-recommendations'
     | 'recommendationsDomainTags' | 'recommendationsExclusionNotice' | 'recommendationsList'
     | 'panel-settings' | 'managerViewHelp' | 'settingsAutoStatus'
-    | 'excludedDomainTags' | 'mergeTargetDetails' | 'mergeSources'
+    | 'recommendationsViewHelp' | 'excludedDomainTags' | 'mergeTargetDetails' | 'mergeSources'
     | 'mergeNotice' | 'toast';
   span:
     | 'closerFilterBadge' | 'windowFilterLabel' | 'tabSortStatus'
@@ -37,7 +37,7 @@ type IdsByTag = {
     | 'branchNote' | 'closeTabsNote' | 'moveWindowNote' | 'recommendationsConfirmNote';
   select:
     | 'settingsUiMode' | 'settingsTheme' | 'settingsManagerView'
-    | 'mergeTarget' | 'tabSortWindow';
+    | 'settingsRecommendationsView' | 'mergeTarget' | 'tabSortWindow';
   form: 'recommendationExclusionsForm';
   textarea: 'excludedDomainsInput';
   dialog:

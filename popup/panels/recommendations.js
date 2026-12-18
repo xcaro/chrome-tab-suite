@@ -2,10 +2,12 @@
 /** @import { TabSnapshot } from '../state/live-tab-refresh.js' */
 /** @import { NodeState } from '../ui/keyed-list.js' */
 /** @import { Recommendation } from '../../application/recommend-tabs.js' */
+/** @import { RecommendationsView } from '../../platform/chrome/storage.js' */
 /** @import { ReviewRequest, ReviewResult } from '../../platform/chrome/command-types.js' */
 
 import { byId } from '../ui/elements.js';
 import { matchesRecommendation } from '../../core/recommendations.js';
+import { parseDomainLevels } from '../../core/urls.js';
 import { TabsService } from '../../platform/chrome/tabs.js';
 import { scanRecommendations } from '../../application/recommend-tabs.js';
 import { reviewTabs } from '../commands.js';
@@ -35,10 +37,28 @@ function formatResult({ closed, skipped, failed, saved, saveSkipped, saveFailed,
 }
 
 /**
+ * Keep the scan's priority order both within each group and across groups.
+ * @param {Recommendation[]} items
+ * @param {RecommendationsView} view
+ */
+function groupRecommendations(items, view) {
+  /** @type {Map<string, Recommendation[]>} */
+  const groups = new Map();
+  for (const item of items) {
+    const title = view === 'domain' ? parseDomainLevels(new URL(item.url).hostname).root : item.tier;
+    const group = groups.get(title);
+    if (group) group.push(item);
+    else groups.set(title, [item]);
+  }
+  return groups;
+}
+
+/**
  * @param {FilterState} filterState
  * @param {TabSnapshot} snapshot
+ * @param {() => RecommendationsView} [getView]
  */
-export function init(filterState, snapshot) {
+export function init(filterState, snapshot, getView = () => 'priority') {
   const list = byId('recommendationsList');
   const exclusionNotice = byId('recommendationsExclusionNotice');
   const hiddenCountLabel = byId('recommendationsHiddenCount');
@@ -57,7 +77,7 @@ export function init(filterState, snapshot) {
   /** @type {Map<number, HTMLInputElement>} */
   const checkboxes = new Map();
   /** @type {Set<string>} */
-  const expandedTiers = new Set();
+  const expandedGroups = new Set();
   /** @type {(ReviewRequest & { singleTab: boolean }) | null} */
   let pending = null;
   let working = false;
@@ -81,10 +101,11 @@ export function init(filterState, snapshot) {
   }
 
   /**
+   * @param {RecommendationsView} view
    * @param {Recommendation[]} next
    * @param {string} emptyTitle
    */
-  function showCandidates(next, emptyTitle) {
+  function showCandidates(view, next, emptyTitle) {
     const visible = new Map(next.map(item => [item.id, item]));
     for (const [id, item] of selected) {
       const candidate = visible.get(id);
@@ -100,14 +121,8 @@ export function init(filterState, snapshot) {
     } else {
       const expandedParents = new Set([...list.querySelectorAll('.recommendation-children[open]')]
         .map(details => Number(/** @type {HTMLDetailsElement} */ (details).dataset.parentId)));
-      /** @type {Map<string, Recommendation[]>} */
-      const tiers = new Map();
-      for (const item of next) {
-        const tier = tiers.get(item.tier);
-        if (tier) tier.push(item);
-        else tiers.set(item.tier, [item]);
-      }
-      renderKeyedList(list, [...tiers], ([tier]) => tier, ([tier, items], record) => {
+      const groups = groupRecommendations(next, view);
+      renderKeyedList(list, [...groups], ([title]) => view + ':' + title, ([title, items], record) => {
         /** @type {NodeState & { marker?: HTMLElement }} */
         const state = record;
         if (!state.marker) {
@@ -116,14 +131,14 @@ export function init(filterState, snapshot) {
           state.marker.setAttribute('aria-hidden', 'true');
         }
         const group = buildExpandableGroup({
-          title: tier,
+          title,
           tabs: items,
           countLabel: String(items.length),
           headerIcon: state.marker,
-          initiallyExpanded: expandedTiers.has(tier),
+          initiallyExpanded: expandedGroups.has(record.key),
           onExpandedChange: expanded => {
-            if (expanded) expandedTiers.add(tier);
-            else expandedTiers.delete(tier);
+            if (expanded) expandedGroups.add(record.key);
+            else expandedGroups.delete(record.key);
           },
           renderItem: (item, rowState) => {
             const row = memoizeNode(rowState, [JSON.stringify(item)], () => {
@@ -157,21 +172,22 @@ export function init(filterState, snapshot) {
     domainFilter.render();
     if (pending || working || !snapshot.current) return;
     const version = ++scanVersion;
+    const view = getView();
     try {
       const { items, hiddenCount } = await scanRecommendations(filterState, snapshot.current.tabs, snapshot.bookmarks);
       if (version !== scanVersion || pending || working) return;
       const filtered = filterState.hasFilters();
-      const key = JSON.stringify([filtered, items, hiddenCount]);
+      const key = JSON.stringify([view, filtered, items, hiddenCount]);
       if (key === rendered) return;
       rendered = key;
       exclusionNotice.hidden = hiddenCount === 0;
       hiddenCountLabel.textContent = `${hiddenCount} ${hiddenCount === 1 ? 'tab' : 'tabs'} hidden by exclusions`;
-      showCandidates(items, filtered ? 'No recommendations match the filters' : 'No tab recommendations');
+      showCandidates(view, items, filtered ? 'No recommendations match the filters' : 'No tab recommendations');
     } catch {
       if (version !== scanVersion || pending || working) return;
       rendered = null;
       exclusionNotice.hidden = true;
-      showCandidates([], 'Could not load recommendations');
+      showCandidates(view, [], 'Could not load recommendations');
     }
   }
 

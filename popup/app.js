@@ -1,4 +1,4 @@
-/** @import { ManagerView } from '../platform/chrome/storage.js' */
+/** @import { ManagerView, RecommendationsView } from '../platform/chrome/storage.js' */
 
 import { createFilterState } from '../core/filters.js';
 import { createTabSnapshot } from './state/live-tab-refresh.js';
@@ -22,6 +22,8 @@ if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
 let activePanel = 'closer';
 /** @type {ManagerView} */
 let managerView = 'list';
+/** @type {RecommendationsView} */
+let recommendationsView = 'priority';
 const snapshot = createTabSnapshot({
   onChange(current) {
     renderGlobalStats(current);
@@ -41,7 +43,7 @@ const renderers = {
   closer: initManager(managerFilter, snapshot, () => managerView),
   vault: initVault(snapshot),
   dedup: initDedup(snapshot),
-  recommendations: initRecommendations(managerFilter, snapshot),
+  recommendations: initRecommendations(managerFilter, snapshot, () => recommendationsView),
 };
 
 function renderActivePanel() {
@@ -54,11 +56,19 @@ initPanelNav(panelName => {
   activePanel = panelName;
   renderActivePanel();
 });
-initSettings(() => {
-  if (activePanel === 'recommendations') renderActivePanel();
-}, view => {
-  if (managerView === view) return;
-  managerView = view;
-  if (activePanel === 'closer') renderActivePanel();
+initSettings({
+  onExclusionsChange() {
+    if (activePanel === 'recommendations') renderActivePanel();
+  },
+  onManagerViewChange(view) {
+    if (managerView === view) return;
+    managerView = view;
+    if (activePanel === 'closer') renderActivePanel();
+  },
+  onRecommendationsViewChange(view) {
+    if (recommendationsView === view) return;
+    recommendationsView = view;
+    if (activePanel === 'recommendations') renderActivePanel();
+  },
 });
 snapshot.start();

@@ -1,4 +1,4 @@
-/** @import { ManagerView } from '../../platform/chrome/storage.js' */
+/** @import { ManagerView, RecommendationsView } from '../../platform/chrome/storage.js' */
 
 // =============================================================
 // popup/panels/settings.js
@@ -85,39 +85,65 @@ function initRecommendationExclusions(onChange) {
 }
 
 /**
- * @param {() => void} onExclusionsChange
- * @param {(view: ManagerView) => void} onManagerViewChange
+ * @template {string} View
+ * @param {HTMLSelectElement} select
+ * @param {(value: string) => Promise<void>} save
+ * @param {(listener: (view: View) => void) => void} subscribe
+ * @param {(view: View) => void} onChange
  */
-export function init(onExclusionsChange, onManagerViewChange) {
-  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
-  /** @type {((event: MediaQueryListEvent) => void) | null} */
-  let systemThemeListener = null;
-  const viewSelect = byId('settingsManagerView');
-  /** @type {ManagerView | undefined} */
+function bindViewSelect(select, save, subscribe, onChange) {
+  const initialValue = select.value;
+  /** @type {View | undefined} */
   let currentView;
 
-  /** @param {ManagerView} view */
-  function applyManagerView(view) {
-    currentView = viewSelect.value = view;
-    onManagerViewChange(view);
+  /** @param {View} view */
+  function apply(view) {
+    currentView = select.value = view;
+    onChange(view);
   }
 
-  StorageService.onManagerViewChanged(applyManagerView);
-  viewSelect.addEventListener('change', async () => {
-    viewSelect.disabled = true;
+  subscribe(apply);
+  select.addEventListener('change', async () => {
+    select.disabled = true;
     try {
-      await StorageService.setManagerView(viewSelect.value);
+      await save(select.value);
     } catch {
-      viewSelect.value = currentView ?? 'list';
-      showToast('Could not save Manager view', 'error');
+      select.value = currentView ?? initialValue;
+      showToast('Could not save ' + (select.ariaLabel || 'view preference'), 'error');
     } finally {
-      viewSelect.disabled = false;
+      select.disabled = false;
     }
   });
 
+  // A sync change may arrive before the initial preferences read finishes.
+  /** @param {View} view */
+  return function load(view) {
+    if (currentView === undefined) apply(view);
+  };
+}
+
+/**
+ * @param {object} handlers
+ * @param {() => void} handlers.onExclusionsChange
+ * @param {(view: ManagerView) => void} handlers.onManagerViewChange
+ * @param {(view: RecommendationsView) => void} handlers.onRecommendationsViewChange
+ */
+export function init({ onExclusionsChange, onManagerViewChange, onRecommendationsViewChange }) {
+  const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+  /** @type {((event: MediaQueryListEvent) => void) | null} */
+  let systemThemeListener = null;
+  const loadManagerView = bindViewSelect(
+    byId('settingsManagerView'), StorageService.setManagerView, StorageService.onManagerViewChanged, onManagerViewChange,
+  );
+  const loadRecommendationsView = bindViewSelect(
+    byId('settingsRecommendationsView'), StorageService.setRecommendationsView,
+    StorageService.onRecommendationsViewChanged, onRecommendationsViewChange,
+  );
+
   async function loadSettings() {
-    const { uiMode, theme, managerView } = await StorageService.getUiPreferences();
-    if (!currentView) applyManagerView(managerView);
+    const { uiMode, theme, managerView, recommendationsView } = await StorageService.getUiPreferences();
+    loadManagerView(managerView);
+    loadRecommendationsView(recommendationsView);
     const uiModeSelect = byId('settingsUiMode');
     if (uiModeSelect) uiModeSelect.value = uiMode;
     document.body.dataset.uiMode = uiMode;

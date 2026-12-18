@@ -61,6 +61,76 @@ test('popup shares Manager filters with Recommendations and persists Settings in
   assert.equal(get('closerList').querySelectorAll('.tree-window').length, 1);
 });
 
+test('Recommendations switches between priority and root domain without losing selections or expanded groups', async t => {
+  const ago = days => Date.now() - days * 86_400_000;
+  const { get, records } = await open(t, [
+    tab(1, 'docs.example.co.uk', { lastAccessed: ago(10) }),
+    tab(2, 'another.co.uk', { lastAccessed: ago(40) }),
+    tab(3, 'www.example.co.uk', { lastAccessed: ago(100) }),
+  ]);
+  const view = get('settingsRecommendationsView');
+  const list = get('recommendationsList');
+  const titles = () => list.querySelectorAll('.tabset-title').map(node => node.textContent);
+  get('nav-recommendations').click();
+  await settle();
+  assert.equal(view.value, 'priority');
+  assert.deepEqual(titles(), ['Very stale', 'Stale', 'Review']);
+  list.children[2].querySelector('.tabset-header').click();
+  const checkbox = list.querySelector('.recommendation-selection').firstElementChild;
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new Event('change'));
+
+  get('nav-settings').click();
+  view.value = 'domain';
+  view.dispatchEvent(new Event('change'));
+  await settle();
+  assert.deepEqual(records.sync, { recommendationsView: 'domain' });
+  assert.equal(get('settingsManagerView').value, 'list');
+  get('nav-recommendations').click();
+  await settle();
+  assert.deepEqual(titles(), ['example.co.uk', 'another.co.uk']);
+  assert.equal(get('recommendationsBadge').textContent, '3');
+  const domain = list.firstElementChild;
+  assert.equal(domain.querySelector('.tabset-count').textContent, '2');
+  assert.equal(domain.dataset.priority, '1');
+  domain.querySelector('.tabset-header').click();
+  assert.deepEqual(domain.querySelectorAll('.recommendation-reason').map(el => el.dataset.priority), ['1', '3']);
+  const selections = domain.querySelectorAll('.recommendation-selection');
+  assert.deepEqual(selections.map(el => el.firstElementChild.checked), [false, true]);
+  assert.equal(get('recommendationsSelection').textContent, '1 selected');
+
+  await chrome.storage.sync.set({ recommendationsView: 'priority' });
+  await settle();
+  assert.equal(view.value, 'priority');
+  assert.deepEqual(titles(), ['Very stale', 'Stale', 'Review']);
+  assert.equal(list.children[2].querySelector('.recommendation-selection').firstElementChild.checked, true);
+});
+
+test('Domain view counts only filtered, non-excluded recommendations and updates the group priority', async t => {
+  const { get, filter } = await open(t, [
+    tab(1, 'old.example.com', { lastAccessed: Date.now() - 100 * 86_400_000 }),
+    tab(2, 'docs.example.com', { lastAccessed: Date.now() - 10 * 86_400_000 }),
+    tab(3, 'another.test', { lastAccessed: Date.now() - 45 * 86_400_000 }),
+  ]);
+  await chrome.storage.sync.set({ recommendationsView: 'domain' });
+  filter('closer', 'example.com');
+  get('nav-recommendations').click();
+  await settle();
+  const list = get('recommendationsList');
+  assert.equal(list.children.length, 1);
+  const group = list.firstElementChild;
+  assert.equal(group.querySelector('.tabset-title').textContent, 'example.com');
+  assert.equal(group.dataset.priority, '1');
+  group.querySelector('.tabset-header').click();
+  await chrome.storage.local.set({ recommendationExcludedDomains: ['old.example.com'] });
+  await settle();
+  assert.equal(list.firstElementChild, group);
+  assert.equal(group.dataset.priority, '3');
+  assert.equal(group.querySelector('.tabset-count').textContent, '1');
+  assert.equal(group.querySelector('.tab-meta-title').textContent, 'docs.example.com');
+  assert.equal(get('recommendationsHiddenCount').textContent, '1 tab hidden by exclusions');
+});
+
 test('Settings saves and removes path exclusions alongside existing domains', async t => {
   t.mock.getter(globalThis, 'navigator', () => ({ locks: { request: (_key, run) => run() } }));
   const lastAccessed = Date.now() - 10 * 86400000;
@@ -318,7 +388,7 @@ test('window buttons limit Manager group closure and drop a tab that changed win
 
 test('opening a view reads saved preferences without rewriting them or loading hidden panels', async t => {
   const { get, records } = extension(t, [tab(1, 'one.test')]);
-  Object.assign(records.sync, { theme: 'light', uiMode: 'popup', managerView: 'tree' });
+  Object.assign(records.sync, { theme: 'light', uiMode: 'popup', managerView: 'tree', recommendationsView: 'domain' });
   records.local.autoDetect = true;
   records.local.keepNewest = false;
   const before = structuredClone(records);
@@ -326,6 +396,7 @@ test('opening a view reads saved preferences without rewriting them or loading h
   await settle();
   assert.deepEqual(records, before);
   assert.equal(get('settingsTheme').value, 'light');
+  assert.equal(get('settingsRecommendationsView').value, 'domain');
   assert.equal(document.body.dataset.uiMode, 'popup');
   assert.equal(get('keepModeToggle').checked, false);
   assert.equal(get('settingsAutoDetect').checked, true);

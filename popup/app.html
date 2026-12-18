@@ -363,6 +363,16 @@
 
       <div class="section">
         <div class="section-label">Recommendations</div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <label class="setting-title" for="settingsRecommendationsView">View</label>
+            <div class="setting-desc" id="recommendationsViewHelp">Group tabs by inactivity level or by root domain.</div>
+          </div>
+          <select id="settingsRecommendationsView" aria-label="Recommendations view" aria-describedby="recommendationsViewHelp" class="setting-select">
+            <option value="priority">Priority</option>
+            <option value="domain">Domain</option>
+          </select>
+        </div>
         <form id="recommendationExclusionsForm">
           <label class="setting-title" for="excludedDomainsInput">Excluded domains</label>
           <p class="setting-desc" id="excludedDomainsHelp">Hide a domain and its subdomains from recommendations. Add a path to hide only that path and its subpaths. Separate entries with commas or new lines.</p>
