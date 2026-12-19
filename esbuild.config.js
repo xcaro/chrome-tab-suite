@@ -7,6 +7,7 @@ if (process.argv.includes('--benchmark')) entryPoints.push('application/bookmark
 
 const options = {
   entryPoints,
+  minify: true,
   bundle: true,
   format: 'esm',
   platform: 'browser',

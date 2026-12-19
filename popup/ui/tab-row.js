@@ -38,7 +38,8 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
     return el;
   };
 
-  if (!favIconUrl) return fallback();
+  // Chrome reports blocked chrome:// images before the error handler can run.
+  if (!favIconUrl || /^chrome:/i.test(favIconUrl)) return fallback();
 
   /**
    * @param {string} src

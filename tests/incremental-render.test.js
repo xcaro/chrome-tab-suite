@@ -30,6 +30,19 @@ function setup(t, tabs, view = 'list') {
   return { get, searches, urls, filters, snapshot, render, list: get('closerList') };
 }
 
+test('group headers and tab rows skip Chrome favicons and refresh when a web icon arrives', t => {
+  mockDocument(t);
+  const state = {};
+  const draw = item => buildExpandableGroup({ tabs: [item], initiallyExpanded: true }, state);
+  const group = draw(tab(1, { url: 'chrome://settings/', favIconUrl: 'chrome://theme/current-channel-logo' }));
+  assert.equal(group.querySelector('.tabset-header').firstElementChild.textContent, '🌐');
+  assert.equal(group.querySelector('.tabset-tab-row').firstElementChild.textContent, '🌐');
+
+  const favIconUrl = 'https://site.test/favicon.ico';
+  draw(tab(1, { favIconUrl }));
+  assert.deepEqual(group.querySelectorAll('.tabset-favicon').map(img => img.src), [favIconUrl, favIconUrl]);
+});
+
 test('Manager reuses an expanded 500-tab group, changing only affected rows and edge buttons', t => {
   const tabs = Array.from({ length: 500 }, (_, id) => tab(id, { url: 'chrome://newtab/' }));
   const { get, render, list, snapshot, searches } = setup(t, tabs);
