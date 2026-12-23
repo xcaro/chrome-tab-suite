@@ -6,7 +6,7 @@ import { byId } from './elements.ts';
 import { sortedRoots } from '@application/manage-tabs';
 import { groupTabsByWindow } from '@core/windows';
 import { planTabEdgeMove } from '@core/tab-actions';
-import { buildExpandableGroup } from './expandable-group.ts';
+import { buildTabGroup } from './tab-group.ts';
 import { renderEmptyState } from './empty-state.ts';
 import { renderKeyedList, type NodeState } from './keyed-list.ts';
 import { formatTabCount } from './stats.ts';
@@ -120,7 +120,7 @@ export function initManagerList(
         const tabs = tree.get(root) ?? [];
         const byWindow = groupTabsByWindow(tabs);
         const winCount = byWindow.size;
-        const group = buildExpandableGroup(
+        const group = buildTabGroup(
           {
             classPrefix: 'manager',
             title: root,

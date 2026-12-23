@@ -1,7 +1,5 @@
 import type { Tab, WindowNames } from '@core/types';
-import type { Recommendation } from '@application/recommend-tabs';
 import type { NodeState } from './keyed-list.ts';
-import type { TreeView } from './tab-tree.ts';
 
 export type ActionLabel = {
   label: string;
@@ -24,7 +22,7 @@ export type RowOptions = {
   classPrefix?: string;
 };
 
-type GroupDisplay = {
+export type GroupDisplay = {
   title?: string;
   countLabel?: string;
   headerIcon?: HTMLElement;
@@ -43,30 +41,4 @@ export type TabGroup = GroupDisplay & {
   onFocus?: (tab: Tab) => void;
   removeGroupWhenSingle?: boolean;
   renderTabRow?: (tab: Tab, props: RowOptions, state: NodeState) => HTMLElement;
-  renderContent?: (view: TreeView) => HTMLElement;
-  renderItem?: never;
-};
-
-type RecommendationGroup = GroupDisplay & {
-  tabs: Recommendation[];
-  headerIcon: HTMLElement;
-  renderItem: (item: Recommendation, state: NodeState & { checkbox?: HTMLInputElement }) => HTMLElement;
-  headerActions?: never;
-  removeGroupWhenSingle?: never;
-};
-
-export type GroupOptions = TabGroup | RecommendationGroup;
-
-// Each group is initialized once, then its callbacks read the latest options.
-export type GroupState = {
-  options: GroupOptions;
-  node: HTMLElement;
-  list: HTMLElement;
-  header: NodeState;
-  count: HTMLElement;
-  chevron?: HTMLButtonElement | null;
-  content?: TreeView;
-  tabCount: number;
-  rendered: boolean;
-  expanded?: boolean;
 };

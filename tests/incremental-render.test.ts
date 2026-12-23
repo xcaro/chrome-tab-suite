@@ -7,7 +7,7 @@ import { init as initDedup } from '@popup/panels/dedup';
 import { init as initVault } from '@popup/panels/vault';
 import { init as initRecommendations } from '@popup/panels/recommendations';
 import type { ManagerView } from '@platform/contracts';
-import { buildExpandableGroup } from '@popup/ui/expandable-group';
+import { buildTabGroup } from '@popup/ui/tab-group';
 import { installChrome, makeTab, required, type TestTab } from './helpers/fixtures.ts';
 import { snapshotOf } from './helpers/snapshot.ts';
 import { mockDocument, mockElement } from './helpers/dom.ts';
@@ -39,7 +39,7 @@ void test('group headers and tab rows skip Chrome favicons and refresh when a we
   mockDocument(t);
   const state = {};
   const draw = (item: TestTab) =>
-    mockElement(buildExpandableGroup({ tabs: [item], initiallyExpanded: true }, state));
+    mockElement(buildTabGroup({ tabs: [item], initiallyExpanded: true }, state));
   const group = draw(
     tab(1, { url: 'chrome://settings/', favIconUrl: 'chrome://theme/current-channel-logo' }),
   );
@@ -230,7 +230,7 @@ void test('unchanged group and divider buttons operate on the latest tabs even a
   const calls: number[] = [];
   function draw(tabs: TestTab[], expanded: boolean) {
     return mockElement(
-      buildExpandableGroup(
+      buildTabGroup(
         {
           title: 'site.test',
           tabs,
@@ -272,4 +272,46 @@ void test('unchanged group and divider buttons operate on the latest tabs even a
   remove.click();
   assert.deepEqual(calls, [4, 4, 1]);
   assert.equal(group.find('.window-block').children.length, 1);
+});
+
+void test('a slower recommendation scan cannot replace a newer list or its selection', async (t) => {
+  const lastAccessed = Date.now() - 10 * 86400000;
+  const { snapshot, filters, get } = setup(t, [tab(1, { lastAccessed, title: 'Old' })]);
+  const gate = Promise.withResolvers<boolean>();
+  t.mock.method(snapshot.bookmarks, 'has', () => gate.promise, { times: 1 });
+  const render = initRecommendations(filters, snapshot);
+  const old = render();
+  await settle();
+  snapshot.current.tabs = [tab(2, { lastAccessed, title: 'Current' })];
+  await render();
+  const list = get('recommendationsList');
+  list.find('.tabset-header').click();
+  const checkbox = required(list.find('.recommendation-selection').firstElementChild);
+  checkbox.checked = true;
+  checkbox.dispatchEvent(new Event('change'));
+  gate.resolve(true);
+  await old;
+  assert.equal(list.find('.tab-meta-title').textContent, 'Current');
+  assert.equal(list.find('.recommendation-selection').firstElementChild, checkbox);
+  assert.equal(get('recommendationsSelection').textContent, '1 selected');
+});
+
+void test('canceling a recommendation review applies deferred changes without closing any tabs', async (t) => {
+  const lastAccessed = Date.now() - 10 * 86400000;
+  const { snapshot, filters, get } = setup(t, [tab(1, { lastAccessed, title: 'Reviewed' })]);
+  const render = initRecommendations(filters, snapshot);
+  await render();
+  const list = get('recommendationsList');
+  list.find('.tabset-header').click();
+  list.find('.close-tab-btn').click();
+  const dialog = get('recommendationsConfirm');
+  assert.equal(dialog.open, true);
+  snapshot.current.tabs = [tab(2, { lastAccessed, title: 'Replacement' })];
+  await render();
+  assert.equal(get('recommendationsConfirmNote').textContent, 'Reviewed');
+  assert.equal(list.find('.tab-meta-title').textContent, 'Reviewed');
+  dialog.close('cancel');
+  await settle();
+  assert.equal(list.find('.tab-meta-title').textContent, 'Replacement');
+  assert.equal(get('recommendationsResult').textContent, '');
 });

@@ -15,9 +15,9 @@ export type TreeOptions = {
   onBranch: (tabs: Tab[]) => void;
 };
 
-export type TreeView = { block?: HTMLElement; rows?: TreeRow[]; options?: TreeOptions };
+type TreeView = { block?: HTMLElement; rows?: TreeRow[]; options?: TreeOptions };
 type TreeRowState = NodeState & { index?: number };
-type WindowState = NodeState & { icon?: HTMLElement };
+type WindowState = NodeState & { icon?: HTMLElement; view?: TreeView };
 
 function contextRow(tab: Tab) {
   const row = document.createElement('div');
@@ -163,17 +163,21 @@ export function renderTabTree(
       state.icon.className = 'manager-favicon tree-window-icon';
       state.icon.setAttribute('aria-hidden', 'true');
     }
+    if (!filtered && !expandedWindows.has(windowId)) delete state.view;
     const group = buildExpandableGroup(
       {
         classPrefix: 'manager',
         title: (windowNames.get(windowId) ?? 'W?').replace('WINDOW', 'Window'),
         headerIcon: state.icon,
-        tabs,
+        items: rows,
         countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId) ?? tabs.length),
         // Expose all matches while filtering without altering the saved expansion.
         collapsible: !filtered,
         initiallyExpanded: expandedWindows.has(windowId),
-        renderContent: (view) => renderWindow(rows, options, view),
+        renderContent(list, items) {
+          const block = renderWindow(items, options, (state.view ??= {}));
+          if (block !== list.firstElementChild) list.replaceChildren(block);
+        },
         onExpandedChange(expanded) {
           if (expanded) expandedWindows.add(windowId);
           else {

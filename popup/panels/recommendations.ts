@@ -112,7 +112,7 @@ export function init(
           const group = buildExpandableGroup(
             {
               title,
-              tabs: items,
+              items,
               countLabel: String(items.length),
               headerIcon: state.marker,
               initiallyExpanded: expandedGroups.has(record.key),
@@ -120,25 +120,32 @@ export function init(
                 if (expanded) expandedGroups.add(record.key);
                 else expandedGroups.delete(record.key);
               },
-              renderItem: (item, rowState) => {
-                const row = memoizeNode(rowState, [JSON.stringify(item)], () => {
-                  const built = buildRecommendationRow(item, selected.has(item.id), {
-                    onFocus: handleAsync(jumpToTab),
-                    childrenExpanded: expandedParents.has(item.id),
-                    onChange: (checked) => {
-                      if (checked) selected.set(item.id, item);
-                      else selected.delete(item.id);
-                      updateControls();
-                    },
-                    onClose: () => requestConfirmation({ tab: item }),
-                  });
-                  rowState.checkbox = built.checkbox;
-                  return built.row;
-                });
-                if (!rowState.checkbox) throw new Error('Missing recommendation checkbox');
-                rowState.checkbox.checked = selected.has(item.id);
-                checkboxes.set(item.id, rowState.checkbox);
-                return row;
+              renderContent(container, items) {
+                renderKeyedList(
+                  container,
+                  items,
+                  (item) => item.id,
+                  (item, rowState: NodeState & { checkbox?: HTMLInputElement }) => {
+                    const row = memoizeNode(rowState, [JSON.stringify(item)], () => {
+                      const built = buildRecommendationRow(item, selected.has(item.id), {
+                        onFocus: handleAsync(jumpToTab),
+                        childrenExpanded: expandedParents.has(item.id),
+                        onChange: (checked) => {
+                          if (checked) selected.set(item.id, item);
+                          else selected.delete(item.id);
+                          updateControls();
+                        },
+                        onClose: () => requestConfirmation({ tab: item }),
+                      });
+                      rowState.checkbox = built.checkbox;
+                      return built.row;
+                    });
+                    if (!rowState.checkbox) throw new Error('Missing recommendation checkbox');
+                    rowState.checkbox.checked = selected.has(item.id);
+                    checkboxes.set(item.id, rowState.checkbox);
+                    return row;
+                  },
+                );
               },
             },
             state,

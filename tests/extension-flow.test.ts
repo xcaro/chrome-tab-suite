@@ -691,3 +691,33 @@ void test('Tree branch confirmation preserves pinned ancestors and closes only t
   assert.deepEqual(removed, [2]);
   assert.equal(get('branchTabs').children.length, 0);
 });
+
+void test('system theme follows color scheme changes only while selected', async (t) => {
+  const { get, records } = extension(t, []);
+  const scheme = Object.assign(new EventTarget(), { matches: false });
+  t.mock.method(window, 'matchMedia', () => scheme);
+  records.sync.theme = 'system';
+  await import('@popup/app?' + encodeURIComponent(t.name));
+  await settle();
+  const change = (matches: boolean) => {
+    scheme.matches = matches;
+    scheme.dispatchEvent(Object.assign(new Event('change'), { matches }));
+  };
+  assert.match(document.body.className, /light-mode/);
+  change(true);
+  assert.doesNotMatch(document.body.className, /light-mode/);
+  const select = get('settingsTheme');
+  select.value = 'light';
+  select.dispatchEvent(new Event('change'));
+  await settle();
+  change(false);
+  change(true);
+  assert.match(document.body.className, /light-mode/);
+  assert.equal(records.sync.theme, 'light');
+  select.value = 'system';
+  select.dispatchEvent(new Event('change'));
+  await settle();
+  assert.doesNotMatch(document.body.className, /light-mode/);
+  change(false);
+  assert.match(document.body.className, /light-mode/);
+});

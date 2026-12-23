@@ -15,7 +15,7 @@ import { buildWindowContext } from '@core/windows';
 import { bindBulkAction, withButtonLock } from '@popup/ui/buttons';
 import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
 import { createDomainFilter } from '@popup/ui/domain-filter';
-import { buildExpandableGroup } from '@popup/ui/expandable-group';
+import { buildTabGroup } from '@popup/ui/tab-group';
 import { renderKeyedList } from '@popup/ui/keyed-list';
 import { renderEmptyState } from '@popup/ui/empty-state';
 import { showActionResult } from '@popup/ui/action-result';
@@ -63,7 +63,7 @@ export function init(snapshot: TabSnapshot) {
   ) {
     const key = state.key;
     const first = tabs[0];
-    return buildExpandableGroup(
+    return buildTabGroup(
       {
         classPrefix: 'dedup',
         title: first.cookieStoreId
