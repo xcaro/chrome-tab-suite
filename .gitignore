@@ -1,76 +1,114 @@
-# =============================================================
-# Tab Suite — .gitignore
-# JetBrains IDEs (WebStorm / IntelliJ) + Chrome Extension
-# =============================================================
+# VS Code — keep shared extension recommendations and tasks
+.vscode/*
+!.vscode/extensions.json
+!.vscode/tasks.json
+.vscode-test/
+*.code-workspace
+.history/
 
-# ── JetBrains IDE ────────────────────────────────────────────
+# JetBrains IDEs (PyCharm, WebStorm, IntelliJ IDEA)
 .idea/
+.idea_modules/
 *.iml
 *.iws
 *.ipr
 out/
-.idea_modules/
 
-# JetBrains shelf (local code reviews)
-.idea/shelf/
+# Editor backups and swap files
+*~
+*.swp
+*.swo
 
-# JetBrains workspace (machine-specific settings)
-.idea/workspace.xml
-.idea/tasks.xml
-.idea/usage.statistics.xml
-.idea/dictionaries/
-.idea/caches/
-
-# JetBrains code style (keep if team shares it, remove if not)
-# .idea/codeStyles/
-
-# ── OS ───────────────────────────────────────────────────────
 # macOS
 .DS_Store
 .AppleDouble
 .LSOverride
 ._*
-.Spotlight-V100
-.Trashes
+.DocumentRevisions-V100/
+.fseventsd/
+.Spotlight-V100/
+.TemporaryItems/
+.Trashes/
+.VolumeIcon.icns
 
 # Windows
 Thumbs.db
 ehthumbs.db
-Desktop.ini
+[Dd]esktop.ini
 $RECYCLE.BIN/
 
-# Linux
-*~
-
-# ── Chrome Extension ─────────────────────────────────────────
-# Packed extension files — build artifacts, not source
-*.crx
-*.pem
-*.zip
-
-# Chrome profile test data
-chrome-profile/
-test-profile/
-
-# ── Node.js (if adding a build step later) ───────────────────
+# Node.js, npm, npx and pnpm
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-.pnp/
-.pnp.js
+.npm/
+.npm-cache/
+npm-cache/
+.npx/
+_npx/
+.npx-cache/
+.pnpm-store/
 package-lock.json
-yarn.lock
+*.tgz
+report.[0-9]*.json
 
-# Build output
-dist/
-build/
+# Yarn 4 (Plug'n'Play) — keep yarn.lock and shared project files
+.pnp/
+.pnp.*
+.yarn/*
+!.yarn/patches/
+!.yarn/plugins/
+!.yarn/releases/
+!.yarn/sdks/
+!.yarn/versions/
 
-# ── Environment & secrets ────────────────────────────────────
-.env
-.env.local
-.env.*.local
-
-# ── Logs ─────────────────────────────────────────────────────
+# Logs and local process state
 logs/
 *.log
+npm-debug.log*
+npx-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.pid
+*.pid.lock
+
+# Build output and tool caches
+dist/
+build/
+*.tsbuildinfo
+.eslintcache
+.prettier-cache
+.cache/
+/.tmp/
+/tmp/
+/temp/
+
+# Chrome and Firefox extension packages and signing keys
+*.crx
+*.xpi
+*.zip
+*.pem
+*.key
+web-ext-artifacts/
+
+# Local browser profiles
+chrome-profile/
+chromium-profile/
+firefox-profile/
+chrome-user-data/
+test-profile/
+
+# Test coverage and Playwright
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+blob-report/
+playwright/.auth/
+
+# Local environment files — keep shareable templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.template

@@ -70,7 +70,7 @@ Firefox uses its built-in sidebar action. Neither package requests host permissi
 
 ## Development
 
-Use Node 24.14.0 and npm 11.16.0 for local development. The extension, tests and tools use TypeScript 6 and ES modules. Run `npm install` to install the local tools, then `npm run check` for the full development check. All-files coverage requires Node 26.
+Use Node 24.14.0 and Yarn 4.19.0 for local development. The extension, tests and tools use TypeScript 6 and ES modules. Run `yarn install` to install the local tools, then `yarn check` for the full development check. All-files coverage requires Node 26.
 
 The [platform notes](docs/README.md) (in Vietnamese) cover the shared interfaces, [Firefox adapter](docs/firefox.md) and [verification matrix](docs/verification.md).
 
@@ -80,9 +80,9 @@ Build either target or both after installing dependencies.
 
 | Command | Output | How to load it |
 |---|---|---|
-| `npm run build:chrome` | `build/chrome/` | In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select `build/chrome/`. |
-| `npm run build:firefox` | `build/firefox/` | In `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `build/firefox/manifest.json`. |
-| `npm run build:all` | Both directories | Load each directory in its own browser. |
+| `yarn build:chrome` | `build/chrome/` | In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select `build/chrome/`. |
+| `yarn build:firefox` | `build/firefox/` | In `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `build/firefox/manifest.json`. |
+| `yarn build:all` | Both directories | Load each directory in its own browser. |
 
 Each package contains a manifest, icons, HTML, CSS and three bundled ES modules. Packaging replaces the selected output directory. Firefox removes a temporary add-on when the session ends. These packages are unsigned.
 
@@ -91,8 +91,8 @@ Each package contains a manifest, icons, HTML, CSS and three bundled ES modules.
 Keep the same unpacked directory when updating an existing Chrome installation so it keeps its extension ID and settings. The development build writes source maps alongside the three bundles.
 
 ```sh
-npm install
-npm run build
+yarn install
+yarn build
 ```
 
 In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the project root containing `manifest.json`. If it is already loaded, keep the same directory and click **Reload**.
@@ -101,7 +101,7 @@ In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**
 - `popup/inactive.ts` builds to `dist/popup/inactive.js` for a displaced side panel.
 - `background/index.ts` builds to `dist/background/index.js` for the Manifest V3 service worker.
 
-`npm run watch` rebuilds all three bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `npm run typecheck` separately while using watch mode.
+`yarn watch` rebuilds all three bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `yarn typecheck` separately while using watch mode.
 
 | Directory | Responsibility |
 |---|---|
@@ -143,37 +143,37 @@ Each driver reads browser APIs when a service is called or a listener is registe
 
 ### Checks
 
-Run `npm run check` to typecheck all six projects, lint, check formatting, build Chrome and run the Node tests. All checks run locally. `npm run typecheck` runs the compiler checks without emitting files.
+Run `yarn check` to typecheck all six projects, lint, check formatting, build Chrome and run the Node tests. All checks run locally. `yarn typecheck` runs the compiler checks without emitting files.
 
 | Command | TypeScript project | Scope |
 |---|---|---|
-| `npm run typecheck:shared` | [tsconfig.json](tsconfig.json) | Shared extension code and the [driver declarations](platform/shared/driver.d.ts), without browser globals |
-| `npm run typecheck:chrome` | [tsconfig.chrome.json](tsconfig.chrome.json) | Chrome adapter and Chrome API types, plus the tools check |
-| `npm run typecheck:firefox` | [tsconfig.firefox.json](tsconfig.firefox.json) | Firefox adapter and WebExtensions types, plus the tools check |
-| `npm run typecheck:tools` | [scripts/tsconfig.json](scripts/tsconfig.json) | Node, build configuration, packaging and loader registration |
-| `npm run typecheck:tests` | [tsconfig.tests.json](tsconfig.tests.json) | Node tests and benchmark with DOM, ES2024 and the shared driver contract |
-| `npm run typecheck:smoke` | [tsconfig.smoke.json](tsconfig.smoke.json) | Chrome smoke test with Node, Chrome API types and Playwright Core |
+| `yarn typecheck:shared` | [tsconfig.json](tsconfig.json) | Shared extension code and the [driver declarations](platform/shared/driver.d.ts), without browser globals |
+| `yarn typecheck:chrome` | [tsconfig.chrome.json](tsconfig.chrome.json) | Chrome adapter and Chrome API types, plus the tools check |
+| `yarn typecheck:firefox` | [tsconfig.firefox.json](tsconfig.firefox.json) | Firefox adapter and WebExtensions types, plus the tools check |
+| `yarn typecheck:tools` | [scripts/tsconfig.json](scripts/tsconfig.json) | Node, build configuration, packaging and loader registration |
+| `yarn typecheck:tests` | [tsconfig.tests.json](tsconfig.tests.json) | Node tests and benchmark with DOM, ES2024 and the shared driver contract |
+| `yarn typecheck:smoke` | [tsconfig.smoke.json](tsconfig.smoke.json) | Chrome smoke test with Node, Chrome API types and Playwright Core |
 
-`npm run lint` uses [type-aware ESLint rules](eslint.config.ts) for unsafe values, promises and type imports. `npm run lint:fix` applies available fixes. `npm run format:check` checks TypeScript and configuration files. `npm run format` applies [Prettier](.prettierrc) with two spaces, single quotes, semicolons, trailing commas and a print width of 110. Generated files, dependencies and the vendored [Public Suffix List](core/data/public-suffix-rules.ts) are excluded from formatting.
+`yarn lint` uses [type-aware ESLint rules](eslint.config.ts) for unsafe values, promises and type imports. `yarn lint:fix` applies available fixes. `yarn format:check` checks TypeScript and configuration files. `yarn format` applies [Prettier](.prettierrc) with two spaces, single quotes, semicolons, trailing commas and a print width of 110. Generated files, dependencies and the vendored [Public Suffix List](core/data/public-suffix-rules.ts) are excluded from formatting.
 
-`npm test` checks all six projects, builds Chrome and runs the Node test runner with `tsx`. The [boundary tests](tests/platform-boundaries.test.ts) check the 12 public exports, 11 worker commands, aliases, dependency direction, browser globals and bundle inputs. [A1–A5](tests/helpers/adapter-contracts.ts) exercise both adapters with mocks. The Firefox suite registers its own target before loading the platform in its isolated test process.
+`yarn test` checks all six projects, builds Chrome and runs the Node test runner with `tsx`. The [boundary tests](tests/platform-boundaries.test.ts) check the 12 public exports, 11 worker commands, aliases, dependency direction, browser globals and bundle inputs. [A1–A5](tests/helpers/adapter-contracts.ts) exercise both adapters with mocks. The Firefox suite registers its own target before loading the platform in its isolated test process.
 
-To run one file after a build, use `node --import ./scripts/register-chrome.ts --test tests/filters.test.ts`. For all-files coverage, use Node 26 with `npm run test:coverage`. This includes executable TypeScript under `application/`, `background/`, `core/`, `platform/` and `popup/`, including unvisited files, and excludes `.d.ts`. Check the patterns in [package.json](package.json) when adding a new source directory.
+To run one file after a build, use `yarn node --import ./scripts/register-chrome.ts --test tests/filters.test.ts`. For all-files coverage, use Node 26 with `yarn test:coverage`. This includes executable TypeScript under `application/`, `background/`, `core/`, `platform/` and `popup/`, including unvisited files, and excludes `.d.ts`. Check the patterns in [package.json](package.json) when adding a new source directory.
 
 ```sh
-npm run check
-npm run benchmark
+yarn check
+yarn benchmark
 ```
 
-The optional browser checks launch Chrome for Testing in a fresh temporary profile. `npm install` provides Playwright Core 1.58.2. Install its matching browser once with the first command below. The [smoke test](scripts/chrome-smoke.ts) exercises two-window side panel handoff, popup mode, Sort and Undo with a changed strip, Dedup, Vault, tab moves and Merge with a pin and a departing tab. It pauses real bookmark and move requests, closes the popup and checks that the worker finishes. A second Vault save checks that progress stays with the initiating popup.
+The optional browser checks launch Chrome for Testing in a fresh temporary profile. `yarn install` provides Playwright Core 1.58.2. Install its matching browser once with the first command below. The [smoke test](scripts/chrome-smoke.ts) exercises two-window side panel handoff, popup mode, Sort and Undo with a changed strip, Dedup, Vault, tab moves and Merge with a pin and a departing tab. It pauses real bookmark and move requests, closes the popup and checks that the worker finishes. A second Vault save checks that progress stays with the initiating popup.
 
 ```sh
-npx playwright-core install chromium
-npm run test:chrome
-npm run test:chrome -- --headed
-npm run build:chrome
-npm run test:chrome -- --headed build/chrome
-npm run benchmark:chrome
+yarn playwright-core install chromium
+yarn test:chrome
+yarn test:chrome --headed
+yarn build:chrome
+yarn test:chrome --headed build/chrome
+yarn benchmark:chrome
 ```
 
 Use `--headed` to check that a displaced panel waits for its window to regain focus. Headless Chrome can report both windows as focused at once. The smoke test opens the configured popup through `chrome.action.openPopup()`. For C2, also switch to popup in Settings and click the pinned toolbar icon. Confirm that Manager and Settings respond.
@@ -181,11 +181,11 @@ Use `--headed` to check that a displaced panel waits for its window to regain fo
 For Firefox, repeat [F1–F7](docs/verification.md#phase-2-results) with disposable tabs in separate ESR and Stable profiles. The verified releases are **153.9.0esr** and **162.0.2** on macOS. Use the temporary installation above or point `web-ext` at each executable.
 
 ```sh
-npm run build:firefox
-npx --yes web-ext@10.10.0 lint --source-dir build/firefox
-npx --yes web-ext@10.10.0 run --source-dir build/firefox --firefox /path/to/firefox
+yarn build:firefox
+yarn dlx web-ext@10.10.0 lint --source-dir build/firefox
+yarn dlx web-ext@10.10.0 run --source-dir build/firefox --firefox /path/to/firefox
 ```
 
-For a before-and-after comparison, run `node scripts/chrome-smoke.ts /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.
+For a before-and-after comparison, run `yarn node scripts/chrome-smoke.ts /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.
 
-`npm run benchmark:chrome` also builds the bookmark cache as a standalone module for the benchmark. For a separate checkout, run `npm run build -- --benchmark` there before passing `--benchmark` to the smoke script. It measures Chrome bookmark lookups with 100, 500 and 1,000 synthetic URLs and a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.
+`yarn benchmark:chrome` also builds the bookmark cache as a standalone module for the benchmark. For a separate checkout, run `yarn build --benchmark` there before passing `--benchmark` to the smoke script. It measures Chrome bookmark lookups with 100, 500 and 1,000 synthetic URLs and a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.
