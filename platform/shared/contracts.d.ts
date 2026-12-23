@@ -12,16 +12,18 @@ export type Preferences = {
 };
 
 // A creation event can precede the assignment of a live ID or a committed URL.
-export type TabEvent = Pick<Tab, 'url' | 'incognito' | 'cookieStoreId'> & { id?: number };
-export type TabChanges = Partial<Pick<Tab,
-  'url' | 'pendingUrl' | 'title' | 'favIconUrl' | 'pinned' | 'openerTabId' | 'groupId' | 'splitViewId'
->> & { status?: string };
+export type TabEvent = Pick<Tab, 'url' | 'incognito' | 'cookieStoreId'> & { id?: number | undefined };
+export type TabChanges = {
+  [
+    K in 'url' | 'pendingUrl' | 'title' | 'favIconUrl' | 'pinned' | 'openerTabId' | 'groupId' | 'splitViewId'
+  ]?: Tab[K] | undefined;
+} & { status?: string | undefined };
 
 export interface TabListeners {
-  created?(tab: TabEvent): void;
+  created?(tab: TabEvent): void | Promise<void>;
   removed?(id: number): void;
   replaced?(addedId: number, removedId: number): void;
-  updated?(id: number, changes: TabChanges, tab: TabEvent): void;
+  updated?(id: number, changes: TabChanges, tab: TabEvent): void | Promise<void>;
   moved?(): void;
   attached?(): void;
   detached?(): void;
@@ -50,7 +52,7 @@ export interface Windows {
   current(): Promise<WindowInfo & { focused: boolean }>;
   createWithTab(tab: TabTarget): Promise<number>;
   onChanged(listener: () => void): Unsubscribe;
-  onFocusChanged(listener: (id: number | null) => void): Unsubscribe;
+  onFocusChanged(listener: (id: number | null) => void | Promise<void>): Unsubscribe;
 }
 
 export interface BookmarkWriter {
@@ -78,16 +80,19 @@ export interface Storage {
     get(key: string): Promise<Record<string, unknown>>;
     set(values: Record<string, unknown>): Promise<void>;
   };
-  onChanged(listener: (changes: StorageChanges, area: string) => void): Unsubscribe;
+  onChanged(listener: (changes: StorageChanges, area: string) => void | Promise<void>): Unsubscribe;
 }
 
 export interface Runtime {
   readonly browserName: string;
-  onInstalled(listener: (reason: string) => void): Unsubscribe;
-  onStartup(listener: () => void): Unsubscribe;
+  onInstalled(listener: (reason: string) => void | Promise<void>): Unsubscribe;
+  onStartup(listener: () => void | Promise<void>): Unsubscribe;
 }
 
-export type Request<K extends keyof Commands> = Commands[K]['payload'] & { type: K; requestId?: string };
+export type Request<K extends keyof Commands> = Commands[K]['payload'] & {
+  type: K;
+  requestId?: string | undefined;
+};
 type ProgressMessage = { type: 'command-progress'; requestId: string; percent: number };
 type Respond = (response: Reply<keyof Commands> | null) => void;
 
@@ -95,7 +100,7 @@ export interface Messaging {
   send<K extends keyof Commands>(request: Request<K>): Promise<Reply<K>>;
   progress(message: ProgressMessage): Promise<void>;
   // Only messages from this extension. Return true to reply asynchronously.
-  listen(listener: (message: Request<keyof Commands> | ProgressMessage, reply: Respond) => true | void): Unsubscribe;
+  listen(listener: (message: unknown, reply: Respond) => true | void): Unsubscribe;
 }
 
 export interface Action {

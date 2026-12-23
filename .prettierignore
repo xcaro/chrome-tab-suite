@@ -1,0 +1,4 @@
+node_modules/
+build/
+dist/
+core/data/public-suffix-rules.ts

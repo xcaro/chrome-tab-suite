@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
-    "allowJs": true,
-    "checkJs": true,
+    "allowJs": false,
+    "checkJs": false,
     "noEmit": true,
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -14,23 +14,27 @@
       "@application/*": ["./application/*"],
       "@background/*": ["./background/*"],
       "@core/*": ["./core/*"],
-      "@platform": ["./platform/index.js"],
+      "@platform": ["./platform/index.ts"],
       "@platform/driver": ["./platform/shared/driver.d.ts"],
       "@platform/contracts": ["./platform/shared/contracts.d.ts"],
       "@platform/command-types": ["./platform/shared/command-types.d.ts"],
       "@popup/*": ["./popup/*"]
     },
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": []
+    "types": [],
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   },
   "exclude": ["platform/chrome", "platform/firefox"],
   "include": [
-    "application/**/*.js",
-    "background/**/*.js",
-    "core/**/*.js",
-    "platform/**/*.js",
     "platform/**/*.ts",
-    "popup/**/*.js",
-    "popup/**/*.ts"
+    "popup/**/*.ts",
+    "application/**/*.ts",
+    "background/**/*.ts",
+    "core/**/*.ts"
   ]
 }

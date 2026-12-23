@@ -1,5 +1,15 @@
+import type {
+  Action,
+  Bookmarks,
+  Messaging,
+  Runtime,
+  Storage,
+  Tabs,
+  Views,
+  Windows,
+} from '@platform/contracts';
+
 // Each target supplies the implementation of these named exports at build time.
-import type { Action, Bookmarks, Messaging, Runtime, Storage, Tabs, Views, Windows } from '@platform/contracts';
 
 export declare const ActionService: Action;
 export declare const BookmarkService: Bookmarks;

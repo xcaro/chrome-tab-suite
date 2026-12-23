@@ -6,7 +6,7 @@
       "@application/*": ["./application/*"],
       "@background/*": ["./background/*"],
       "@core/*": ["./core/*"],
-      "@platform": ["./platform/index.js"],
+      "@platform": ["./platform/index.ts"],
       "@platform/driver": ["./platform/firefox/index.ts"],
       "@platform/contracts": ["./platform/shared/contracts.d.ts"],
       "@platform/command-types": ["./platform/shared/command-types.d.ts"],

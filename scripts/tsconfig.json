@@ -2,7 +2,8 @@
   "extends": "../tsconfig.json",
   "compilerOptions": {
     "types": ["node"],
+    "lib": ["ES2024"],
     "resolveJsonModule": true
   },
-  "include": ["*.ts"]
+  "include": ["bundles.ts", "package.ts", "register-chrome.ts", "../esbuild.config.ts", "../eslint.config.ts"]
 }

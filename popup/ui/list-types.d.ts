@@ -1,12 +1,22 @@
 import type { Tab, WindowNames } from '@core/types';
 import type { Recommendation } from '@application/recommend-tabs';
-import type { NodeState } from './keyed-list.js';
-import type { TreeView } from './tab-tree.js';
+import type { NodeState } from './keyed-list.ts';
+import type { TreeView } from './tab-tree.ts';
 
-export type ActionLabel = { label: string; className: string; title?: string; disabled?: boolean; opensDialog?: boolean };
+export type ActionLabel = {
+  label: string;
+  className: string;
+  title?: string;
+  disabled?: boolean;
+  opensDialog?: boolean;
+};
 export type Action<Context> = ActionLabel & { onClick?: (context: Context) => void };
 export type RowClick = { tab: Tab; rowEl: HTMLElement; event: MouseEvent };
-export type GroupRowClick = RowClick & { groupEl: HTMLElement; countEl: HTMLElement; removeTabRow: () => void };
+export type GroupRowClick = RowClick & {
+  groupEl: HTMLElement;
+  countEl: HTMLElement;
+  removeTabRow: () => void;
+};
 export type WindowAction = Action<{ event: MouseEvent }>;
 export type RowOptions = {
   actions?: Action<RowClick>[];

@@ -4,8 +4,8 @@ import { buildTabTree, type TreeRow } from '@core/tab-tree';
 import { windowHueForId } from '@core/windows';
 import { buildExpandableGroup } from './expandable-group.ts';
 import { renderKeyedList, type NodeState } from './keyed-list.ts';
-import { reuseTabRow } from './tab-row.js';
-import { formatTabCount } from './stats.js';
+import { reuseTabRow } from './tab-row.ts';
+import { formatTabCount } from './stats.ts';
 
 export type TreeOptions = {
   filtered: boolean;
@@ -49,7 +49,7 @@ function addBranchControls(
     toggle.setAttribute('aria-label', toggle.title);
   }
 
-  toggle.addEventListener('click', event => {
+  toggle.addEventListener('click', (event) => {
     event.stopPropagation();
     if (collapsed.has(tab.id)) collapsed.delete(tab.id);
     else collapsed.add(tab.id);
@@ -65,7 +65,7 @@ function addBranchControls(
   actions.title = 'Branch actions (' + size + ' tabs)';
   actions.setAttribute('aria-label', actions.title);
   actions.setAttribute('aria-haspopup', 'dialog');
-  actions.addEventListener('click', event => {
+  actions.addEventListener('click', (event) => {
     event.stopPropagation();
     onBranch();
   });
@@ -75,53 +75,64 @@ function addBranchControls(
 
 function renderWindow(rows: TreeRow[], options: TreeOptions, view: TreeView): HTMLElement {
   const { filtered, collapsed, renderRow } = options;
-  const block = view.block ??= document.createElement('div');
+  const block = (view.block ??= document.createElement('div'));
   block.className = 'window-block tab-tree';
   const current = Object.assign(view, { rows, options });
 
   const visible = [];
   const levels: boolean[] = [];
   for (let index = 0; index < rows.length; index++) {
-    const { tab, depth, size } = rows[index];
+    const row = rows[index];
+    if (!row) continue;
+    const { tab, depth, size } = row;
     // A guide continues until the last sibling, even across nested branches.
     levels.length = Math.min(depth, 3);
     if (depth && depth <= 3) levels[depth - 1] = rows[index + size]?.depth === depth;
-    visible.push({ ...rows[index], index, guides: levels.slice() });
+    visible.push({ ...row, index, guides: levels.slice() });
     // Filtering exposes every match, including descendants of folded rows.
     if (!filtered && collapsed.has(tab.id)) index += size - 1;
   }
 
-  renderKeyedList(block, visible, item => item.tab.id, (item, state: TreeRowState) => {
-    const { tab, index, guides, contextOnly, size } = item;
-    const branch = !filtered && size > 1;
-    const extra = [contextOnly, branch ? size : 0, ...guides];
-    const previous = state.node;
-    const row = contextOnly
-      ? reuseTabRow(state, tab, () => contextRow(tab), extra)
-      : renderRow(tab, state, extra);
-    state.index = index;
-    if (previous === row) return row;
-    row.style.setProperty('--tree-depth', String(guides.length));
-    if (guides.length) row.classList.add('tree-child');
-    guides.forEach((continues, level) => {
-      if (!continues) return;
-      const line = document.createElement('span');
-      line.className = 'tree-guide';
-      line.style.setProperty('--level', String(level + 1));
-      row.append(line);
-    });
-    if (branch) {
-      // The parent can survive a reorder or a change to a descendant. Resolve
-      // the branch from the latest preorder, not the rows at creation time.
-      addBranchControls(row, item, collapsed,
-        () => renderWindow(current.rows, current.options, view),
-        () => {
-          const start = state.index ?? index;
-          current.options.onBranch(current.rows.slice(start, start + size).map(item => item.tab));
-        });
-    }
-    return row;
-  });
+  renderKeyedList(
+    block,
+    visible,
+    (item) => item.tab.id,
+    (item, state: TreeRowState) => {
+      const { tab, index, guides, contextOnly, size } = item;
+      const branch = !filtered && size > 1;
+      const extra = [contextOnly, branch ? size : 0, ...guides];
+      const previous = state.node;
+      const row = contextOnly
+        ? reuseTabRow(state, tab, () => contextRow(tab), extra)
+        : renderRow(tab, state, extra);
+      state.index = index;
+      if (previous === row) return row;
+      row.style.setProperty('--tree-depth', String(guides.length));
+      if (guides.length) row.classList.add('tree-child');
+      guides.forEach((continues, level) => {
+        if (!continues) return;
+        const line = document.createElement('span');
+        line.className = 'tree-guide';
+        line.style.setProperty('--level', String(level + 1));
+        row.append(line);
+      });
+      if (branch) {
+        // The parent can survive a reorder or a change to a descendant. Resolve
+        // the branch from the latest preorder, not the rows at creation time.
+        addBranchControls(
+          row,
+          item,
+          collapsed,
+          () => renderWindow(current.rows, current.options, view),
+          () => {
+            const start = state.index ?? index;
+            current.options.onBranch(current.rows.slice(start, start + size).map((item) => item.tab));
+          },
+        );
+      }
+      return row;
+    },
+  );
   return block;
 }
 
@@ -133,47 +144,50 @@ export function renderTabTree(
   const { windowNames, windowTabCounts } = windowContext;
   const { expandedWindows, filtered } = options;
   const tree = buildTabTree(allTabs, visibleTabs);
-  const liveIds = new Set(allTabs.map(tab => tab.id));
+  const liveIds = new Set(allTabs.map((tab) => tab.id));
   for (const id of options.collapsed) {
     if (!liveIds.has(id)) options.collapsed.delete(id);
   }
-  const liveWindows = new Set(allTabs.map(tab => tab.windowId));
+  const liveWindows = new Set(allTabs.map((tab) => tab.windowId));
   for (const id of expandedWindows) {
     if (!liveWindows.has(id)) expandedWindows.delete(id);
   }
 
-  const windows = [...windowNames.keys()].filter(id => tree.has(id));
+  const windows = [...windowNames.keys()].filter((id) => tree.has(id));
 
   function buildWindowGroup(windowId: number, state: WindowState) {
     const rows = tree.get(windowId) ?? [];
-    const tabs = rows.filter(row => !row.contextOnly).map(row => row.tab);
+    const tabs = rows.filter((row) => !row.contextOnly).map((row) => row.tab);
     if (!state.icon) {
       state.icon = document.createElement('span');
       state.icon.className = 'manager-favicon tree-window-icon';
       state.icon.setAttribute('aria-hidden', 'true');
     }
-    const group = buildExpandableGroup({
-      classPrefix: 'manager',
-      title: (windowNames.get(windowId) ?? 'W?').replace('WINDOW', 'Window'),
-      headerIcon: state.icon,
-      tabs,
-      countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId) ?? tabs.length),
-      // Expose all matches while filtering without altering the saved expansion.
-      collapsible: !filtered,
-      initiallyExpanded: expandedWindows.has(windowId),
-      renderContent: view => renderWindow(rows, options, view),
-      onExpandedChange(expanded) {
-        if (expanded) expandedWindows.add(windowId);
-        else {
-          expandedWindows.delete(windowId);
-          group.querySelector('.manager-header')?.scrollIntoView({ block: 'nearest' });
-        }
+    const group = buildExpandableGroup(
+      {
+        classPrefix: 'manager',
+        title: (windowNames.get(windowId) ?? 'W?').replace('WINDOW', 'Window'),
+        headerIcon: state.icon,
+        tabs,
+        countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId) ?? tabs.length),
+        // Expose all matches while filtering without altering the saved expansion.
+        collapsible: !filtered,
+        initiallyExpanded: expandedWindows.has(windowId),
+        renderContent: (view) => renderWindow(rows, options, view),
+        onExpandedChange(expanded) {
+          if (expanded) expandedWindows.add(windowId);
+          else {
+            expandedWindows.delete(windowId);
+            group.querySelector('.manager-header')?.scrollIntoView({ block: 'nearest' });
+          }
+        },
       },
-    }, state);
+      state,
+    );
     group.classList.add('tree-window');
     group.style.setProperty('--w-hue', String(windowHueForId(windowNames, windowId)));
     return group;
   }
 
-  renderKeyedList(list, windows, id => 'window-' + id, buildWindowGroup);
+  renderKeyedList(list, windows, (id) => 'window-' + id, buildWindowGroup);
 }

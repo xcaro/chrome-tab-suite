@@ -2,7 +2,7 @@
 
 Manage open tabs on Chrome and Firefox Desktop from a popup, the Chrome side panel or the Firefox sidebar.
 
-Chrome targets version 114 and later. The Firefox package requires 153.9.0 or later, the oldest version tested. See [installation](#development) and the [browser test results](docs/verification.md#phase-2-results).
+Chrome targets version 114 and later. The Firefox package requires 153.9.0 or later, the oldest version tested. See [installation](#development) and the [browser test results](docs/verification.md#typescript-results).
 
 ## Features
 
@@ -70,11 +70,13 @@ Firefox uses its built-in sidebar action. Neither package requests host permissi
 
 ## Development
 
-The [platform notes](docs/README.md) (in Vietnamese) cover the shared interfaces, [Firefox adapter](docs/firefox.md) and [verification matrix](docs/verification.md). The builds were tested with Node 24.14.0 and npm 11.16.0.
+Use Node 24.14.0 and npm 11.16.0 for local development. The extension, tests and tools use TypeScript 6 and ES modules. Run `npm install` to install the local tools, then `npm run check` for the full development check. All-files coverage requires Node 26.
+
+The [platform notes](docs/README.md) (in Vietnamese) cover the shared interfaces, [Firefox adapter](docs/firefox.md) and [verification matrix](docs/verification.md).
 
 ### Independent packages
 
-Run `npm install` once, then use either target or build both.
+Build either target or both after installing dependencies.
 
 | Command | Output | How to load it |
 |---|---|---|
@@ -95,9 +97,9 @@ npm run build
 
 In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the project root containing `manifest.json`. If it is already loaded, keep the same directory and click **Reload**.
 
-- `popup/app.js` builds to `dist/popup/app.js` for both the popup and side panel.
-- `popup/inactive.js` builds to `dist/popup/inactive.js` for a displaced side panel.
-- `background/index.js` builds to `dist/background/index.js` for the Manifest V3 service worker.
+- `popup/app.ts` builds to `dist/popup/app.js` for both the popup and side panel.
+- `popup/inactive.ts` builds to `dist/popup/inactive.js` for a displaced side panel.
+- `background/index.ts` builds to `dist/background/index.js` for the Manifest V3 service worker.
 
 `npm run watch` rebuilds all three bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `npm run typecheck` separately while using watch mode.
 
@@ -105,19 +107,19 @@ In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**
 |---|---|
 | `core/` | Domain rules, filters and action plans independent of browser APIs and the DOM |
 | `application/` | Shared workflows that check the live tabs and use the browser adapters |
-| `platform/index.js` | 12 public exports for both browsers |
+| `platform/index.ts` | 12 public exports for both browsers |
 | `platform/shared/` | Driver and command types, command protocol, preferences, session opening order and view coordination |
 | `platform/chrome/` | Native Chrome API access, event subscriptions and message sender validation |
 | `platform/firefox/` | Firefox API access, Container and loading state, sidebar, bookmarks and event subscriptions |
 | `background/` | Service worker (Chrome) or event page (Firefox), window reservations and the Dedup queue |
-| `popup/state/` | Live snapshots and Manager selection for each open view |
+| `popup/state/` | Live snapshots, Manager state, recommendation groups, selection and confirmation data |
 | `popup/panels/`, `popup/ui/` | Panel controllers and reusable DOM components |
 
-### Imports
+### TypeScript and imports
 
-Prefer [TypeScript](docs/README.md#typescript) (`.ts`) for new modules and substantial rewrites. For small edits or file moves, keep existing JavaScript with type-checked JSDoc.
+Use `.ts` for executable source and `.d.ts` for shared declarations. Use `import type` and `export type` for types. Keep local types beside their implementation. Check unknown input before using it and distinguish missing properties from explicit `undefined` or `null`. The [shared compiler settings](tsconfig.json) enable strict mode, checked indexed access, exact optional properties, override, switch fallthrough and unused code checks. Use erasable syntax compatible with Node and esbuild.
 
-`tsconfig.json` defines `@application`, `@background`, `@core`, `@platform` and `@popup`. Use an extensionless alias when an import would go up a directory. Keep `./` and the file extension for local modules.
+`tsconfig.json` defines `@application`, `@background`, `@core`, `@platform` and `@popup`. Use extensionless aliases across layers. Include the full `.ts` or `.d.ts` extension on relative imports.
 
 ```ts
 import { createFilterState } from '@core/filters';
@@ -126,9 +128,11 @@ import type { SortUndo } from '@platform/command-types';
 import { renderKeyedList } from './keyed-list.ts';
 ```
 
-Import runtime services and functions from `@platform`. Use `@platform/contracts` and `@platform/command-types` only for types. Only `platform/index.js` and the runtime modules in `platform/shared/` use `@platform/driver`.
+Import runtime services and functions from `@platform`. Use `@platform/contracts` and `@platform/command-types` only for types. Only `platform/index.ts` and the runtime modules in `platform/shared/` use `@platform/driver`.
 
-The [root TypeScript project](tsconfig.json) resolves that private alias to [the shared declarations](platform/shared/driver.d.ts) and loads neither browser API. The [Chrome](tsconfig.chrome.json) and [Firefox](tsconfig.firefox.json) projects each select the matching adapter for type checking, bundling and Node tests. Each driver reads browser APIs when a service is called or a listener is registered. See the [dependency rules](docs/platform-interface.md).
+Tab and window types live in [core/types.d.ts](core/types.d.ts). Adapters implement [contracts.d.ts](platform/shared/contracts.d.ts). Update the payload and result in [command-types.d.ts](platform/shared/command-types.d.ts) when changing a worker command. Keep the element IDs and tags in [element-types.d.ts](popup/ui/element-types.d.ts) in sync with [app.html](popup/app.html). A Node test compares both files.
+
+Each driver reads browser APIs when a service is called or a listener is registered. See the [dependency rules](docs/platform-interface.md). The [recommendation state](popup/state/recommendations.ts) handles grouping, selection and confirmation without the DOM. Manager and Recommendations share [view controls](popup/ui/view-controls.ts) that synchronize their switches with Settings.
 
 ### Action boundaries
 
@@ -139,23 +143,31 @@ The [root TypeScript project](tsconfig.json) resolves that private alias to [the
 
 ### Checks
 
-`npm run typecheck:shared` checks the shared code without browser globals. `npm run typecheck:chrome` and `npm run typecheck:firefox` each check a single target plus the scripts. `npm run typecheck` covers all four projects in strict mode without writing files. When adding TypeScript, check the project files and the coverage patterns in [package.json](package.json).
+Run `npm run check` to typecheck all six projects, lint, check formatting, build Chrome and run the Node tests. All checks run locally. `npm run typecheck` runs the compiler checks without emitting files.
 
-In JavaScript, use JSDoc for local types and `@import` for shared declarations. In TypeScript, use `import type` for type-only imports. Tab and window types live in `core/types.d.ts`. Adapters implement the interfaces in [contracts.d.ts](platform/shared/contracts.d.ts). When changing a worker command, update its payload and result in [command-types.d.ts](platform/shared/command-types.d.ts) so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
+| Command | TypeScript project | Scope |
+|---|---|---|
+| `npm run typecheck:shared` | [tsconfig.json](tsconfig.json) | Shared extension code and the [driver declarations](platform/shared/driver.d.ts), without browser globals |
+| `npm run typecheck:chrome` | [tsconfig.chrome.json](tsconfig.chrome.json) | Chrome adapter and Chrome API types, plus the tools check |
+| `npm run typecheck:firefox` | [tsconfig.firefox.json](tsconfig.firefox.json) | Firefox adapter and WebExtensions types, plus the tools check |
+| `npm run typecheck:tools` | [scripts/tsconfig.json](scripts/tsconfig.json) | Node, build configuration, packaging and loader registration |
+| `npm run typecheck:tests` | [tsconfig.tests.json](tsconfig.tests.json) | Node tests and benchmark with DOM, ES2024 and the shared driver contract |
+| `npm run typecheck:smoke` | [tsconfig.smoke.json](tsconfig.smoke.json) | Chrome smoke test with Node, Chrome API types and Playwright Core |
 
-`npm test` builds Chrome, checks the shared and Firefox projects and runs the Node suite. The [boundary checks](tests/platform-boundaries.test.js) verify the tree, 12 runtime exports, imports, JSDoc and browser globals. They swap in a test driver in memory and inspect the bundle inputs for each real target. [A1–A5](tests/helpers/adapter-contracts.js) exercise both drivers with mocks. To run a single file, use `node --import ./scripts/register-chrome.ts --test tests/filters.test.js`. The Firefox suite registers its own target before loading the platform. Use Node 26 for the optional all-files coverage command.
+`npm run lint` uses [type-aware ESLint rules](eslint.config.ts) for unsafe values, promises and type imports. `npm run lint:fix` applies available fixes. `npm run format:check` checks TypeScript and configuration files. `npm run format` applies [Prettier](.prettierrc) with two spaces, single quotes, semicolons, trailing commas and a print width of 110. Generated files, dependencies and the vendored [Public Suffix List](core/data/public-suffix-rules.ts) are excluded from formatting.
+
+`npm test` checks all six projects, builds Chrome and runs the Node test runner with `tsx`. The [boundary tests](tests/platform-boundaries.test.ts) check the 12 public exports, 11 worker commands, aliases, dependency direction, browser globals and bundle inputs. [A1–A5](tests/helpers/adapter-contracts.ts) exercise both adapters with mocks. The Firefox suite registers its own target before loading the platform in its isolated test process.
+
+To run one file after a build, use `node --import ./scripts/register-chrome.ts --test tests/filters.test.ts`. For all-files coverage, use Node 26 with `npm run test:coverage`. This includes executable TypeScript under `application/`, `background/`, `core/`, `platform/` and `popup/`, including unvisited files, and excludes `.d.ts`. Check the patterns in [package.json](package.json) when adding a new source directory.
 
 ```sh
-npm run typecheck
-npm test
-npm run test:coverage
+npm run check
 npm run benchmark
 ```
 
-The optional browser checks launch Chrome for Testing in a fresh temporary profile. The smoke test exercises two-window side panel handoff, popup mode, Sort and Undo with a changed strip, Dedup, Vault, tab moves and Merge with a pin and a departing tab. It pauses real bookmark and move requests, closes the popup and checks that the worker finishes. A second Vault save checks that progress stays with the initiating popup.
+The optional browser checks launch Chrome for Testing in a fresh temporary profile. `npm install` provides Playwright Core 1.58.2. Install its matching browser once with the first command below. The [smoke test](scripts/chrome-smoke.ts) exercises two-window side panel handoff, popup mode, Sort and Undo with a changed strip, Dedup, Vault, tab moves and Merge with a pin and a departing tab. It pauses real bookmark and move requests, closes the popup and checks that the worker finishes. A second Vault save checks that progress stays with the initiating popup.
 
 ```sh
-npm install --no-save --no-package-lock playwright-core@1.58.2
 npx playwright-core install chromium
 npm run test:chrome
 npm run test:chrome -- --headed
@@ -174,6 +186,6 @@ npx --yes web-ext@10.10.0 lint --source-dir build/firefox
 npx --yes web-ext@10.10.0 run --source-dir build/firefox --firefox /path/to/firefox
 ```
 
-For a before-and-after comparison, run `node scripts/chrome-smoke.cjs /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.
+For a before-and-after comparison, run `node scripts/chrome-smoke.ts /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.
 
 `npm run benchmark:chrome` also builds the bookmark cache as a standalone module for the benchmark. For a separate checkout, run `npm run build -- --benchmark` there before passing `--benchmark` to the smoke script. It measures Chrome bookmark lookups with 100, 500 and 1,000 synthetic URLs and a 10% hit rate. Each size reports the median of seven runs after a warm-up and checks that a second pass performs no additional searches. The Node benchmark measures Manager rendering separately with a simulated DOM.

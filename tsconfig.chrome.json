@@ -6,8 +6,8 @@
       "@application/*": ["./application/*"],
       "@background/*": ["./background/*"],
       "@core/*": ["./core/*"],
-      "@platform": ["./platform/index.js"],
-      "@platform/driver": ["./platform/chrome/index.js"],
+      "@platform": ["./platform/index.ts"],
+      "@platform/driver": ["./platform/chrome/index.ts"],
       "@platform/contracts": ["./platform/shared/contracts.d.ts"],
       "@platform/command-types": ["./platform/shared/command-types.d.ts"],
       "@popup/*": ["./popup/*"]

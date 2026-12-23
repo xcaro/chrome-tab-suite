@@ -25,7 +25,7 @@ export const firefoxManifest = {
 export function bundleOptions(target: Target) {
   const firefox = target === 'firefox';
   return {
-    entryPoints: ['popup/app.js', 'popup/inactive.js', 'background/index.js'],
+    entryPoints: ['popup/app.ts', 'popup/inactive.ts', 'background/index.ts'],
     minify: true,
     bundle: true,
     format: 'esm',

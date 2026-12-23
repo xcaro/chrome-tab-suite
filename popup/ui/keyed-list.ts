@@ -18,7 +18,7 @@ export function renderKeyedList<T, K>(
     if (record) previous.set(record.key, record);
   }
 
-  const nodes = items.map(item => {
+  const nodes = items.map((item) => {
     const key = keyOf(item);
     // A reused record was indexed by this exact key.
     const record = (previous.get(key) ?? { key }) as KeyedState<K>;
@@ -32,7 +32,8 @@ export function renderKeyedList<T, K>(
     parent.replaceChildren(...nodes);
     return;
   }
-  if (parent.children.length === nodes.length && nodes.every((node, i) => node === parent.children[i])) return;
+  if (parent.children.length === nodes.length && nodes.every((node, i) => node === parent.children[i]))
+    return;
 
   // Remove obsolete nodes first. A deletion should not move every following
   // sibling and blur its focused button.
@@ -47,7 +48,11 @@ export function renderKeyedList<T, K>(
 }
 
 /** Reuse the existing element when every input retains its value or object identity. */
-export function memoizeNode(state: NodeState, inputs: readonly unknown[], create: () => HTMLElement): HTMLElement {
+export function memoizeNode(
+  state: NodeState,
+  inputs: readonly unknown[],
+  create: () => HTMLElement,
+): HTMLElement {
   const previous = state.inputs;
   if (state.node && previous?.length === inputs.length && inputs.every((value, i) => value === previous[i])) {
     return state.node;
