@@ -1,7 +1,3 @@
-// =============================================================
-// popup/panels/vault.ts
-// =============================================================
-
 import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
 import { byId } from '@popup/ui/elements';
@@ -10,8 +6,8 @@ import { isDomainToken } from '@core/urls';
 import { createFilterState } from '@core/filters';
 import { createDomainFilter } from '@popup/ui/domain-filter';
 import { renderEmptyState } from '@popup/ui/empty-state';
-import { buildTabRow, reuseTabRow } from '@popup/ui/tab-row';
-import { renderKeyedList } from '@popup/ui/keyed-list';
+import { buildTabRow, reuseTabRow } from '@popup/ui/lists/tab-row';
+import { renderKeyedList } from '@popup/ui/lists/keyed-list';
 import { errorMessage, showToast } from '@popup/ui/toast';
 import { collectVaultTabs, formatVaultDate } from '@application/save-vault';
 import { saveVault } from '@popup/commands';

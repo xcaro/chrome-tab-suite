@@ -1,5 +1,5 @@
 import type { Recommendation } from '@application/recommend-tabs';
-import { buildBookmarkRibbon, markActiveTab } from './tab-row.ts';
+import { buildBookmarkRibbon, markActiveTab } from '@popup/ui/lists/tab-row';
 
 const accessTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 

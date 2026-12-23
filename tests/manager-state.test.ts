@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFilterState } from '@core/filters';
-import { createManagerState } from '@popup/state/manager';
+import { createManagerState } from '@popup/features/manager/state';
 import { makeTab, required, type TestTab } from './helpers/fixtures.ts';
 
 void test('Manager scopes both views to live windows, clears hidden selections and gates bulk actions', () => {

@@ -1,16 +1,16 @@
 import type { Tab, Edge } from '@core/types';
-import type { ManagerState, ManagerModel } from '@popup/state/manager';
-import type { Action, RowClick, RowOptions } from './list-types.d.ts';
+import type { ManagerState, ManagerModel } from './state.ts';
+import type { Action, RowClick, RowOptions } from '@popup/ui/lists/list-types';
 import { RuntimeService } from '@platform';
-import { byId } from './elements.ts';
+import { byId } from '@popup/ui/elements';
 import { sortedRoots } from '@application/manage-tabs';
 import { groupTabsByWindow } from '@core/windows';
 import { planTabEdgeMove } from '@core/tab-actions';
-import { buildTabGroup } from './tab-group.ts';
-import { renderEmptyState } from './empty-state.ts';
-import { renderKeyedList, type NodeState } from './keyed-list.ts';
-import { formatTabCount } from './stats.ts';
-import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from './tab-row.ts';
+import { buildTabGroup } from '@popup/ui/lists/tab-group';
+import { renderEmptyState } from '@popup/ui/empty-state';
+import { renderKeyedList, type NodeState } from '@popup/ui/lists/keyed-list';
+import { formatTabCount } from '@popup/ui/stats';
+import { buildBookmarkRibbon, buildTabRow, reuseTabRow } from '@popup/ui/lists/tab-row';
 import { renderTabTree, type TreeOptions } from './tab-tree.ts';
 
 export type ManagerActions = {

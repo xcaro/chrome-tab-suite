@@ -1,7 +1,7 @@
-import type { ManagerState, ManagerModel } from '@popup/state/manager';
-import { byId } from './elements.ts';
+import type { ManagerState, ManagerModel } from './state.ts';
+import { byId } from '@popup/ui/elements';
 import { windowHueForId } from '@core/windows';
-import { renderKeyedList } from './keyed-list.ts';
+import { renderKeyedList } from '@popup/ui/lists/keyed-list';
 
 export function initWindowFilter(
   manager: ManagerState,

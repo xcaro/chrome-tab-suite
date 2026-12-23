@@ -1,9 +1,9 @@
-import { handleAsync } from './async.ts';
+import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
 import type { WindowChoice, WindowNames } from '@core/types';
 import type { SortUndo } from '@platform/command-types';
-import { byId } from './elements.ts';
-import { errorMessage } from './toast.ts';
+import { byId } from '@popup/ui/elements';
+import { errorMessage } from '@popup/ui/toast';
 import { buildWindowChoices } from '@core/windows';
 import { runCommand, WindowsService } from '@platform';
 

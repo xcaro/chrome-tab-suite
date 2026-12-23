@@ -7,10 +7,6 @@ import { memoizeNode } from './keyed-list.ts';
 
 type FaviconOptions = { classPrefix?: string };
 
-// =============================================================
-// popup/ui/tab-row.ts
-// =============================================================
-
 // The position is only displayed for blank tabs. Other rows can move without
 // replacing the buttons that focus or close this page.
 export function reuseTabRow(state: NodeState, tab: Tab, create: () => HTMLElement, extra: unknown[] = []) {

@@ -1,11 +1,11 @@
-import type { ManagerModel } from '@popup/state/manager';
+import type { ManagerModel } from './state.ts';
 import type { Tab } from '@core/types';
 import { buildTabTree, type TreeRow } from '@core/tab-tree';
 import { windowHueForId } from '@core/windows';
-import { buildExpandableGroup } from './expandable-group.ts';
-import { renderKeyedList, type NodeState } from './keyed-list.ts';
-import { reuseTabRow } from './tab-row.ts';
-import { formatTabCount } from './stats.ts';
+import { buildExpandableGroup } from '@popup/ui/lists/expandable-group';
+import { renderKeyedList, type NodeState } from '@popup/ui/lists/keyed-list';
+import { reuseTabRow } from '@popup/ui/lists/tab-row';
+import { formatTabCount } from '@popup/ui/stats';
 
 export type TreeOptions = {
   filtered: boolean;

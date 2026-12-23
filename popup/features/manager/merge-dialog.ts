@@ -1,11 +1,11 @@
-import { handleAsync } from './async.ts';
+import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
 import type { WindowChoice, WindowNames } from '@core/types';
-import { byId } from './elements.ts';
+import { byId } from '@popup/ui/elements';
 import { buildMergeWindows } from '@core/windows';
 import { runCommand, RuntimeService, WindowsService } from '@platform';
-import { showActionResult } from './action-result.ts';
-import { errorMessage, showToast } from './toast.ts';
+import { showActionResult } from '@popup/ui/action-result';
+import { errorMessage, showToast } from '@popup/ui/toast';
 
 const tabCount = (count: number) => count + (count === 1 ? ' tab' : ' tabs');
 

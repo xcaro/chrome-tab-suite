@@ -5,11 +5,11 @@ import { createTabSnapshot } from './state/live-tab-refresh.ts';
 import { initPanelNav } from './ui/nav.ts';
 import { renderGlobalStats } from './ui/stats.ts';
 import { showToast } from './ui/toast.ts';
-import { init as initManager } from './panels/manager.ts';
-import { init as initVault } from './panels/vault.ts';
-import { init as initDedup } from './panels/dedup.ts';
-import { init as initRecommendations } from './panels/recommendations.ts';
-import { init as initSettings } from './panels/settings.ts';
+import { init as initManager } from './features/manager/panel.ts';
+import { init as initVault } from './features/vault/panel.ts';
+import { init as initDedup } from './features/dedup/panel.ts';
+import { init as initRecommendations } from './features/recommendations/panel.ts';
+import { init as initSettings } from './features/settings/panel.ts';
 
 coordinateView();
 

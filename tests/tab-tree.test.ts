@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createManagerState } from '@popup/state/manager';
+import { createManagerState } from '@popup/features/manager/state';
 import { createFilterState } from '@core/filters';
 import { buildTabTree } from '@core/tab-tree';
 import { StorageService } from '@platform';
-import { renderTabTree } from '@popup/ui/tab-tree';
+import { renderTabTree } from '@popup/features/manager/tab-tree';
 import { buildManagerModel } from '@application/manage-tabs';
 import {
   installChrome,

@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Recommendation } from '@application/recommend-tabs';
 import { getRecommendations } from '@core/recommendations';
-import { buildConfirmation, groupRecommendations, reconcileSelection } from '@popup/state/recommendations';
+import {
+  buildConfirmation,
+  groupRecommendations,
+  reconcileSelection,
+} from '@popup/features/recommendations/state';
 import { makeTab, required } from './helpers/fixtures.ts';
 
 function candidate(id: number, host: string, ageDays: number): Recommendation {

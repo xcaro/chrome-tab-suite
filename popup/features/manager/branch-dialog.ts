@@ -1,11 +1,11 @@
-import { handleAsync } from './async.ts';
+import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
 import type { Tab } from '@core/types';
-import { byId } from './elements.ts';
+import { byId } from '@popup/ui/elements';
 import { canCloseInBranch } from '@application/tab-branch';
 import { closeTabBranch, saveTabBranch } from '@popup/commands';
-import { showActionResult } from './action-result.ts';
-import { errorMessage, showToast } from './toast.ts';
+import { showActionResult } from '@popup/ui/action-result';
+import { errorMessage, showToast } from '@popup/ui/toast';
 
 export function initBranchDialog(snapshot: TabSnapshot): (tabs: Tab[]) => void {
   const dialog = byId('branchDialog');

@@ -11,9 +11,9 @@ import {
 } from '@application/manage-tabs';
 import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '@core/windows';
 import { mergeWindowsInto } from '@application/tab-actions';
-import { initMergeDialog } from '@popup/ui/merge-dialog';
+import { initMergeDialog } from '@popup/features/manager/merge-dialog';
 import { renderGlobalStats } from '@popup/ui/stats';
-import { buildTabRow } from '@popup/ui/tab-row';
+import { buildTabRow } from '@popup/ui/lists/tab-row';
 import {
   installChrome,
   makeTab,

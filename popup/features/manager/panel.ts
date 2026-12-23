@@ -5,17 +5,17 @@ import type { FilterState, Tab, Edge } from '@core/types';
 import { byId } from '@popup/ui/elements';
 import { TabsService } from '@platform';
 import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '@popup/commands';
-import { createManagerState } from '@popup/state/manager';
+import { createManagerState } from './state.ts';
 import { createDomainFilter } from '@popup/ui/domain-filter';
 import { showActionResult } from '@popup/ui/action-result';
 import { errorMessage, showToast } from '@popup/ui/toast';
 import { bindBulkAction } from '@popup/ui/buttons';
 import { confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
-import { initMergeDialog } from '@popup/ui/merge-dialog';
-import { initTabSort } from '@popup/ui/tab-sort';
-import { initBranchDialog } from '@popup/ui/branch-dialog';
-import { initWindowFilter } from '@popup/ui/window-filter';
-import { initManagerList } from '@popup/ui/manager-list';
+import { initMergeDialog } from './merge-dialog.ts';
+import { initTabSort } from './tab-sort.ts';
+import { initBranchDialog } from './branch-dialog.ts';
+import { initWindowFilter } from './window-filter.ts';
+import { initManagerList } from './list.ts';
 
 export function init(
   filterState: FilterState,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createFilterState } from '@core/filters';
-import { init } from '@popup/panels/manager';
+import { init } from '@popup/features/manager/panel';
 import { snapshotOf } from '../tests/helpers/snapshot.ts';
 import { installChrome, makeTab, required } from '../tests/helpers/fixtures.ts';
 import { mockDocument } from '../tests/helpers/dom.ts';

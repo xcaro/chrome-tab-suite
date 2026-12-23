@@ -1,7 +1,3 @@
-// =============================================================
-// popup/panels/settings.ts
-// =============================================================
-
 import { handleAsync, reportUiError } from '@popup/ui/async';
 import { bindViewControls } from '@popup/ui/view-controls';
 import type { ManagerView, RecommendationsView } from '@platform/contracts';

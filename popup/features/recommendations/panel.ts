@@ -1,20 +1,20 @@
 import { handleAsync } from '@popup/ui/async';
 import type { FilterState } from '@core/types';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
-import type { NodeState } from '@popup/ui/keyed-list';
+import type { NodeState } from '@popup/ui/lists/keyed-list';
 import type { Recommendation } from '@application/recommend-tabs';
 import type { RecommendationsView } from '@platform/contracts';
 import type { ReviewResult } from '@platform/command-types';
 import { byId } from '@popup/ui/elements';
-import { buildConfirmation, groupRecommendations, reconcileSelection } from '@popup/state/recommendations';
+import { buildConfirmation, groupRecommendations, reconcileSelection } from './state.ts';
 import { TabsService } from '@platform';
 import { scanRecommendations } from '@application/recommend-tabs';
 import { reviewTabs } from '@popup/commands';
 import { createDomainFilter } from '@popup/ui/domain-filter';
-import { buildExpandableGroup } from '@popup/ui/expandable-group';
-import { memoizeNode, renderKeyedList } from '@popup/ui/keyed-list';
+import { buildExpandableGroup } from '@popup/ui/lists/expandable-group';
+import { memoizeNode, renderKeyedList } from '@popup/ui/lists/keyed-list';
 import { renderEmptyState } from '@popup/ui/empty-state';
-import { buildRecommendationRow } from '@popup/ui/recommendation-row';
+import { buildRecommendationRow } from './row.ts';
 import { showToast } from '@popup/ui/toast';
 
 async function jumpToTab(id: number) {

@@ -1,10 +1,6 @@
-// =============================================================
-// popup/panels/dedup.ts
-// =============================================================
-
 import { handleAsync, reportUiError } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
-import type { NodeState } from '@popup/ui/keyed-list';
+import type { NodeState } from '@popup/ui/lists/keyed-list';
 import type { Tab, WindowNames } from '@core/types';
 import { byId } from '@popup/ui/elements';
 import { StorageService, TabsService } from '@platform';
@@ -15,8 +11,8 @@ import { buildWindowContext } from '@core/windows';
 import { bindBulkAction, withButtonLock } from '@popup/ui/buttons';
 import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
 import { createDomainFilter } from '@popup/ui/domain-filter';
-import { buildTabGroup } from '@popup/ui/tab-group';
-import { renderKeyedList } from '@popup/ui/keyed-list';
+import { buildTabGroup } from '@popup/ui/lists/tab-group';
+import { renderKeyedList } from '@popup/ui/lists/keyed-list';
 import { renderEmptyState } from '@popup/ui/empty-state';
 import { showActionResult } from '@popup/ui/action-result';
 import { errorMessage, showToast } from '@popup/ui/toast';
