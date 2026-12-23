@@ -2,13 +2,13 @@
 /** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
 /** @import { NodeState } from '@popup/ui/keyed-list' */
 /** @import { Recommendation } from '@application/recommend-tabs' */
-/** @import { RecommendationsView } from '@platform/chrome/storage' */
-/** @import { ReviewRequest, ReviewResult } from '@platform/chrome/command-types' */
+/** @import { RecommendationsView } from '@platform/contracts' */
+/** @import { ReviewRequest, ReviewResult } from '@platform/command-types' */
 
 import { byId } from '@popup/ui/elements';
 import { matchesRecommendation } from '@core/recommendations';
 import { parseDomainLevels } from '@core/urls';
-import { TabsService } from '@platform/chrome/tabs';
+import { TabsService } from '@platform';
 import { scanRecommendations } from '@application/recommend-tabs';
 import { reviewTabs } from '@popup/commands';
 import { createDomainFilter } from '@popup/ui/domain-filter';
@@ -195,7 +195,9 @@ export function init(filterState, snapshot, getView = () => 'priority') {
   function requestConfirmation({ saveFirst = false, tab = null } = {}) {
     if (pending || working || (!tab && !selected.size)) return;
     const targets = tab ? [tab] : [...selected.values()];
-    const confirmed = targets.map(({ id, url, reasonCode }) => ({ id, url, reasonCode }));
+    const confirmed = targets.map(({ id, url, reasonCode, cookieStoreId, incognito }) => cookieStoreId === undefined
+      ? { id, url, reasonCode }
+      : { id, url, reasonCode, cookieStoreId, incognito });
     pending = { confirmed, saveFirst, singleTab: Boolean(tab) };
 
     if (tab) {

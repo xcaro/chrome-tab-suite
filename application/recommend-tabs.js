@@ -2,11 +2,10 @@
 /** @typedef {Awaited<ReturnType<typeof scanRecommendations>>['items'][number]} Recommendation */
 
 import { createBookmarkCache } from './bookmark-cache.js';
-import { StorageService } from '@platform/chrome/storage';
+import { StorageService, TabsService } from '@platform';
 import { compileRecommendationExclusions, getRecommendations, matchesRecommendation } from '@core/recommendations';
 import { getSearchTabChildren } from '@core/search-tabs';
 import { hasPendingNavigation } from '@core/tab-actions';
-import { TabsService } from '@platform/chrome/tabs';
 import { closeMatchingTabs } from './tab-actions.js';
 import { buildWindowContext } from '@core/windows';
 import { saveSelectedVaultTabs } from './save-vault.js';

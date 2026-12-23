@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFilterState } from '@core/filters';
 import { getDuplicateGroups } from '@core/duplicates';
-import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { registerTabOpeningOrder } from '@platform';
 import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@application/dedupe-tabs';
 import { saveVault } from '@application/save-vault';
 

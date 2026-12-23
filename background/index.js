@@ -3,8 +3,7 @@
 // =============================================================
 
 import { registerActionMode } from './action-mode.js';
-import { StorageService } from '@platform/chrome/storage';
-import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { registerTabOpeningOrder, RuntimeService, StorageService } from '@platform';
 import { registerAutoDedup } from './features/auto-dedup.js';
 import { registerBadge } from './features/badge.js';
 import { registerWindowActions } from './features/window-actions.js';
@@ -13,20 +12,14 @@ import { registerTabActions } from './features/tab-actions.js';
 
 registerTabOpeningOrder();
 registerAutoDedup();
-registerBadge();
 registerWindowActions();
 registerTabSort();
 registerTabActions();
 
-registerActionMode();
-
 // ── Onboarding ───────────────────────────────────────────────
-chrome.runtime.onInstalled.addListener(async ({ reason }) => {
-  if (reason !== 'install') return;
-  await StorageService.initDefaults({
-    autoDetect:      false,
-    enabledFeatures: {},
-  });
-  // Default uiMode to sidepanel on fresh install
-  await StorageService.setUiMode('sidepanel');
+RuntimeService.onInstalled(reason => {
+  if (reason === 'install') return StorageService.initDefaults();
 });
+
+registerActionMode();
+registerBadge();

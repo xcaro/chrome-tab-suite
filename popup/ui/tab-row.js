@@ -8,7 +8,7 @@
 // =============================================================
 
 import { hasPendingNavigation } from '@core/tab-actions';
-import { isBlankTab, isHttpTab } from '@core/urls';
+import { canLoadFavicon, isBlankTab, isHttpTab } from '@core/urls';
 import { memoizeNode } from './keyed-list.ts';
 
 // The position is only displayed for blank tabs. Other rows can move without
@@ -21,7 +21,7 @@ import { memoizeNode } from './keyed-list.ts';
  */
 export function reuseTabRow(state, tab, create, extra = []) {
   return memoizeNode(state, [
-    tab.id, tab.windowId, tab.url, tab.title, tab.active, tab.incognito, tab.favIconUrl,
+    tab.id, tab.windowId, tab.url, tab.title, tab.active, tab.incognito, tab.cookieStoreId, tab.favIconUrl,
     isBlankTab(tab) && tab.index, hasPendingNavigation(tab), ...extra,
   ], create);
 }
@@ -38,8 +38,7 @@ function makeFavicon(favIconUrl, { classPrefix = 'tabset' } = {}) {
     return el;
   };
 
-  // Chrome reports blocked chrome:// images before the error handler can run.
-  if (!favIconUrl || /^chrome:/i.test(favIconUrl)) return fallback();
+  if (!canLoadFavicon(favIconUrl)) return fallback();
 
   /**
    * @param {string} src

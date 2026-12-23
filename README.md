@@ -1,54 +1,58 @@
 # Tab Suite
 
-Chrome extension for managing open tabs from one popup or side panel.
+Manage open tabs on Chrome and Firefox Desktop from a popup, the Chrome side panel or the Firefox sidebar.
+
+Chrome targets version 114 and later. The Firefox package requires 153.9.0 or later, the oldest version tested. See [installation](#development) and the [browser test results](docs/verification.md#phase-2-results).
 
 ## Features
 
 ### Manager
 
 - Switch between **List** (default) and **Tree** above the tab list or in **Settings → Manager → View**. Both controls share the same saved preference.
-- List groups web tabs by root domain and Chrome pages by address, such as `chrome://settings` or `chrome://history`. New Tab pages, `about:blank` and tabs without a URL appear under **Blank tabs**.
-- Tree shows Chrome pages and blank tabs as separate rows in each window. Domain and host-only filters only match web tabs.
+- List groups web tabs by root domain. It groups Chrome pages by address and keeps Firefox `about:preferences` and `about:addons` separate. New Tab pages, `about:home`, `about:blank` and tabs without a URL appear under **Blank tabs**.
+- Tree follows opener links within the same window, privacy mode and Firefox Container. Internal pages and blank tabs appear as separate rows. Domain and host-only filters only match web tabs.
 - **Open tabs** and window totals count every tab. **3 of 5** means Manager shows 3 of the 5 tabs in the selected windows.
 - Filters tabs by domain and optional URL path text.
 - Closes individual tabs, whole domain groups, or the current filtered set. With a window filter, closing a group skips tabs that have left the selected windows.
 - Moves a domain group or filtered set into a new window.
-- Filters tabs by window. **Merge windows…** lets you choose a destination and preview how many tabs will move from each selected window, including pinned tabs and New Tab pages. Each tab is checked again before moving. Tabs that have closed or left their original window are skipped. Moved tabs keep their pinned status and leave their Chrome tab groups.
-- Select **Host-only tabs** for domain roots or **Blank tabs** for empty tabs and all `chrome://` pages. Select both to see both types.
+- Filters tabs by window. **Merge windows…** lets you choose a destination and review the source windows. Only windows with the same privacy mode can merge. Tabs that have closed or left their original window are skipped. Moved tabs keep their pinned status and leave their tab groups.
+- Sort preserves pinned tabs, groups and split views. Undo checks that the tab strip still matches the sorted result. On Firefox, Move and Merge skip split-view tabs to avoid moving an unselected partner. Separate the pair first to move either tab.
+- Select **Host-only tabs** for domain roots or **Blank tabs** for empty tabs and supported internal pages. Select both to see both types.
 
 ### Vault
 
-- Saves open tabs into a bookmarks folder.
+- Saves public web tabs in a folder on the bookmarks toolbar. Private tabs are excluded.
 - Uses a default folder name like `Tabs - YYYY/MM/DD`.
 - Auto-fills the folder name when exactly one domain filter is active.
 - Saves unfiltered tabs as `Root domain -> Subdomain -> bookmark`.
 - Saves filtered tabs as a flat bookmark list.
 - Cleans noisy tab titles for common sites like GitHub, LinkedIn, Instagram, X/Twitter, and YouTube.
-- Options: skip duplicate URLs, close tabs after saving, and skip pinned tabs.
+- Options include skipping duplicate URLs, closing tabs after saving and skipping pinned tabs. Close after saving requires a successful bookmark and a fresh check that the tab is still eligible.
 
 ### Dedup
 
-- Finds duplicate tabs by normalized full URL.
+- Finds duplicates by normalized full URL and privacy mode. Firefox also checks the Container ID. The badge and both manual and automatic cleanup use the same groups.
+- On Firefox, group titles include the store ID. A missing ID or a page still loading keeps the tab out of Dedup. Tab Suite does not request access to Container names, colors or cookies.
 - Shows duplicate groups with expandable tab rows.
 - **Close all duplicates** and Auto Dedup keep active and pinned copies. Otherwise, Newest and Oldest use the opening order recorded in the current browser session. Moving or revisiting a tab does not change its age.
 - If Dedup needs the opening order but cannot determine it, for example for tabs open before installation, it leaves the group open. You can still close individual copies. The group’s **✕** closes the entire group, including active and pinned tabs.
 - Filters duplicate groups by domain.
-- Can auto-detect and close duplicates as new tabs finish loading.
+- Auto Dedup is off on first install. Enable it in Settings to check new tabs and completed page loads.
 - Shows duplicate count on the extension badge.
 
 ### Recommendations
 
-- Reviews inactive tabs by last access: Review (7+ days), Stale (30+ days), and Very stale (90+ days). Active and pinned tabs are excluded.
+- Groups inactive tabs by last access into Review (7+ days), Stale (30+ days) and Very stale (90+ days). Active and pinned tabs are excluded.
 - Choose **Priority** (default) or **Domain** above the recommended tabs or in **Settings → Recommendations → View**. Both controls share the same saved preference. Switching views keeps your selection.
 - Domain combines subdomains under the same root domain as Manager. The oldest tab in each group determines the group's order and dot color.
 - Can save selected tabs to Vault before closing.
 - A ribbon marks public tab URLs that already have a matching bookmark.
 - Inactive Google (.com, .com.vn, .co.uk), Bing, and DuckDuckGo search pages can show the tabs they opened when at least one was active more recently. Expand the list to jump to a child tab. Selection and closure apply to the parent row.
-- Inactivity recommendations use the last-access timestamp available in Chrome 121 and later.
+- Inactivity recommendations require a valid last-access timestamp, available on supported Firefox versions and Chrome 121 or later.
 
 ### Settings
 
-- Opens either as a side panel or popup.
+- Choose a popup or the browser's side panel or sidebar. The toolbar button opens the selected view.
 - Supports system, dark, and light themes.
 - Persists auto-detect and keep-mode preferences.
 - **Excluded domains** hides a domain and its subdomains from Recommendations. Add a case-sensitive path to narrow the rule. For example, `google.com/search` hides `www.google.com/search?q=tabs` and `google.com/search/images` while keeping `google.com/maps` and `google.com/searching` visible.
@@ -60,11 +64,29 @@ Chrome extension for managing open tabs from one popup or side panel.
 | `tabs` | Query, focus, move, and close browser tabs |
 | `bookmarks` | Save Vault folders and bookmarks |
 | `storage` | Persist preferences |
-| `sidePanel` | Open the extension as a Chrome side panel |
+| `sidePanel` | Open the Chrome side panel (Chrome only) |
+
+Firefox uses its built-in sidebar action. Neither package requests host permissions. To include private windows, explicitly allow private browsing in the browser's extension settings. Each browser manages its own storage and sync account.
 
 ## Development
 
-Build the extension before loading it. The build checks types and uses esbuild to produce two independent ES modules with source maps.
+The [platform notes](docs/README.md) (in Vietnamese) cover the shared interfaces, [Firefox adapter](docs/firefox.md) and [verification matrix](docs/verification.md). The builds were tested with Node 24.14.0 and npm 11.16.0.
+
+### Independent packages
+
+Run `npm install` once, then use either target or build both.
+
+| Command | Output | How to load it |
+|---|---|---|
+| `npm run build:chrome` | `build/chrome/` | In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select `build/chrome/`. |
+| `npm run build:firefox` | `build/firefox/` | In `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `build/firefox/manifest.json`. |
+| `npm run build:all` | Both directories | Load each directory in its own browser. |
+
+Each package contains a manifest, icons, HTML, CSS and three bundled ES modules. Packaging replaces the selected output directory. Firefox removes a temporary add-on when the session ends. These packages are unsigned.
+
+### Chrome development from the project root
+
+Keep the same unpacked directory when updating an existing Chrome installation so it keeps its extension ID and settings. The development build writes source maps alongside the three bundles.
 
 ```sh
 npm install
@@ -74,30 +96,39 @@ npm run build
 In `chrome://extensions`, enable **Developer mode** and choose **Load unpacked**. Select the project root containing `manifest.json`. If it is already loaded, keep the same directory and click **Reload**.
 
 - `popup/app.js` builds to `dist/popup/app.js` for both the popup and side panel.
+- `popup/inactive.js` builds to `dist/popup/inactive.js` for a displaced side panel.
 - `background/index.js` builds to `dist/background/index.js` for the Manifest V3 service worker.
 
-`npm run watch` rebuilds both bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `npm run typecheck` separately while using watch mode.
+`npm run watch` rebuilds all three bundles as you edit. Reopen the popup or side panel to see UI changes. Reload the extension in `chrome://extensions` after changing the worker or a shared dependency. Run `npm run typecheck` separately while using watch mode.
 
 | Directory | Responsibility |
 |---|---|
-| `core/` | Domain rules, filters and action plans independent of Chrome and the DOM |
+| `core/` | Domain rules, filters and action plans independent of browser APIs and the DOM |
 | `application/` | Shared workflows that check the live tabs and use the browser adapters |
-| `platform/chrome/` | Chrome API adapters and request, progress and reply handling |
-| `background/` | Service worker listeners, window reservations and the Dedup queue |
+| `platform/index.js` | 12 public exports for both browsers |
+| `platform/shared/` | Driver and command types, command protocol, preferences, session opening order and view coordination |
+| `platform/chrome/` | Native Chrome API access, event subscriptions and message sender validation |
+| `platform/firefox/` | Firefox API access, Container and loading state, sidebar, bookmarks and event subscriptions |
+| `background/` | Service worker (Chrome) or event page (Firefox), window reservations and the Dedup queue |
 | `popup/state/` | Live snapshots and Manager selection for each open view |
 | `popup/panels/`, `popup/ui/` | Panel controllers and reusable DOM components |
 
 ### Imports
 
+Prefer [TypeScript](docs/README.md#typescript) (`.ts`) for new modules and substantial rewrites. For small edits or file moves, keep existing JavaScript with type-checked JSDoc.
+
 `tsconfig.json` defines `@application`, `@background`, `@core`, `@platform` and `@popup`. Use an extensionless alias when an import would go up a directory. Keep `./` and the file extension for local modules.
 
-```js
+```ts
 import { createFilterState } from '@core/filters';
-import { runCommand } from '@platform/chrome/commands';
+import { runCommand } from '@platform';
+import type { SortUndo } from '@platform/command-types';
 import { renderKeyedList } from './keyed-list.ts';
 ```
 
-esbuild resolves the aliases for Chrome. Node tests and benchmarks use `tsx` with the same paths. To run a single test file, use `node --import tsx --test tests/filters.test.js`.
+Import runtime services and functions from `@platform`. Use `@platform/contracts` and `@platform/command-types` only for types. Only `platform/index.js` and the runtime modules in `platform/shared/` use `@platform/driver`.
+
+The [root TypeScript project](tsconfig.json) resolves that private alias to [the shared declarations](platform/shared/driver.d.ts) and loads neither browser API. The [Chrome](tsconfig.chrome.json) and [Firefox](tsconfig.firefox.json) projects each select the matching adapter for type checking, bundling and Node tests. Each driver reads browser APIs when a service is called or a listener is registered. See the [dependency rules](docs/platform-interface.md).
 
 ### Action boundaries
 
@@ -108,11 +139,11 @@ esbuild resolves the aliases for Chrome. Node tests and benchmarks use `tsx` wit
 
 ### Checks
 
-`npm run typecheck` checks the extension's JavaScript and TypeScript together in strict mode without writing files.
+`npm run typecheck:shared` checks the shared code without browser globals. `npm run typecheck:chrome` and `npm run typecheck:firefox` each check a single target plus the scripts. `npm run typecheck` covers all four projects in strict mode without writing files. When adding TypeScript, check the project files and the coverage patterns in [package.json](package.json).
 
-In JavaScript, use JSDoc for local types and `@import` for shared declarations. In TypeScript, use `import type` for type-only imports. Tab and window types live in `core/types.d.ts`. When changing a worker command, update its payload and result in `platform/chrome/command-types.d.ts` so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
+In JavaScript, use JSDoc for local types and `@import` for shared declarations. In TypeScript, use `import type` for type-only imports. Tab and window types live in `core/types.d.ts`. Adapters implement the interfaces in [contracts.d.ts](platform/shared/contracts.d.ts). When changing a worker command, update its payload and result in [command-types.d.ts](platform/shared/command-types.d.ts) so callers and handlers are checked together. Keep the IDs and tags in `popup/ui/element-types.d.ts` in sync with `popup/app.html`. A Node test compares both files.
 
-`npm test` builds the extension before running the Node tests. Coverage with all source files included was tested on Node 26.
+`npm test` builds Chrome, checks the shared and Firefox projects and runs the Node suite. The [boundary checks](tests/platform-boundaries.test.js) verify the tree, 12 runtime exports, imports, JSDoc and browser globals. They swap in a test driver in memory and inspect the bundle inputs for each real target. [A1–A5](tests/helpers/adapter-contracts.js) exercise both drivers with mocks. To run a single file, use `node --import ./scripts/register-chrome.ts --test tests/filters.test.js`. The Firefox suite registers its own target before loading the platform. Use Node 26 for the optional all-files coverage command.
 
 ```sh
 npm run typecheck
@@ -121,13 +152,26 @@ npm run test:coverage
 npm run benchmark
 ```
 
-The optional browser checks launch Chrome for Testing in a fresh temporary profile. The smoke test exercises the native side panel and popup, Sort and Undo, Dedup, Vault, moving tabs and merging windows. It pauses real bookmark and move requests in the test worker, closes the popup, then resumes the requests.
+The optional browser checks launch Chrome for Testing in a fresh temporary profile. The smoke test exercises two-window side panel handoff, popup mode, Sort and Undo with a changed strip, Dedup, Vault, tab moves and Merge with a pin and a departing tab. It pauses real bookmark and move requests, closes the popup and checks that the worker finishes. A second Vault save checks that progress stays with the initiating popup.
 
 ```sh
 npm install --no-save --no-package-lock playwright-core@1.58.2
 npx playwright-core install chromium
 npm run test:chrome
+npm run test:chrome -- --headed
+npm run build:chrome
+npm run test:chrome -- --headed build/chrome
 npm run benchmark:chrome
+```
+
+Use `--headed` to check that a displaced panel waits for its window to regain focus. Headless Chrome can report both windows as focused at once. The smoke test opens the configured popup through `chrome.action.openPopup()`. For C2, also switch to popup in Settings and click the pinned toolbar icon. Confirm that Manager and Settings respond.
+
+For Firefox, repeat [F1–F7](docs/verification.md#phase-2-results) with disposable tabs in separate ESR and Stable profiles. The verified releases are **153.9.0esr** and **162.0.2** on macOS. Use the temporary installation above or point `web-ext` at each executable.
+
+```sh
+npm run build:firefox
+npx --yes web-ext@10.10.0 lint --source-dir build/firefox
+npx --yes web-ext@10.10.0 run --source-dir build/firefox --firefox /path/to/firefox
 ```
 
 For a before-and-after comparison, run `node scripts/chrome-smoke.cjs /path/to/checkout` for each unpacked extension after building it. This runs the same flows with the popup left open.

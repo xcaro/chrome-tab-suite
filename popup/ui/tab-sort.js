@@ -1,11 +1,11 @@
 /** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
 /** @import { WindowChoice, WindowNames } from '@core/types' */
-/** @import { SortUndo } from '@platform/chrome/command-types' */
+/** @import { SortUndo } from '@platform/command-types' */
 
 import { byId } from './elements.js';
 import { errorMessage } from './toast.js';
 import { buildWindowChoices } from '@core/windows';
-import { runCommand } from '@platform/chrome/commands';
+import { runCommand, WindowsService } from '@platform';
 
 /**
  * @param {TabSnapshot} snapshot
@@ -57,7 +57,7 @@ export function initTabSort(snapshot) {
 
     sort.disabled = undoButton.disabled = true;
     try {
-      const { id: currentId } = await chrome.windows.getCurrent();
+      const { id: currentId } = await WindowsService.current();
       if (!available.length) return;
       target.replaceChildren(...available.map(win => new Option([
         win.label, win.id === currentId ? 'Current' : '', win.incognito ? 'Incognito' : '', win.title,

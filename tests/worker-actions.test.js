@@ -4,7 +4,7 @@ import { registerTabSort } from '@background/features/sort-tabs';
 import { registerWindowActions } from '@background/features/window-actions';
 import { registerTabActions } from '@background/features/tab-actions';
 import { createFilterState } from '@core/filters';
-import { runCommand } from '@platform/chrome/commands';
+import { runCommand } from '@platform';
 import {
   closeDuplicateGroups, closeTabBranch, moveTabsToNewWindow, moveTabsToWindowEdge, saveTabBranch, saveVault,
 } from '@popup/commands';
@@ -49,7 +49,7 @@ test('a failed window command releases all sources and forwards the cause to its
   const moves = [];
   chrome.tabs.move = async (ids, { index }) => {
     moves.push([ids, index]);
-    return ids.map(id => ({ id, windowId: 1 }));
+    return ids.map(id => ({ id, windowId: 1, index: 1 }));
   };
   const result = await moveTabsToWindowEdge([tab(1, 'a.test')], 1, 'right');
   assert.deepEqual(moves, [[[1], -1]]);

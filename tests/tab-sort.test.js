@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { registerTabSort } from '@background/features/sort-tabs';
 import { isFixedTab, planTabMoves, planTabOrder } from '@core/tab-order';
-import { registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { registerTabOpeningOrder, runCommand } from '@platform';
+import { extension, tab } from './helpers/extension.js';
 
 test('Sort keeps the first domain order and puts newly opened tabs on the right within each section', () => {
   const tabs = [
@@ -193,4 +194,28 @@ test('Sort uses recorded opening order after a worker restart and Undo refuses a
   strip[0].pinned = true;
   assert.match((await arrange(second.undo)).result.error, /tab strip changed/i);
   assert.deepEqual(order(), [4, 1, 3, 2]);
+});
+
+test('Sort validates the returned position and retains Undo for a single-tab array', async t => {
+  const strip = [tab(1, 'a.test'), tab(2, 'b.test'), tab(3, 'a.test')];
+  extension(t, strip);
+  registerTabSort();
+  const sort = undo => runCommand('sort-tabs', { windowId: 1, undo });
+  chrome.tabs.move = async (id, { index }) => [{ id, windowId: 1, index: index + 1 }];
+  const failed = await sort();
+  assert.equal(failed.moved, 0);
+  assert.match(failed.error, /expected position/);
+  assert.equal(failed.undo, null);
+  chrome.tabs.move = async (id, { index }) => {
+    const [moved] = strip.splice(strip.findIndex(item => item.id === id), 1);
+    strip.splice(index, 0, moved);
+    strip.forEach((item, i) => { item.index = i; });
+    return [moved];
+  };
+  const sorted = await sort();
+  assert.equal(sorted.moved, 1);
+  assert.ok(sorted.undo);
+  assert.deepEqual(strip.map(item => item.id), [1, 3, 2]);
+  assert.equal((await sort(sorted.undo)).moved, 1);
+  assert.deepEqual(strip.map(item => item.id), [1, 2, 3]);
 });

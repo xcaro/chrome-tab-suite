@@ -1,12 +1,14 @@
 /** @import { TabTarget, ReviewedTab, Edge, FilterState, Progress } from '@core/types' */
-/** @import { VaultRequest, ReviewRequest } from '@platform/chrome/command-types' */
+/** @import { VaultRequest, ReviewRequest } from '@platform/command-types' */
 
-import { runCommand } from '@platform/chrome/commands';
+import { runCommand } from '@platform';
 
 // Send the reviewed identity, not titles, icons or mutable UI objects.
 /** @param {TabTarget} tab */
-function target({ id, windowId, url, incognito }) {
-  return { id, windowId, url, incognito };
+function target({ id, windowId, url, incognito, cookieStoreId }) {
+  return cookieStoreId === undefined
+    ? { id, windowId, url, incognito }
+    : { id, windowId, url, incognito, cookieStoreId };
 }
 
 /** @param {TabTarget[]} tabs */

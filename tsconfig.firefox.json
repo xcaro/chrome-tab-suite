@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["firefox-webext-browser"],
+    "paths": {
+      "@application/*": ["./application/*"],
+      "@background/*": ["./background/*"],
+      "@core/*": ["./core/*"],
+      "@platform": ["./platform/index.js"],
+      "@platform/driver": ["./platform/firefox/index.ts"],
+      "@platform/contracts": ["./platform/shared/contracts.d.ts"],
+      "@platform/command-types": ["./platform/shared/command-types.d.ts"],
+      "@popup/*": ["./popup/*"]
+    }
+  },
+  "exclude": ["platform/chrome"]
+}

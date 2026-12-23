@@ -29,17 +29,35 @@ export function isHttpTab(tab) {
 /** @param {Address} tab */
 export function isBlankTab(tab) {
   const url = tab.url?.trim();
-  return !url || /^(?:about:(?:blank|newtab)|chrome:\/\/(?:newtab|new-tab-page(?:-third-party)?))\/?(?:[?#].*)?$/i.test(url);
+  return !url || /^(?:about:(?:blank|newtab|home)|chrome:\/\/(?:newtab|new-tab-page(?:-third-party)?))\/?(?:[?#].*)?$/i.test(url);
 }
 
 /** @param {Address} tab */
-export function isBlankOrChromeTab(tab) {
-  return isBlankTab(tab) || /^chrome:\/\//i.test(tab.url ?? '');
+export function isBlankOrInternalTab(tab) {
+  return isBlankTab(tab) || /^(?:chrome:\/\/|about:(?:preferences|addons)(?:[?#/]|$))/i.test(tab.url ?? '');
+}
+
+/** @param {Address} tab */
+export function managerGroup(tab) {
+  if (!tab.url || isBlankTab(tab)) return 'Blank tabs';
+  const url = new URL(tab.url);
+  if (url.protocol === 'about:') return 'about:' + url.pathname.toLowerCase();
+  if (url.protocol === 'chrome:') return 'chrome://' + url.host;
+  return parseDomainLevels(url.hostname).root;
+}
+
+// Internal images can be blocked before the image error handler runs.
+/**
+ * @param {string | null | undefined} url
+ * @returns {url is string}
+ */
+export function canLoadFavicon(url) {
+  return Boolean(url && !/^chrome:/i.test(url));
 }
 
 /** @param {Address} tab */
 export function isManagerTab(tab) {
-  return isHttpTab(tab) || isBlankOrChromeTab(tab);
+  return isHttpTab(tab) || isBlankOrInternalTab(tab);
 }
 
 /**

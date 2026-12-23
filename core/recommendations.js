@@ -58,7 +58,9 @@ function hasTabId(tab) {
  */
 export function matchesRecommendation(candidate, confirmed) {
   return candidate.id === confirmed.id && candidate.url === confirmed.url
-    && candidate.reasonCode === confirmed.reasonCode;
+    && candidate.reasonCode === confirmed.reasonCode
+    && candidate.cookieStoreId === confirmed.cookieStoreId && candidate.cookieStoreId !== null
+    && candidate.incognito === confirmed.incognito;
 }
 
 /** @param {Tab[]} tabs */
@@ -75,6 +77,7 @@ export function getRecommendations(tabs, { now = Date.now() } = {}) {
     if (!ageTier) continue;
     stale.push({
       id, url, title, lastAccessed, ageDays,
+      ...(tab.cookieStoreId === undefined ? {} : { cookieStoreId: tab.cookieStoreId, incognito: tab.incognito }),
       reasonCode: 'stale',
       tier: ageTier.tier,
       reason: `Not accessed for ${ageDays} days`,

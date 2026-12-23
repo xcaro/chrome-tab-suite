@@ -4,7 +4,7 @@ import { closeRecommendedTabs, saveAndCloseRecommendedTabs } from '@application/
 import { saveVault } from '@application/save-vault';
 import { closeTabBranch, saveTabBranch } from '@application/tab-branch';
 import { createFilterState } from '@core/filters';
-import { registerCommands } from '@platform/chrome/commands';
+import { registerCommands } from '@platform';
 import { queueDedup } from '@background/operations';
 
 /** Rebuild filter state from the request and run confirmed tab operations in the worker. */

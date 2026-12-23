@@ -7,10 +7,13 @@
 
 import { normalizeUrl, isProcessableUrl } from './urls.js';
 
-/** @param {{ url?: string, incognito?: boolean }} tab */
+/** @param {{ url?: string, incognito?: boolean, cookieStoreId?: string | null, loading?: boolean }} tab */
 export function duplicateKey(tab) {
   const url = isProcessableUrl(tab.url) && normalizeUrl(tab.url);
-  return url ? JSON.stringify([Boolean(tab.incognito), url]) : null;
+  if (!url || tab.loading) return null;
+  if (tab.cookieStoreId === undefined) return JSON.stringify([Boolean(tab.incognito), url]);
+  if (typeof tab.cookieStoreId !== 'string' || !tab.cookieStoreId.trim()) return null;
+  return JSON.stringify([Boolean(tab.incognito), tab.cookieStoreId, url]);
 }
 
 /** @param {Tab[]} tabs */
@@ -43,9 +46,18 @@ export function countDuplicateGroups(tabs) {
  * @param {Tab[]} tabs
  * @param {number} tabId
  * @param {string} url
+ * @param {boolean} [incognito]
+ * @param {string | null} [cookieStoreId]
  */
-export function getDuplicateTabsForUrl(tabs, tabId, url, incognito = false) {
-  const key = duplicateKey({ url, incognito });
+export function getDuplicateTabsForUrl(tabs, tabId, url, incognito, cookieStoreId) {
+  const source = tabs.find(tab => tab.id === tabId);
+  if (source && ((cookieStoreId !== undefined && source.cookieStoreId !== cookieStoreId)
+      || (incognito !== undefined && Boolean(source.incognito) !== incognito))) return [];
+  const key = duplicateKey({
+    url, incognito: incognito ?? source?.incognito,
+    cookieStoreId: cookieStoreId === undefined ? source?.cookieStoreId : cookieStoreId,
+    loading: source?.loading,
+  });
   return key ? tabs.filter(tab => tab.id !== tabId && duplicateKey(tab) === key) : [];
 }
 
@@ -82,6 +94,11 @@ export function planDuplicateClosures(groups, { keepNewest, openedOrder = {} }) 
   let unknownOrder = 0;
   for (const tabs of groups) {
     if (tabs.length < 2) continue;
+    // A stale or malformed reviewed group must never supply a keeper from another store.
+    if (tabs.some(tab => tab.cookieStoreId !== undefined)) {
+      const key = duplicateKey(tabs[0]);
+      if (!key || tabs.some(tab => duplicateKey(tab) !== key)) continue;
+    }
     const closable = tabs.filter(tab => !tab.active && !tab.pinned);
     if (closable.length !== tabs.length) {
       for (const tab of closable) ids.push(tab.id);

@@ -1,4 +1,4 @@
-import { StorageService } from '@platform/chrome/storage';
+import { ActionService, RuntimeService, StorageService } from '@platform';
 
 /** @param {{ onError?: (error: unknown) => void }} [options] */
 export function registerActionMode({ onError = error => console.warn('Could not apply display mode', error) } = {}) {
@@ -6,16 +6,14 @@ export function registerActionMode({ onError = error => console.warn('Could not 
 
   function apply() {
     pending = pending.then(async () => {
-      const mode = await StorageService.getUiMode();
-      const isSidePanel = mode === 'sidepanel';
-      await chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: isSidePanel });
-      await chrome.action.setPopup({ popup: isSidePanel ? '' : 'popup/app.html' });
+      await ActionService.setMode(await StorageService.getUiMode());
     }).catch(onError);
     return pending;
   }
 
-  chrome.runtime.onStartup.addListener(apply);
-  chrome.storage.onChanged.addListener((changes, area) => {
+  ActionService.onClicked?.();
+  RuntimeService.onStartup(apply);
+  StorageService.onChanged((changes, area) => {
     if (area === 'sync' && 'uiMode' in changes) return apply();
   });
   return apply();

@@ -1,11 +1,11 @@
-/** @import { ManagerView, RecommendationsView } from '@platform/chrome/storage' */
+/** @import { ManagerView, RecommendationsView } from '@platform/contracts' */
 
 // =============================================================
 // popup/panels/settings.js
 // =============================================================
 
 import { byId } from '@popup/ui/elements';
-import { StorageService } from '@platform/chrome/storage';
+import { StorageService } from '@platform';
 import { parseRecommendationExclusion } from '@core/recommendations';
 import { buildDomainTag } from '@popup/ui/domain-filter';
 import { showToast } from '@popup/ui/toast';

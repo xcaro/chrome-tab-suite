@@ -1,6 +1,7 @@
 import type { Tab, Edge } from '@core/types';
 import type { ManagerState, ManagerModel } from '@popup/state/manager';
 import type { Action, RowClick, RowOptions } from './list-types.js';
+import { RuntimeService } from '@platform';
 import { byId } from './elements.js';
 import { sortedRoots } from '@application/manage-tabs';
 import { groupTabsByWindow } from '@core/windows';
@@ -176,7 +177,7 @@ export function initManagerList(manager: ManagerState, {
       if (hasDomainFilter && onlyBlankTabs) {
         return renderEmptyState(list, {
           title: 'Domain filters only match web tabs',
-          subtitle: 'Remove the domain filter to see blank tabs and Chrome pages.',
+          subtitle: 'Remove the domain filter to see blank tabs and ' + RuntimeService.browserName + ' pages.',
         });
       }
       return renderEmptyState(list, {

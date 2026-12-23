@@ -1,8 +1,8 @@
 /** @import { ReviewedTab, WebTab } from '@core/types' */
 
 import { buildTabTree } from '@core/tab-tree';
-import { hasPendingNavigation } from '@core/tab-actions';
-import { TabsService } from '@platform/chrome/tabs';
+import { hasPendingNavigation, sameTabContext } from '@core/tab-actions';
+import { TabsService } from '@platform';
 import { closeMatchingTabs } from './tab-actions.js';
 import { saveSelectedVaultTabs } from './save-vault.js';
 
@@ -24,7 +24,7 @@ async function readConfirmedBranch(confirmed) {
   if (branch.length !== confirmed.length || branch.some(tab => {
     const before = expected.get(tab.id);
     return !before || before.url !== tab.url || before.openerTabId !== tab.openerTabId
-      || Boolean(before.incognito) !== Boolean(tab.incognito) || hasPendingNavigation(tab)
+      || !sameTabContext(before, tab) || hasPendingNavigation(tab)
       || canCloseInBranch(before) !== canCloseInBranch(tab);
   })) {
     throw new Error('Branch changed. Review it again.');

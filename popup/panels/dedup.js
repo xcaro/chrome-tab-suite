@@ -7,11 +7,10 @@
 // =============================================================
 
 import { byId } from '@popup/ui/elements';
-import { TabsService } from '@platform/chrome/tabs';
+import { StorageService, TabsService } from '@platform';
 import { closeMatchingTabs } from '@application/tab-actions';
 import { duplicateKey } from '@core/duplicates';
 import { createFilterState } from '@core/filters';
-import { StorageService } from '@platform/chrome/storage';
 import { buildWindowContext } from '@core/windows';
 import { bindBulkAction, withButtonLock } from '@popup/ui/buttons';
 import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
@@ -63,8 +62,10 @@ export function init(snapshot) {
    */
   function buildDuplicateGroup(tabs, windowNames, state) {
     const key = state.key;
+    const first = tabs[0];
     return buildExpandableGroup({
       classPrefix: 'dedup',
+      title: first.cookieStoreId ? first.cookieStoreId + ' · ' + (first.title || first.url) : first.title,
       tabs,
       windowNames,
       removeGroupWhenSingle: true,

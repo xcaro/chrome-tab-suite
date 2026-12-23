@@ -1,28 +1,34 @@
-// =============================================================
-// platform/chrome/bookmarks.js — Chrome bookmarks adapter
-// =============================================================
+/** @import { Bookmarks } from '@platform/contracts' */
 
+import { listen } from './events.js';
+
+/** @type {Bookmarks} */
 export const BookmarkService = {
-  /** @param {string} url */
   async hasUrl(url) {
     const matches = await chrome.bookmarks.search({ url });
     return matches.some(bookmark => bookmark.url === url);
   },
 
-  /**
-   * @param {string} parentId
-   * @param {string} title
-   */
+  createVaultFolder(title) {
+    return chrome.bookmarks.create({ parentId: '1', title });
+  },
+
   createFolder(parentId, title) {
     return chrome.bookmarks.create({ parentId, title });
   },
 
-  /**
-   * @param {string} parentId
-   * @param {string} title
-   * @param {string} url
-   */
   createBookmark(parentId, title, url) {
     return chrome.bookmarks.create({ parentId, title, url });
+  },
+
+  onUrlsChanged(listener) {
+    const { onCreated, onChanged, onRemoved } = chrome.bookmarks;
+    const off = [
+      listen(onCreated, (_id, node) => { if (node.url) listener(node.url); }),
+      // A URL edit or folder removal can affect URLs absent from the event.
+      listen(onChanged, (_id, changes) => { if ('url' in changes) listener(); }),
+      listen(onRemoved, (_id, info) => listener(info.node?.url)),
+    ];
+    return () => off.forEach(remove => remove());
   },
 };

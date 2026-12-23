@@ -1,13 +1,18 @@
-/** @import { Preferences } from '@platform/chrome/storage' */
+/** @import { Preferences } from '@platform/contracts' */
 
-import { StorageService } from '@platform/chrome/storage';
+import { StorageService } from '@platform';
 
 /** @type {Preferences} */
 const defaults = { autoDetect: false, keepNewest: true, enabledFeatures: {} };
 /** @type {Partial<Preferences>} */
 const changes = {};
 
-chrome.storage.onChanged.addListener((updates, area) => {
+// Listen before the first read so a concurrent edit always wins, even on a retry.
+/** @type {ReturnType<typeof StorageService.onChanged> | undefined} */
+let unsubscribe;
+
+/** @type {Parameters<typeof StorageService.onChanged>[0]} */
+function onChanged(updates, area) {
   if (area !== 'local') return;
   for (const key of Object.keys(defaults)) {
     if (key in updates) {
@@ -15,12 +20,13 @@ chrome.storage.onChanged.addListener((updates, area) => {
       Object.assign(changes, { [key]: updates[key].newValue ?? fallback });
     }
   }
-});
+}
 
 /** @type {Promise<Preferences> | undefined} */
 let initialPreferences;
 
 export async function getBackgroundPreferences() {
+  unsubscribe ??= StorageService.onChanged(onChanged);
   initialPreferences ??= StorageService.get(defaults).catch(error => {
     initialPreferences = undefined;
     throw error;

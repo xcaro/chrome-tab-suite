@@ -79,3 +79,30 @@ test('selected saves keep duplicate and private outcomes across worker slots', a
   assert.equal(outcomes.get(21), 'private');
   assert.deepEqual(written, tabs.slice(0, 20).map(item => item.url));
 });
+
+test('failed Vault folders, failed writes and navigation leave the reviewed tabs open', async t => {
+  const pages = [tab(1), tab(2)];
+  const removed = [];
+  let folderAvailable = false;
+  globalThis.chrome = {
+    tabs: { query: async () => structuredClone(pages), remove: async ids => removed.push(...ids) },
+    bookmarks: { async create(node) {
+      if (!folderAvailable || node.url === pages[1].url) throw Error('Write failed');
+      if (!node.url) return { id: 'folder' };
+      pages[0].url += '/changed';
+      return { id: 'saved' };
+    } },
+  };
+  t.after(() => { delete globalThis.chrome; });
+  const save = () => saveVault({ filterState: createFilterState(['site.test']), folderName: 'Review', closeTabs: true });
+  const failed = await save();
+  assert.equal(failed.savedCount, 0);
+  assert.equal(failed.saveFailed, 2);
+  assert.deepEqual(removed, []);
+  folderAvailable = true;
+  const partial = await save();
+  assert.equal(partial.savedCount, 1);
+  assert.equal(partial.saveFailed, 1);
+  assert.deepEqual(partial.closure, { closed: 0, skipped: 1, failed: 0 });
+  assert.deepEqual(removed, []);
+});

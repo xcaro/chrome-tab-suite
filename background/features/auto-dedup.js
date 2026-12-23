@@ -1,10 +1,9 @@
-/** @import { Preferences } from '@platform/chrome/storage' */
+/** @import { Preferences, TabEvent } from '@platform/contracts' */
 /** @import { Tab } from '@core/types' */
 
 import { duplicateKey, getDuplicateGroups, getDuplicateTabIdsToClose } from '@core/duplicates';
 import { hasPendingNavigation } from '@core/tab-actions';
-import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
-import { TabsService } from '@platform/chrome/tabs';
+import { getTabOpeningOrder, TabsService } from '@platform';
 import { closeMatchingTabs } from '@application/tab-actions';
 import { getBackgroundPreferences } from '@background/preferences';
 import { queueDedup } from '@background/operations';
@@ -46,7 +45,7 @@ export function registerAutoDedup({ batchMs = 100 } = {}) {
   let queued;
   let running = Promise.resolve();
 
-  /** @param {chrome.tabs.Tab} tab */
+  /** @param {TabEvent} tab */
   async function schedule(tab) {
     const key = duplicateKey(tab);
     if (!key || tab.id === undefined) return;
@@ -69,8 +68,10 @@ export function registerAutoDedup({ batchMs = 100 } = {}) {
     return running;
   }
 
-  chrome.tabs.onCreated.addListener(schedule);
-  chrome.tabs.onUpdated.addListener((_id, changeInfo, tab) => {
-    if (changeInfo.status === 'complete') return schedule(tab);
+  TabsService.watch({
+    created: schedule,
+    updated(_id, changes, tab) {
+      if (changes.status === 'complete') return schedule(tab);
+    },
   });
 }

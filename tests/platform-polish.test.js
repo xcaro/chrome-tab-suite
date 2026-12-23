@@ -46,12 +46,17 @@ test('toolbar applies native side panel behavior and scopes preference updates t
 test('the declared Chrome baseline has valid extension entry points', () => {
   const manifest = JSON.parse(readFileSync(new URL('../manifest.json', import.meta.url)));
   assert.equal(manifest.minimum_chrome_version, '114');
+  assert.equal(manifest.manifest_version, 3);
+  assert.deepEqual(manifest.permissions, ['tabs', 'bookmarks', 'storage', 'sidePanel']);
+  assert.equal(manifest.host_permissions, undefined);
+  assert.equal(manifest.background.service_worker, 'dist/background/index.js');
+  assert.equal(manifest.side_panel.default_path, 'popup/app.html');
   for (const entry of [manifest.background.service_worker, manifest.side_panel.default_path, ...Object.values(manifest.icons)]) {
     assert.ok(readFileSync(new URL('../' + entry, import.meta.url)).length);
   }
 });
 
-test('Chrome loads self-contained popup and service worker bundles', () => {
+test('Chrome loads self-contained popup, inactive and service worker bundles', () => {
   const manifestUrl = new URL('../manifest.json', import.meta.url);
   const manifest = JSON.parse(readFileSync(manifestUrl, 'utf8'));
   const panelUrl = new URL(manifest.side_panel.default_path, manifestUrl);
@@ -60,7 +65,11 @@ test('Chrome loads self-contained popup and service worker bundles', () => {
   assert.ok(script, 'Missing popup entry point');
   assert.equal(manifest.background.type, 'module');
   const worker = new URL(manifest.background.service_worker, manifestUrl);
-  for (const url of [worker, new URL(script[1], panelUrl)]) {
+  const inactive = new URL('inactive.html', panelUrl);
+  const inactiveScript = readFileSync(inactive, 'utf8').match(/<script\b[^>]*\bsrc="([^"]+)"/);
+  assert.equal(script[1], '../dist/popup/app.js');
+  assert.equal(inactiveScript?.[1], '../dist/popup/inactive.js');
+  for (const url of [worker, new URL(script[1], panelUrl), new URL(inactiveScript[1], inactive)]) {
     // Node's tsx loader can resolve aliases that Chrome cannot.
     const source = readFileSync(url, 'utf8');
     assert.ok(source.length, url.pathname);

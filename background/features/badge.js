@@ -4,9 +4,9 @@
 // Clears the badge automatically when there are no duplicates.
 // =============================================================
 
+import { ActionService, TabsService } from '@platform';
 import { getBackgroundPreferences } from '@background/preferences';
 import { countDuplicateGroups } from '@core/duplicates';
-import { TabsService } from '@platform/chrome/tabs';
 
 const BADGE_COLOR = '#E0462A';
 
@@ -19,10 +19,9 @@ async function updateBadge() {
     const dupGroups = countDuplicateGroups(allTabs);
 
     if (dupGroups > 0) {
-      await chrome.action.setBadgeBackgroundColor({ color: BADGE_COLOR });
-      await chrome.action.setBadgeText({ text: String(dupGroups) });
+      await ActionService.setBadge(String(dupGroups), BADGE_COLOR);
     } else {
-      await chrome.action.setBadgeText({ text: '' });
+      await ActionService.setBadge('');
     }
   } catch { /* service worker may have been killed mid-flight */ }
 }
@@ -53,21 +52,14 @@ function scheduleUpdate() {
   }, 300);
 }
 
-/**
- * @param {number} _tabId
- * @param {chrome.tabs.OnUpdatedInfo} changeInfo
- */
-function onUpdated(_tabId, changeInfo) {
-  if (changeInfo.status === 'complete' || changeInfo.url) scheduleUpdate();
-}
-function onCreated()  { scheduleUpdate(); }
-function onRemoved()  { scheduleUpdate(); }
-function onReplaced() { scheduleUpdate(); }
-
 export function registerBadge() {
-  chrome.tabs.onUpdated.addListener(onUpdated);
-  chrome.tabs.onCreated.addListener(onCreated);
-  chrome.tabs.onRemoved.addListener(onRemoved);
-  chrome.tabs.onReplaced.addListener(onReplaced);
+  TabsService.watch({
+    created: scheduleUpdate,
+    removed: scheduleUpdate,
+    replaced: scheduleUpdate,
+    updated(_id, changes) {
+      if (changes.status === 'complete' || changes.url) scheduleUpdate();
+    },
+  });
   updateBadge();
 }

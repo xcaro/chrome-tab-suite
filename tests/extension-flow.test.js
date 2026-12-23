@@ -29,6 +29,15 @@ test('startup registers badge, native display mode, defaults and Merge responses
   await settle();
   assert.equal(calls.popups.at(-1), 'popup/app.html');
   assert.equal(calls.sidePanels.at(-1), false);
+  await chrome.storage.local.set({ autoDetect: true, keepNewest: false, enabledFeatures: { badge: false } });
+  const saved = structuredClone(records);
+  await Promise.all(chrome.runtime.onInstalled.emit({ reason: 'update' }));
+  await Promise.all(chrome.runtime.onStartup.emit());
+  assert.deepEqual(records, saved);
+  assert.deepEqual(calls.popups, ['', '', 'popup/app.html', 'popup/app.html']);
+  // A re-enabled unpacked install can arrive with existing local and sync data.
+  await Promise.all(chrome.runtime.onInstalled.emit({ reason: 'install' }));
+  assert.deepEqual(records, saved);
   const response = await chrome.runtime.sendMessage({ type: 'merge-windows', sources: [], targetWindowId: 99 });
   assert.match(response.error, /destination window has closed/);
 });

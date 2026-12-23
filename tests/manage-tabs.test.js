@@ -74,7 +74,7 @@ test('moving to either edge uses live strip order and keeps other tabs in relati
       moves.push({ tabIds, options });
       const moved = tabIds.map(id => strip.splice(strip.findIndex(tab => tab.id === id), 1)[0]);
       strip.splice(options.index === -1 ? strip.length : options.index, 0, ...moved);
-      return moved;
+      return moved.map(tab => ({ ...tab, index: strip.indexOf(tab) }));
     },
   } };
   t.after(() => { delete globalThis.chrome; });
@@ -102,7 +102,7 @@ test('edge moves skip stale, navigating and missing tabs and can move a single s
     move: async (ids, options) => {
       assert.deepEqual(ids, [1]);
       assert.deepEqual(options, { index: -1 });
-      return [{ id: 1, windowId: 1 }];
+      return [{ id: 1, windowId: 1, index: 2 }];
     },
   } };
   t.after(() => { delete globalThis.chrome; });
@@ -125,7 +125,7 @@ test('moving a selection rechecks live tabs and opens a compatible window in tab
     tabs: {
       query: async () => live,
       get: async id => live.find(tab => tab.id === id),
-      move: async (id, options) => { calls.push({ id, ...options }); return { windowId: options.windowId }; },
+      move: async (id, options) => { calls.push({ id, ...options }); return { id, windowId: options.windowId }; },
     },
   };
   t.after(() => { delete globalThis.chrome; });
@@ -177,7 +177,7 @@ test('new windows order each pinned and unpinned section by live access time acr
     tabs: {
       query: async () => live,
       get: async id => live.find(tab => tab.id === id),
-      move: async (id, { windowId }) => { order.push(id); return { windowId }; },
+      move: async (id, { windowId }) => { order.push(id); return { id, windowId }; },
     },
   };
   t.after(() => { delete globalThis.chrome; });
@@ -197,7 +197,7 @@ test('merging skips incompatible windows and continues after a failed tab move',
     move: async (id, options) => {
       attempts.push({ id, ...options });
       if (id === 1) throw new Error('Tab no longer available');
-      return { windowId: options.windowId };
+      return { id, windowId: options.windowId };
     },
   } };
   t.after(() => { delete globalThis.chrome; });
@@ -403,7 +403,7 @@ test('merge only moves confirmed tabs still in their original source', async t =
       { id: 1, windowId: 10 }, { id: 2, windowId: 11 }, { id: 4, windowId: 10 }, { id: 5, windowId: 20 },
     ],
     get: async id => ({ id, windowId: 10 }),
-    move: async (id, options) => { moved.push(id); return { windowId: options.windowId }; },
+    move: async (id, options) => { moved.push(id); return { id, windowId: options.windowId }; },
   } };
   t.after(() => { delete globalThis.chrome; });
   const sources = [{ id: 10, tabIds: [1, 2, 3] }];
@@ -447,7 +447,7 @@ test('merge restores a pin when Chrome unpins a tab appended to the destination'
       { id: 1, windowId: 10, pinned: true }, { id: 2, windowId: 10 }, { id: 3, windowId: 20 },
     ],
     get: async id => ({ id, windowId: 10, pinned: id === 1 }),
-    move: async (_id, { windowId }) => ({ windowId, pinned: false }),
+    move: async (id, { windowId }) => ({ id, windowId, pinned: false }),
     update: async (id, options) => { pins.push([id, options]); },
   } };
   t.after(() => { delete globalThis.chrome; });
@@ -475,4 +475,15 @@ test('merge respects pin and unpin changes made while waiting for another tab', 
   const result = await mergeWindowsInto({ sources: [{ id: 10, tabIds: [1, 2, 3] }], targetWindowId: 20 });
   assert.deepEqual(result, { moved: 3, skipped: 0, failed: 0 });
   assert.deepEqual(pins, [[1, { pinned: true }], [3, { pinned: true }]]);
+});
+
+test('bulk moves count only reviewed IDs in the destination window and edge', async t => {
+  const strip = Array.from({ length: 5 }, (_, index) => ({ id: index, windowId: 1, index }));
+  let result = [strip[0], { ...strip[1], index: 4, windowId: 2 }, strip[4]];
+  globalThis.chrome = { tabs: { query: async () => strip, move: async () => result } };
+  t.after(() => { delete globalThis.chrome; });
+  const move = () => moveTabsToWindowEdge(strip.slice(0, 2), 1, 'right');
+  assert.deepEqual(await move(), { moved: 0, skipped: 0, failed: 2 });
+  result = [{ ...strip[0], index: 4 }, { ...strip[1], index: 4 }];
+  assert.deepEqual(await move(), { moved: 2, skipped: 0, failed: 0 });
 });

@@ -1,4 +1,7 @@
-/** @import { TabTarget, Tab } from '@core/types' */
+/** @import { Tab } from '@core/types' */
+/** @import { Tabs, Unsubscribe } from '@platform/contracts' */
+
+import { listen } from './events.js';
 
 // Unlike session restore entries, tabs returned by a live query have IDs.
 /** @param {chrome.tabs.QueryInfo} options */
@@ -6,69 +9,72 @@ function query(options) {
   return /** @type {Promise<Tab[]>} */ (chrome.tabs.query(options));
 }
 
+/** @param {chrome.tabs.Tab | chrome.tabs.Tab[]} result */
+function movedTabs(result) {
+  return Array.isArray(result) ? result : [result];
+}
+
+/**
+ * @param {number} id
+ * @param {chrome.tabs.MoveProperties} options
+ * @returns {Promise<Tab>}
+ */
+async function moveOne(id, options) {
+  const result = await chrome.tabs.move(id, options);
+  const moved = movedTabs(result).find(tab => tab?.id === id);
+  if (!moved) throw new Error('Chrome did not move the tab to the expected position.');
+  return /** @type {Tab} */ (moved);
+}
+
+/** @type {Tabs} */
 export const TabsService = {
-  all() {
-    return query({});
+  all: () => query({}),
+  inWindow: windowId => query({ windowId }),
+
+  async get(id) {
+    const tab = await chrome.tabs.get(id);
+    if (tab?.id !== id) throw new Error('The tab is no longer available.');
+    return /** @type {Tab} */ (tab);
   },
 
-  /** @param {number} id */
-  get(id) {
-    return chrome.tabs.get(id);
+  async pin(id) {
+    await chrome.tabs.update(id, { pinned: true });
   },
 
-  /** @param {number} id */
-  pin(id) {
-    return chrome.tabs.update(id, { pinned: true });
+  moveOneWithinWindow: (id, index) => moveOne(id, { index }),
+  appendToWindow: (id, windowId) => moveOne(id, { windowId, index: -1 }),
+
+  async moveWithinWindow(ids, index) {
+    const requested = new Set(ids);
+    const result = await chrome.tabs.move(ids, { index });
+    // Only count a requested ID once, even for a partial result.
+    return /** @type {Tab[]} */ (movedTabs(result).filter(tab => tab?.id !== undefined && requested.delete(tab.id)));
   },
 
-  /** @param {number} windowId */
-  inWindow(windowId) {
-    return query({ windowId });
-  },
-
-  /**
-   * @param {number} id
-   * @param {number} index
-   */
-  moveOneWithinWindow(id, index) {
-    return chrome.tabs.move(id, { index });
-  },
-
-  /**
-   * @param {number[]} ids
-   * @param {number} index
-   */
-  moveWithinWindow(ids, index) {
-    return chrome.tabs.move(ids, { index });
-  },
-
-  /** @param {TabTarget | number} tabOrId */
   async focus(tabOrId) {
-    const tab = typeof tabOrId === 'number'
-      ? await chrome.tabs.get(tabOrId)
-      : tabOrId;
+    const tab = typeof tabOrId === 'number' ? await TabsService.get(tabOrId) : tabOrId;
     if (tab.id === undefined) throw new Error('The tab is no longer available.');
     await chrome.tabs.update(tab.id, { active: true });
     await chrome.windows.update(tab.windowId, { focused: true });
   },
 
-  /** @param {number | number[]} ids */
   async close(ids) {
     const list = Array.isArray(ids) ? ids : [ids];
-    if (!list.length) return;
-    return chrome.tabs.remove(list);
+    if (list.length) await chrome.tabs.remove(list);
   },
 
-  /** @param {TabTarget} tab */
-  createWindowWithTab(tab) {
-    return chrome.windows.create({ tabId: tab.id, focused: false, incognito: Boolean(tab.incognito) });
-  },
-
-  /**
-   * @param {number} tabId
-   * @param {number} windowId
-   */
-  appendToWindow(tabId, windowId) {
-    return chrome.tabs.move(tabId, { windowId, index: -1 });
+  watch({ created, removed, replaced, updated, moved, attached, detached, activated }) {
+    const tabs = chrome.tabs;
+    /** @type {Unsubscribe[]} */
+    const off = [];
+    if (created) off.push(listen(tabs.onCreated, created));
+    if (removed) off.push(listen(tabs.onRemoved, removed));
+    if (replaced && tabs.onReplaced) off.push(listen(tabs.onReplaced, replaced));
+    if (updated) off.push(listen(tabs.onUpdated, updated));
+    if (moved) off.push(listen(tabs.onMoved, moved));
+    if (attached) off.push(listen(tabs.onAttached, attached));
+    if (detached) off.push(listen(tabs.onDetached, detached));
+    if (activated) off.push(listen(tabs.onActivated, activated));
+    return () => off.forEach(remove => remove());
   },
 };

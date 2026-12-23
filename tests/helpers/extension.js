@@ -14,7 +14,7 @@ function event() {
   };
 }
 
-export function extension(t, tabs) {
+export function extension(t, tabs, target = 'chrome') {
   const get = mockDocument(t);
   const timer = globalThis.setTimeout;
   t.mock.method(globalThis, 'setTimeout', (...args) => timer(...args).unref());
@@ -57,12 +57,13 @@ export function extension(t, tabs) {
     };
   }
   const runtime = {
+    id: 'test-extension',
     onMessage: event(), onInstalled: event(), onStartup: event(),
     sendMessage(message) {
       // Chrome runtime messaging serializes JSON and needs an explicit async response.
-      const copy = value => JSON.parse(JSON.stringify(value));
+      const copy = target === 'firefox' ? structuredClone : value => JSON.parse(JSON.stringify(value));
       return new Promise((resolve, reject) => {
-        const results = runtime.onMessage.emit(copy(message), {}, value => resolve(copy(value)));
+        const results = runtime.onMessage.emit(copy(message), { id: runtime.id }, value => resolve(copy(value)));
         if (!results.includes(true)) reject(new Error('No response to ' + message.type));
       });
     },
@@ -71,7 +72,7 @@ export function extension(t, tabs) {
   const saved = [];
   const live = new Map(tabs.map(item => [item.id, item]));
   const calls = { badges: [], popups: [], sidePanels: [] };
-  globalThis.chrome = {
+  const api = {
     runtime, storage,
     extension: { getViews: () => [window] },
     action: {
@@ -104,7 +105,15 @@ export function extension(t, tabs) {
         .map(id => ({ id, type: 'normal' })),
     },
   };
-  t.after(() => { delete globalThis.chrome; delete globalThis.window; delete globalThis.Option; });
+  const key = target === 'firefox' ? 'browser' : 'chrome';
+  if (target === 'firefox') {
+    delete api.sidePanel;
+    delete api.tabs.onReplaced;
+    api.action.onClicked = event();
+    api.sidebarAction = { toggle: async () => calls.sidePanels.push('toggle') };
+  }
+  globalThis[key] = api;
+  t.after(() => { delete globalThis[key]; delete globalThis.window; delete globalThis.Option; });
 
   function filter(panel, value) {
     const input = get(panel + 'DomainInput');
@@ -112,5 +121,5 @@ export function extension(t, tabs) {
     input.value = value;
     get(panel + 'AddDomainBtn').click();
   }
-  return { get, filter, records, live, removed, saved, calls };
+  return { api, get, filter, records, live, removed, saved, calls };
 }

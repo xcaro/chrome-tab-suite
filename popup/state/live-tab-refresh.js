@@ -1,4 +1,5 @@
 /** @import { Tab, WindowInfo } from '@core/types' */
+/** @import { TabChanges } from '@platform/contracts' */
 /** @typedef {{ tabs: Tab[], windows: WindowInfo[], windowCount: number }} SnapshotData */
 /** @typedef {ReturnType<typeof createTabSnapshot>} TabSnapshot */
 /**
@@ -11,12 +12,12 @@
  * @property {number} [debounceMs]
  */
 
-import { TabsService } from '@platform/chrome/tabs';
+import { BookmarkService, TabsService, WindowsService } from '@platform';
 import { createBookmarkCache } from '@application/bookmark-cache';
 
-/** @param {chrome.tabs.OnUpdatedInfo} changes */
+/** @param {TabChanges} changes */
 function relevantUpdate(changes) {
-  return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status', 'openerTabId', 'groupId']
+  return ['url', 'pendingUrl', 'title', 'favIconUrl', 'pinned', 'status', 'openerTabId', 'groupId', 'splitViewId']
     .some(key => key in changes);
 }
 
@@ -26,7 +27,7 @@ function relevantUpdate(changes) {
  */
 export function createTabSnapshot({
   readTabs = () => TabsService.all(),
-  readWindows = () => /** @type {Promise<WindowInfo[]>} */ (chrome.windows.getAll()),
+  readWindows = () => WindowsService.all(),
   onChange,
   onBookmarksChanged,
   onError = error => console.warn('Could not refresh tabs', error),
@@ -91,21 +92,6 @@ export function createTabSnapshot({
   }
 
   /**
-   * @template T
-   * @param {{ addListener(listener: T): void, removeListener(listener: T): void }} event
-   * @param {T} listener
-   */
-  function watch(event, listener) {
-    event.addListener(listener);
-    cleanups.push(() => event.removeListener(listener));
-  }
-
-  /** @param {Array<{ addListener(listener: () => void): void, removeListener(listener: () => void): void }>} events */
-  function watchChanges(events) {
-    for (const event of events) watch(event, schedule);
-  }
-
-  /**
    * @param {EventTarget} element
    * @param {string} event
    * @param {EventListener} handler
@@ -120,20 +106,15 @@ export function createTabSnapshot({
     get current() { return current; },
     refresh,
     start() {
-      const tabs = chrome.tabs;
-      watchChanges([tabs.onCreated, tabs.onRemoved, tabs.onReplaced, tabs.onMoved,
-        tabs.onAttached, tabs.onDetached, tabs.onActivated]);
-      watch(tabs.onUpdated, (_id, changes) => {
-        if (relevantUpdate(changes)) schedule();
-      });
-      watch(chrome.bookmarks.onCreated, (_id, node) => {
-        if (node.url) refreshBookmarks(node.url);
-      });
-      watch(chrome.bookmarks.onChanged, (_id, changes) => {
-        if ('url' in changes) refreshBookmarks();
-      });
-      watch(chrome.bookmarks.onRemoved, (_id, info) => refreshBookmarks(info.node?.url));
-      watchChanges([chrome.windows.onCreated, chrome.windows.onRemoved, chrome.windows.onFocusChanged]);
+      cleanups.push(TabsService.watch({
+        created: schedule, removed: schedule, replaced: schedule, moved: schedule,
+        attached: schedule, detached: schedule, activated: schedule,
+        updated(_id, changes) {
+          if (relevantUpdate(changes)) schedule();
+        },
+      }));
+      cleanups.push(BookmarkService.onUrlsChanged(refreshBookmarks));
+      cleanups.push(WindowsService.onChanged(schedule));
       watchElement(document, 'visibilitychange', () => {
         if (!document.hidden) schedule();
       });

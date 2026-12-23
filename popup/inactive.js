@@ -1,17 +1,19 @@
+import { ViewsService, WindowsService } from '@platform';
+
 // Chrome can activate a background window when its side panel closes.
 // Wait for the user to return before dismissing the empty panel.
-if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
+if (!ViewsService.isTab()) {
   let revision = 0;
-  /** @param {number} [focusedId] */
+  /** @param {number | null} [focusedId] */
   async function closeIfFocused(focusedId) {
     const check = ++revision;
-    if (focusedId === chrome.windows.WINDOW_ID_NONE) return;
-    const owner = await chrome.windows.getCurrent();
+    if (focusedId === null) return;
+    const owner = await WindowsService.current();
     if (check === revision && owner.focused && (focusedId === undefined || focusedId === owner.id)) {
-      window.close();
+      ViewsService.close();
     }
   }
 
-  chrome.windows.onFocusChanged.addListener(closeIfFocused);
+  WindowsService.onFocusChanged(closeIfFocused);
   closeIfFocused();
 }

@@ -1,5 +1,7 @@
 /** @import { Tab, ConfirmedPage, SearchChild } from './types.js' */
 
+import { sameTabContext } from './tab-actions.js';
+
 const SEARCH_PATHS = new Map([
   ['google.com', '/search'],
   ['google.com.vn', '/search'],
@@ -36,7 +38,7 @@ export function getSearchTabChildren(tabs, candidates, now, includeUrl = () => t
     if (tab.openerTabId === undefined || !tab.url) continue;
     const parent = parents.get(tab.openerTabId);
     if (!parent || tab.id === parent.id || !Number.isInteger(tab.id) || tab.id < 0
-      || Boolean(tab.incognito) !== Boolean(parent.incognito)) continue;
+      || !sameTabContext(tab, parent)) continue;
 
     let url;
     try { url = new URL(tab.url); } catch { continue; }

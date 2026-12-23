@@ -1,8 +1,8 @@
-/** @import { MergeRequest } from '@platform/chrome/command-types' */
+/** @import { MergeRequest } from '@platform/command-types' */
 /** @import { Tab, TabTarget, CloseResult, MoveResult } from '@core/types' */
 
-import { hasPendingNavigation, planTabClosures } from '@core/tab-actions';
-import { TabsService } from '@platform/chrome/tabs';
+import { hasPendingNavigation, planTabClosures, sameTabContext } from '@core/tab-actions';
+import { TabsService } from '@platform';
 
 /**
  * Apply live protection rules, then count each removal independently.
@@ -30,7 +30,7 @@ export async function appendTabs(tabs, targetWindowId, result, { matchUrl = fals
   for (const tab of tabs) {
     // An earlier move may have yielded long enough for this tab to leave its source.
     const live = await TabsService.get(tab.id).catch(() => null);
-    if (!live || live.windowId !== tab.windowId || Boolean(live.incognito) !== Boolean(tab.incognito)
+    if (!live || live.canMoveIndividually === false || live.windowId !== tab.windowId || !sameTabContext(live, tab)
         || (matchUrl && (live.url !== tab.url || hasPendingNavigation(live)))) {
       result.skipped++;
       continue;

@@ -1,6 +1,6 @@
 import { moveTabsToNewWindow, moveTabsToWindowEdge } from '@application/manage-tabs';
 import { mergeWindowsInto } from '@application/tab-actions';
-import { registerCommands } from '@platform/chrome/commands';
+import { registerCommands } from '@platform';
 import { withWindows } from '@background/operations';
 
 /** Reserve the affected windows before starting a merge or move. */

@@ -1,5 +1,6 @@
-/** @import { ManagerView, RecommendationsView } from '@platform/chrome/storage' */
+/** @import { ManagerView, RecommendationsView } from '@platform/contracts' */
 
+import { coordinateView } from '@platform';
 import { createFilterState } from '@core/filters';
 import { createTabSnapshot } from './state/live-tab-refresh.js';
 import { initPanelNav } from './ui/nav.js';
@@ -11,13 +12,7 @@ import { init as initDedup } from './panels/dedup.js';
 import { init as initRecommendations } from './panels/recommendations.js';
 import { init as initSettings } from './panels/settings.js';
 
-if (!chrome.extension.getViews({ type: 'tab' }).includes(window)) {
-  navigator.locks.request('tab-suite-open-view', { steal: true }, () => new Promise(() => {}))
-    .catch(error => {
-      if (error.name === 'AbortError') location.replace('inactive.html');
-      else console.warn('Could not coordinate open Tab Suite views', error);
-    });
-}
+coordinateView();
 
 let activePanel = 'closer';
 /** @type {ManagerView} */

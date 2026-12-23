@@ -5,7 +5,7 @@
 // =============================================================
 
 import { byId } from '@popup/ui/elements';
-import { TabsService } from '@platform/chrome/tabs';
+import { TabsService } from '@platform';
 import { isDomainToken } from '@core/urls';
 import { createFilterState } from '@core/filters';
 import { createDomainFilter } from '@popup/ui/domain-filter';

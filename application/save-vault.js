@@ -2,8 +2,7 @@
 /** @typedef {{ skipPinned?: boolean, skipDupes?: boolean }} VaultFilters */
 /** @typedef {{ folderName: string, grouped?: boolean, skipDupes?: boolean, onProgress?: Progress }} BookmarkOptions */
 
-import { BookmarkService } from '@platform/chrome/bookmarks';
-import { TabsService } from '@platform/chrome/tabs';
+import { BookmarkService, TabsService } from '@platform';
 import { closeMatchingTabs } from './tab-actions.js';
 import { smartTitle } from '@core/titles';
 import { createFilterState } from '@core/filters';
@@ -86,7 +85,7 @@ async function saveBookmarks(tabs, { folderName, grouped = false, skipDupes = fa
 
   let folder;
   try {
-    folder = await BookmarkService.createFolder('1', folderName);
+    folder = await BookmarkService.createVaultFolder(folderName);
   } catch {
     return outcomes;
   }

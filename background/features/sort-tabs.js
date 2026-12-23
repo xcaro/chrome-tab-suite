@@ -1,11 +1,9 @@
 /** @import { Tab } from '@core/types' */
-/** @import { SortUndo } from '@platform/chrome/command-types' */
+/** @import { SortUndo } from '@platform/command-types' */
 
-import { registerCommands } from '@platform/chrome/commands';
+import { getTabOpeningOrder, registerCommands, RuntimeService, TabsService, WindowsService } from '@platform';
 import { withWindows } from '@background/operations';
 import { isFixedTab, planTabMoves, planTabOrder } from '@core/tab-order';
-import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
-import { TabsService } from '@platform/chrome/tabs';
 
 /** @param {number} windowId */
 function orderedTabs(windowId) {
@@ -35,7 +33,7 @@ async function applyOrder(windowId, tabs, order) {
     try {
       const tab = await TabsService.moveOneWithinWindow(id, index);
       if (tab?.id !== id || tab.windowId !== windowId || tab.index !== index || isFixedTab(tab)) {
-        throw new Error('Chrome did not move the tab to the expected position.');
+        throw new Error(RuntimeService.browserName + ' did not move the tab to the expected position.');
       }
     } catch (cause) {
       error = cause instanceof Error ? cause.message : String(cause);
@@ -59,8 +57,8 @@ async function applyOrder(windowId, tabs, order) {
  * @param {SortUndo} [undo]
  */
 async function arrange(windowId, undo) {
-  const win = await chrome.windows.get(windowId);
-  if (win.type !== 'normal') throw new Error('Open Tab Suite in a Chrome browser window.');
+  const win = await WindowsService.get(windowId);
+  if (win.type !== 'normal') throw new Error('Open Tab Suite in a ' + RuntimeService.browserName + ' browser window.');
   const tabs = await orderedTabs(windowId);
   if (undo && (undo.current !== stripState(tabs) || undo.order.length !== tabs.length)) {
     return { error: 'The tab strip changed since sorting. Undo is unavailable.' };

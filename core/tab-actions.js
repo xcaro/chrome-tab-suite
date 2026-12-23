@@ -1,8 +1,19 @@
 /** @import { Tab, TabTarget, Edge } from './types.js' */
 
-/** @param {Pick<Tab, "url" | "pendingUrl">} tab */
+/** @param {Pick<Tab, "url" | "pendingUrl" | "loading">} tab */
 export function hasPendingNavigation(tab) {
-  return Boolean(tab.pendingUrl && tab.pendingUrl !== tab.url);
+  return Boolean(tab.loading || (tab.pendingUrl && tab.pendingUrl !== tab.url));
+}
+
+/**
+ * A missing store is normal only when the platform does not use Containers.
+ * @param {Pick<TabTarget, 'incognito' | 'cookieStoreId'>} a
+ * @param {Pick<TabTarget, 'incognito' | 'cookieStoreId'>} b
+ */
+export function sameTabContext(a, b) {
+  const store = a.cookieStoreId;
+  return Boolean(a.incognito) === Boolean(b.incognito) && store === b.cookieStoreId
+    && (store === undefined || (typeof store === 'string' && store.trim() !== ''));
 }
 
 /**
@@ -15,8 +26,8 @@ export function planTabEdgeMove(targets, windowTabs, edge) {
   const expected = new Map(targets.map(tab => [tab.id, tab]));
   const matches = windowTabs.filter(tab => {
     const target = expected.get(tab.id);
-    return target && target.url === tab.url && target.windowId === tab.windowId
-      && !tab.pinned && !hasPendingNavigation(tab);
+    return target && sameTabContext(target, tab) && target.url === tab.url && target.windowId === tab.windowId
+      && tab.canMoveIndividually !== false && !tab.pinned && !hasPendingNavigation(tab);
   }).sort((a, b) => a.index - b.index);
 
   const start = edge === 'left'
@@ -43,7 +54,7 @@ export function planTabClosures(targets, liveTabs, protect = () => false) {
 
   for (const target of uniqueTargets.values()) {
     const tab = current.get(target.id);
-    if (tab && tab.url === target.url && Boolean(tab.incognito) === Boolean(target.incognito)
+    if (tab && tab.url === target.url && sameTabContext(tab, target)
       && !hasPendingNavigation(tab) && !protect(tab)) {
       ids.push(tab.id);
     }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getTabOpeningOrder, registerTabOpeningOrder } from '@platform/chrome/tab-opening-order';
+import { getTabOpeningOrder, registerTabOpeningOrder } from '@platform';
 
 function event() {
   const listeners = [];
@@ -110,4 +110,26 @@ test('Auto Dedup scans once for 100 events and limits actions to still matching 
   await complete(live.get(31));
   assert.equal(counts.queries, 5);
   assert.deepEqual(removed, [1, 11, 21]);
+});
+
+test('worker preferences retry an initial failure and preserve local edits during a slow read', async t => {
+  mockWorker(t);
+  const { getBackgroundPreferences } = await import('@background/preferences?retry');
+  const gate = Promise.withResolvers();
+  let reads = 0;
+  chrome.storage.local.get = async defaults => {
+    if (++reads === 1) throw Error('Storage unavailable');
+    await gate.promise;
+    return defaults;
+  };
+  await assert.rejects(getBackgroundPreferences(), /Storage unavailable/);
+  const pending = [getBackgroundPreferences(), getBackgroundPreferences()];
+  await chrome.storage.onChanged.dispatch({ autoDetect: { newValue: true } }, 'local');
+  await chrome.storage.onChanged.dispatch({ keepNewest: { newValue: false } }, 'sync');
+  gate.resolve();
+  const expected = { autoDetect: true, keepNewest: true, enabledFeatures: {} };
+  assert.deepEqual(await Promise.all(pending), [expected, expected]);
+  await chrome.storage.onChanged.dispatch({ autoDetect: { oldValue: true } }, 'local');
+  assert.deepEqual(await getBackgroundPreferences(), { ...expected, autoDetect: false });
+  assert.equal(reads, 2);
 });

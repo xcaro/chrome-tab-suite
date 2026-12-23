@@ -1,9 +1,9 @@
 /** @import { TabSnapshot } from '@popup/state/live-tab-refresh' */
-/** @import { ManagerView } from '@platform/chrome/storage' */
+/** @import { ManagerView } from '@platform/contracts' */
 /** @import { FilterState, Tab, Edge } from '@core/types' */
 
 import { byId } from '@popup/ui/elements';
-import { TabsService } from '@platform/chrome/tabs';
+import { TabsService } from '@platform';
 import { closeManagerTabs, moveTabsToNewWindow, moveTabsToWindowEdge } from '@popup/commands';
 import { createManagerState } from '@popup/state/manager';
 import { createDomainFilter } from '@popup/ui/domain-filter';

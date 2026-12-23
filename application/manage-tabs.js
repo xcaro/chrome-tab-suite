@@ -13,21 +13,13 @@
 // application/manage-tabs.js
 // =============================================================
 
-import { hasPendingNavigation, planTabEdgeMove } from '@core/tab-actions';
-import { TabsService } from '@platform/chrome/tabs';
+import { hasPendingNavigation, planTabEdgeMove, sameTabContext } from '@core/tab-actions';
+import { TabsService, WindowsService } from '@platform';
 import { appendTabs, closeMatchingTabs } from './tab-actions.js';
 import {
-  isBlankOrChromeTab, isBlankTab, isHostOnlyUrl, isHttpTab, isManagerTab, parseDomainLevels,
+  isBlankOrInternalTab, isHostOnlyUrl, isHttpTab, isManagerTab, managerGroup,
 } from '@core/urls';
 import { buildWindowContext, groupTabsByWindow } from '@core/windows';
-
-/** @param {Tab} tab */
-function managerGroup(tab) {
-  if (!tab.url || isBlankTab(tab)) return 'Blank tabs';
-  const url = new URL(tab.url);
-  if (url.protocol === 'chrome:') return 'chrome://' + url.host;
-  return parseDomainLevels(url.hostname).root;
-}
 
 /** @param {Tab[]} tabs */
 export function groupTabsByDomain(tabs) {
@@ -87,7 +79,7 @@ export function buildManagerModel(allTabs, {
   const windowTabs = selected?.size ? allTabs.filter(tab => selected.has(tab.windowId)) : allTabs;
   const candidates = filtered && filterState ? filterState.filterTabs(windowTabs) : windowTabs.filter(isManagerTab);
   const visibleTabs = hostOnly || blankOnly ? candidates.filter(tab =>
-    (hostOnly && isHttpTab(tab) && isHostOnlyUrl(tab.url)) || (blankOnly && isBlankOrChromeTab(tab))
+    (hostOnly && isHttpTab(tab) && isHostOnlyUrl(tab.url)) || (blankOnly && isBlankOrInternalTab(tab))
   ) : candidates;
 
   return {
@@ -122,7 +114,10 @@ export async function moveTabsToWindowEdge(targets, windowId, edge) {
   if (!ids.length) return { moved: 0, skipped, failed: 0 };
 
   const moved = await TabsService.moveWithinWindow(ids, index);
-  const count = [moved].flat().filter(tab => tab?.windowId === windowId).length;
+  // A bulk append can report the last index for each tab as it is moved.
+  const start = index === -1 ? liveTabs.length - ids.length : index;
+  const count = moved.filter(tab => tab.windowId === windowId
+    && tab.index >= start && tab.index < start + ids.length).length;
   return { moved: count, skipped, failed: ids.length - count };
 }
 
@@ -135,7 +130,8 @@ export async function moveTabsToNewWindow(tabs, onWindowCreated) {
   const current = new Map((await TabsService.all()).map(tab => [tab.id, tab]));
   const matches = tabs.map(tab => {
     const live = current.get(tab.id);
-    if (!live || live.url !== tab.url || live.windowId !== tab.windowId || hasPendingNavigation(live)) return null;
+    if (!live || live.canMoveIndividually === false || !sameTabContext(live, tab)
+      || live.url !== tab.url || live.windowId !== tab.windowId || hasPendingNavigation(live)) return null;
     return live;
   }).filter(tab => tab !== null).sort((a, b) => a.windowId - b.windowId || a.index - b.index);
   const result = { moved: 0, skipped: tabs.length - matches.length, failed: 0 };
@@ -150,16 +146,15 @@ export async function moveTabsToNewWindow(tabs, onWindowCreated) {
     (a.lastAccessed ?? 0) - (b.lastAccessed ?? 0)
   );
   const [first, ...rest] = compatible;
-  let target;
+  let targetWindowId;
   try {
-    target = await TabsService.createWindowWithTab(first);
-    if (target?.id === undefined) throw new Error('Chrome did not return a window ID.');
+    targetWindowId = await WindowsService.createWithTab(first);
   } catch {
     result.failed = compatible.length;
     return result;
   }
   result.moved++;
-  onWindowCreated?.(target.id);
-  await appendTabs(rest, target.id, result, { matchUrl: true });
+  onWindowCreated?.(targetWindowId);
+  await appendTabs(rest, targetWindowId, result, { matchUrl: true });
   return result;
 }

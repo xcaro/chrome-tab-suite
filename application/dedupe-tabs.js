@@ -4,10 +4,9 @@
 // application/dedupe-tabs.js
 // =============================================================
 
-import { getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '@core/duplicates';
+import { duplicateKey, getDuplicateGroups, getDuplicateTabIdsToClose, planDuplicateClosures } from '@core/duplicates';
 import { hasPendingNavigation } from '@core/tab-actions';
-import { getTabOpeningOrder } from '@platform/chrome/tab-opening-order';
-import { TabsService } from '@platform/chrome/tabs';
+import { getTabOpeningOrder, TabsService } from '@platform';
 import { closeMatchingTabs } from './tab-actions.js';
 
 /**
@@ -47,5 +46,9 @@ export async function closeDuplicateGroups(groups, { keepNewest }) {
 
 /** @param {TabTarget[]} tabs */
 export function closeEntireDuplicateGroup(tabs) {
+  const key = duplicateKey(tabs[0] ?? {});
+  if (!key || tabs.some(tab => duplicateKey(tab) !== key)) {
+    return Promise.resolve({ closed: 0, skipped: tabs.length, failed: 0 });
+  }
   return closeMatchingTabs(tabs);
 }

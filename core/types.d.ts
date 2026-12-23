@@ -5,6 +5,8 @@ export interface TabTarget {
   windowId: number;
   url?: string;
   incognito: boolean;
+  // Omitted on platforms without Containers. Null means the store could not be identified.
+  cookieStoreId?: string | null;
 }
 
 export interface ReviewedTab extends TabTarget {
@@ -17,8 +19,10 @@ export interface Tab extends ReviewedTab {
   index: number;
   groupId: number;
   splitViewId?: number;
+  canMoveIndividually?: boolean;
   title?: string;
   pendingUrl?: string;
+  loading?: boolean;
   favIconUrl?: string;
   lastAccessed?: number;
 }
@@ -42,7 +46,11 @@ export type CloseResult = { closed: number; skipped: number; failed: number; unk
 export type MoveResult = { moved: number; skipped: number; failed: number };
 export type BookmarkOutcome = 'saved' | 'private' | 'duplicate' | 'failed';
 export type Progress = (percent: number) => void;
-export type ConfirmedPage = { id: number; url: string; reasonCode: string };
+export type ConfirmedPage = {
+  id: number; url: string; reasonCode: string;
+  cookieStoreId?: string | null;
+  incognito?: boolean;
+};
 export type SearchChild = {
   id: number;
   title: string;

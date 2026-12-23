@@ -3,7 +3,7 @@
 
 import { byId } from './elements.js';
 import { buildMergeWindows } from '@core/windows';
-import { runCommand } from '@platform/chrome/commands';
+import { runCommand, RuntimeService, WindowsService } from '@platform';
 import { showActionResult } from './action-result.js';
 import { errorMessage, showToast } from './toast.js';
 
@@ -40,7 +40,7 @@ export function initMergeDialog(snapshot) {
     byId('mergeNotice').textContent = selected.size === 0 ? 'Select a source window to move its tabs.'
       : (selected.size === 1 ? 'The source window' : 'The ' + selected.size + ' source windows') + ' will close when empty.';
     if (sources.some(win => selected.has(win.id) && win.hasGroups)) {
-      byId('mergeNotice').append(' Moved tabs will leave their Chrome tab groups.');
+      byId('mergeNotice').append(' Moved tabs will leave their ' + RuntimeService.browserName + ' tab groups.');
     }
     selectAll.textContent = selected.size === sources.length ? 'Clear selection' : 'Select all';
     submit.textContent = count ? 'Move ' + tabCount(count) : 'Move tabs';
@@ -113,7 +113,7 @@ export function initMergeDialog(snapshot) {
   open.addEventListener('click', async () => {
     if (busy) return;
     try {
-      currentId = (await chrome.windows.getCurrent()).id;
+      currentId = (await WindowsService.current()).id;
       if (!windows.length || dialog.open) return;
       showDestination(windows.find(win => win.id === currentId)?.id ?? windows[0].id);
       dialog.showModal();

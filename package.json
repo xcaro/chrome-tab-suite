@@ -4,17 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "npm run typecheck && node esbuild.config.js",
-    "watch": "node esbuild.config.js --watch",
-    "test": "npm run build && node --import tsx --test",
-    "typecheck": "tsc --project tsconfig.json",
-    "test:coverage": "npm test -- --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"application/*.js\" --test-coverage-include=\"background/**/*.js\" --test-coverage-include=\"core/*.js\" --test-coverage-include=\"platform/**/*.js\" --test-coverage-include=\"popup/**/*.js\" --test-coverage-include=\"popup/ui/*.ts\" --test-coverage-exclude=\"popup/ui/*.d.ts\"",
+    "build": "npm run typecheck:chrome && node --import tsx esbuild.config.js",
+    "watch": "node --import tsx esbuild.config.js --watch",
+    "test": "npm run build && npm run typecheck:shared && tsc --project tsconfig.firefox.json && node --import ./scripts/register-chrome.ts --test",
+    "typecheck": "npm run typecheck:shared && npm run typecheck:chrome && tsc --project tsconfig.firefox.json",
+    "typecheck:shared": "tsc --project tsconfig.json",
+    "typecheck:chrome": "tsc --project tsconfig.chrome.json && tsc --project scripts/tsconfig.json",
+    "typecheck:firefox": "tsc --project tsconfig.firefox.json && tsc --project scripts/tsconfig.json",
+    "test:coverage": "npm test -- --experimental-test-coverage --test-coverage-include-all --test-coverage-include=\"application/*.js\" --test-coverage-include=\"background/**/*.js\" --test-coverage-include=\"core/*.js\" --test-coverage-include=\"platform/**/*.js\" --test-coverage-include=\"platform/**/*.ts\" --test-coverage-exclude=\"platform/**/*.d.ts\" --test-coverage-include=\"popup/**/*.js\" --test-coverage-include=\"popup/ui/*.ts\" --test-coverage-exclude=\"popup/ui/*.d.ts\"",
     "test:chrome": "npm run build && node scripts/chrome-smoke.cjs --check-close",
-    "benchmark": "node --import tsx scripts/benchmark.js",
-    "benchmark:chrome": "npm run build -- --benchmark && node scripts/chrome-smoke.cjs --benchmark"
+    "benchmark": "node --import ./scripts/register-chrome.ts scripts/benchmark.js",
+    "benchmark:chrome": "npm run build -- --benchmark && node scripts/chrome-smoke.cjs --benchmark",
+    "build:chrome": "npm run typecheck:chrome && node --import tsx scripts/package.ts chrome",
+    "build:firefox": "npm run typecheck:firefox && node --import tsx scripts/package.ts firefox",
+    "build:all": "npm run typecheck && node --import tsx scripts/package.ts all"
   },
   "devDependencies": {
     "@types/chrome": "0.3.10",
+    "@types/firefox-webext-browser": "143.0.1",
+    "@types/node": "26.6.12",
     "esbuild": "0.28.0",
     "tsx": "4.23.16",
     "typescript": "6.0.3"

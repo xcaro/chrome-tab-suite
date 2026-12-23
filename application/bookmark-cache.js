@@ -1,7 +1,7 @@
 /** @import { Tab } from '@core/types' */
 
 import { isHttpTab } from '@core/urls';
-import { BookmarkService } from '@platform/chrome/bookmarks';
+import { BookmarkService } from '@platform';
 
 const MAX_LOOKUPS = 64;
 
