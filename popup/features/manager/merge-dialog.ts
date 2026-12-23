@@ -1,16 +1,16 @@
 import { selectMergeWindows } from './merge-state.ts';
 import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
-import type { WindowChoice, WindowNames } from '@core/types';
+import type { WindowChoice } from '@core/types';
 import { byId } from '@popup/ui/elements';
-import { buildMergeWindows } from '@core/windows';
+import { mergeWindowChoices } from '@core/windows';
 import { runCommand, RuntimeService, WindowsService } from '@platform';
 import { showActionResult } from '@popup/ui/action-result';
 import { errorMessage, showToast } from '@popup/ui/toast';
 
 const tabCount = (count: number) => count + (count === 1 ? ' tab' : ' tabs');
 
-export function initMergeDialog(snapshot: TabSnapshot): (windowNames: WindowNames) => boolean {
+export function initMergeDialog(snapshot: TabSnapshot): (choices: WindowChoice[]) => boolean {
   const dialog = byId('mergeDialog');
   const open = byId('openMerge');
   const target = byId('mergeTarget');
@@ -155,10 +155,9 @@ export function initMergeDialog(snapshot: TabSnapshot): (windowNames: WindowName
     }),
   );
 
-  return (windowNames) => {
-    if (!snapshot.current) return false;
+  return (choices) => {
     const previous = windows;
-    windows = buildMergeWindows(snapshot.current.tabs, snapshot.current.windows, windowNames);
+    windows = mergeWindowChoices(choices);
     if (dialog.open && destination && JSON.stringify(windows) !== JSON.stringify(previous)) {
       showDestination(destination.id, true);
     }

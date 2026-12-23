@@ -1,13 +1,12 @@
 import type { NodeState } from '@popup/ui/lists/keyed-list';
 import type { Tab, WindowNames } from '@core/types';
-import { duplicateKey } from '@core/duplicates';
+import { duplicateKey, type DuplicateGroup } from '@core/duplicates';
 import { byId } from '@popup/ui/elements';
 import { buildTabGroup } from '@popup/ui/lists/tab-group';
 import { renderKeyedList } from '@popup/ui/lists/keyed-list';
 import { renderEmptyState } from '@popup/ui/empty-state';
 import { handleAsync } from '@popup/ui/async';
 
-type DuplicateGroup = [Tab, Tab, ...Tab[]];
 export function initDuplicateList(actions: {
   focus: (tab: Tab) => void;
   closeGroup: (tabs: Tab[], button: HTMLButtonElement) => Promise<void>;
@@ -52,9 +51,7 @@ export function initDuplicateList(actions: {
             label: '✕',
             className: 'close-tab-btn',
             title: 'Close this tab',
-            onClick: handleAsync(async ({ removeTabRow }) => {
-              await actions.closeTab(tab, removeTabRow);
-            }),
+            onClick: handleAsync(({ removeTabRow }) => actions.closeTab(tab, removeTabRow)),
           },
         ],
       },

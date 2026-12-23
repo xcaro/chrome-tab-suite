@@ -1,9 +1,15 @@
+import { getDuplicateGroups, type DuplicateGroup } from '@core/duplicates';
 import type { Tab, WindowInfo } from '@core/types';
 import type { TabChanges } from '@platform/contracts';
 import { BookmarkService, TabsService, WindowsService } from '@platform';
 import { createBookmarkCache } from '@application/bookmark-cache';
 
-export type SnapshotData = { tabs: Tab[]; windows: WindowInfo[]; windowCount: number };
+export type SnapshotData = {
+  tabs: Tab[];
+  windows: WindowInfo[];
+  windowCount: number;
+  duplicateGroups: DuplicateGroup[];
+};
 export type TabSnapshot = ReturnType<typeof createTabSnapshot>;
 type SnapshotOptions = {
   readTabs?: () => Promise<Tab[]>;
@@ -64,7 +70,7 @@ export function createTabSnapshot({
       try {
         const [tabs, windows] = await Promise.all([readTabs(), readWindows()]);
         if (!invalidated && !disposed) {
-          current = { tabs, windows, windowCount: windows.length };
+          current = { tabs, windows, windowCount: windows.length, duplicateGroups: getDuplicateGroups(tabs) };
           bookmarks.retain(tabs);
           clearTimeout(bookmarkTimer);
           onChange?.(current);

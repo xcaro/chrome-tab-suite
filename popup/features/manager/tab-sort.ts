@@ -1,13 +1,12 @@
 import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
-import type { WindowChoice, WindowNames } from '@core/types';
+import type { WindowChoice } from '@core/types';
 import type { SortUndo } from '@platform/command-types';
 import { byId } from '@popup/ui/elements';
 import { errorMessage } from '@popup/ui/toast';
-import { buildWindowChoices } from '@core/windows';
 import { runCommand, WindowsService } from '@platform';
 
-export function initTabSort(snapshot: TabSnapshot): (windowNames: WindowNames) => boolean {
+export function initTabSort(snapshot: TabSnapshot): (choices: WindowChoice[]) => boolean {
   const sort = byId('sortTabs');
   const dialog = byId('tabSortDialog');
   const target = byId('tabSortWindow');
@@ -92,9 +91,8 @@ export function initTabSort(snapshot: TabSnapshot): (windowNames: WindowNames) =
     if (undo) void arrange(undo.windowId, undo.order);
   });
 
-  return (windowNames) => {
-    if (!snapshot.current) return false;
-    available = buildWindowChoices(snapshot.current.tabs, snapshot.current.windows, windowNames);
+  return (choices) => {
+    available = choices;
     sort.hidden = available.length === 0;
     if (available.length > 1) sort.setAttribute('aria-haspopup', 'dialog');
     else sort.removeAttribute('aria-haspopup');

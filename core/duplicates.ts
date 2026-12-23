@@ -1,3 +1,4 @@
+import { compileDomainFilter } from './domain-filter.ts';
 import type { Tab, ReviewedTab, OpeningOrder } from './types.d.ts';
 import { normalizeUrl, isProcessableUrl } from './urls.ts';
 
@@ -31,10 +32,19 @@ function groupTabsByNormalizedUrl(tabs: Tab[]) {
   return groups;
 }
 
+export type DuplicateGroup = [Tab, Tab, ...Tab[]];
+
 export function getDuplicateGroups(tabs: Tab[]) {
   return [...groupTabsByNormalizedUrl(tabs).values()].filter(
-    (group): group is [Tab, Tab, ...Tab[]] => group.length > 1,
+    (group): group is DuplicateGroup => group.length > 1,
   );
+}
+
+// Duplicate keys already exclude unsupported and unparseable URLs.
+export function filterDuplicateGroups(groups: DuplicateGroup[], filters: readonly string[]) {
+  if (!filters.length) return groups;
+  const matches = compileDomainFilter(filters);
+  return groups.filter(([first]) => first.url !== undefined && matches(first.url));
 }
 
 export function countDuplicateGroups(tabs: Tab[]) {

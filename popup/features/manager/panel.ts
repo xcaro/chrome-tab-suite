@@ -77,17 +77,16 @@ export function init(
   }
 
   function render() {
-    const tabs = snapshot.current?.tabs;
-    if (!tabs) return;
-    const model = manager.update(tabs, {
+    if (!snapshot.current) return;
+    const model = manager.update(snapshot.current.tabs, {
+      windows: snapshot.current.windows,
       treeView: getView() === 'tree',
       hostOnly: hostToggle.checked,
       blankOnly: blankToggle.checked,
     });
-    const { allowBulk } = model;
-    const { windowNames } = model.windowContext;
-    const canMerge = renderMerge(windowNames);
-    const canSort = renderTabSort(windowNames);
+    const { allowBulk, windowChoices } = model;
+    const canMerge = renderMerge(windowChoices);
+    const canSort = renderTabSort(windowChoices);
     renderWindowFilter(model, canMerge || canSort);
 
     enableClose(allowBulk);

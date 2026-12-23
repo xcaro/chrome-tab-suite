@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildManagerModel, groupTabsByDomain, sortedRoots, sortGroups } from '@core/manager-model';
 import { closeManagerGroup, moveTabsToNewWindow, moveTabsToWindowEdge } from '@application/manage-tabs';
-import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '@core/windows';
+import { mergeWindowChoices, buildWindowChoices, buildWindowContext } from '@core/windows';
 import { mergeWindowsInto } from '@application/tab-actions';
 import { initMergeDialog } from '@popup/features/manager/merge-dialog';
 import { renderGlobalStats } from '@popup/ui/stats';
@@ -287,7 +287,7 @@ void test('Manager and Merge count every tab in each window, including windows w
   const windows = [10, 20, 30].map((id) => ({ incognito: false, id, type: 'normal' }));
   const { windowContext, totalTabs, visibleTabs } = buildManagerModel(tabs);
   const { windowNames, windowTabCounts } = windowContext;
-  const choices = buildMergeWindows(tabs, windows, windowNames);
+  const choices = mergeWindowChoices(buildWindowChoices(tabs, windows, windowNames));
   assert.equal(choices.length, 3);
   for (const win of choices) {
     assert.equal(windowTabCounts.get(win.id), win.tabIds.length);
@@ -381,7 +381,7 @@ void test('Open tabs includes internal pages without treating them as duplicate 
   const tabs = ['chrome://newtab/', 'chrome://newtab/', 'https://example.org/', 'https://example.org/'].map(
     (url, id) => makeTab({ id, url }),
   );
-  renderGlobalStats({ tabs, windows: [], windowCount: 2 });
+  renderGlobalStats({ ...snapshotOf(tabs).current, windowCount: 2 });
   assert.equal(get('gTabsOpen').textContent, '4');
   assert.equal(get('gDupCount').textContent, '1');
 });
@@ -397,7 +397,7 @@ void test('an open Merge preview tracks both windows without silently selecting 
     makeTab({ id: 3, windowId: 2, url: 'chrome://newtab/' }),
   ];
   const render = initMergeDialog(snapshotOf(tabs, windows));
-  const refresh = () => render(buildWindowContext(tabs).windowNames);
+  const refresh = () => render(buildWindowChoices(tabs, windows));
   const source = () => required(get('mergeSources').children[0]).children;
   refresh();
   get('openMerge').click();
@@ -458,7 +458,11 @@ void test('merge choices include internal tabs and keep Manager labels, excludin
     ],
   );
   assert.deepEqual(
-    buildMergeWindows(tabs, windows, windowNames).map(({ label, title, tabIds }) => [label, title, tabIds]),
+    mergeWindowChoices(buildWindowChoices(tabs, windows, windowNames)).map(({ label, title, tabIds }) => [
+      label,
+      title,
+      tabIds,
+    ]),
     [
       ['WINDOW 2', 'New Tab', [1]],
       ['WINDOW 1', 'Settings', [2, 3]],

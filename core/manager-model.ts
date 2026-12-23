@@ -1,9 +1,10 @@
-import type { Tab, FilterState } from './types.d.ts';
+import type { Tab, FilterState, WindowInfo } from './types.d.ts';
 import { isBlankOrInternalTab, isHostOnlyUrl, isHttpTab, isManagerTab, managerGroup } from './urls.ts';
-import { buildWindowContext, groupTabsByWindow } from './windows.ts';
+import { buildWindowChoices, buildWindowContext, groupTabsByWindow } from './windows.ts';
 
 type DomainGroups = Map<string, Tab[]>;
 type ManagerFilters = {
+  windows?: WindowInfo[];
   filterState?: FilterState;
   hostOnly?: boolean;
   blankOnly?: boolean;
@@ -58,7 +59,7 @@ export function sortedRoots(tree: DomainGroups) {
 // Compute the shared List and Tree selection. An active domain filter spans all windows.
 export function buildManagerModel(
   allTabs: Tab[],
-  { filterState, hostOnly, blankOnly, selectedWindowIds, groupByDomain = true }: ManagerFilters = {},
+  { windows, filterState, hostOnly, blankOnly, selectedWindowIds, groupByDomain = true }: ManagerFilters = {},
 ) {
   const windowContext = buildWindowContext(allTabs);
   const filtered = filterState?.hasFilters();
@@ -83,6 +84,7 @@ export function buildManagerModel(
     totalTabs: windowTabs.length,
     visibleTabs,
     windowContext,
+    windowChoices: windows ? buildWindowChoices(allTabs, windows, windowContext.windowNames) : [],
     tree: filtered || !groupByDomain ? null : sortGroups(groupTabsByDomain(visibleTabs)),
   };
 }

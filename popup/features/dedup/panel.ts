@@ -12,7 +12,7 @@ import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-d
 import { createDomainFilter } from '@popup/ui/domain-filter';
 import { showActionResult } from '@popup/ui/action-result';
 import { errorMessage, showToast } from '@popup/ui/toast';
-import { buildDuplicateModel } from '@application/dedupe-tabs';
+import { filterDuplicateGroups } from '@core/duplicates';
 import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@popup/commands';
 
 export function init(snapshot: TabSnapshot) {
@@ -41,9 +41,9 @@ export function init(snapshot: TabSnapshot) {
   let visibleGroups: Tab[][] = [];
 
   function render() {
-    const allTabs = snapshot.current?.tabs;
-    if (!allTabs) return;
-    const { groups } = buildDuplicateModel(allTabs, filterState);
+    if (!snapshot.current) return;
+    const { tabs: allTabs, duplicateGroups } = snapshot.current;
+    const groups = filterDuplicateGroups(duplicateGroups, filterState.filters);
     visibleGroups = groups;
     enableClose(groups.length > 0);
     renderList(groups, buildWindowContext(allTabs).windowNames, filterState.hasFilters());

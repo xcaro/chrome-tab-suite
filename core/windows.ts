@@ -66,8 +66,7 @@ export function buildWindowChoices(
     });
 }
 
-export function buildMergeWindows(tabs: Tab[], windows: WindowInfo[], windowNames?: WindowNames) {
-  const choices = buildWindowChoices(tabs, windows, windowNames);
+export function mergeWindowChoices(choices: WindowChoice[]) {
   return choices.filter((win) =>
     choices.some((other) => other.id !== win.id && other.incognito === win.incognito),
   );

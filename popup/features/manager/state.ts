@@ -1,4 +1,4 @@
-import type { Tab, FilterState } from '@core/types';
+import type { Tab, FilterState, WindowInfo } from '@core/types';
 import { buildManagerModel } from '@core/manager-model';
 
 export type ManagerState = ReturnType<typeof createManagerState>;
@@ -11,9 +11,15 @@ export function createManagerState(filterState: FilterState) {
 
   function update(
     tabs: Tab[],
-    { treeView, hostOnly, blankOnly }: { treeView: boolean; hostOnly: boolean; blankOnly: boolean },
+    {
+      windows = [],
+      treeView,
+      hostOnly,
+      blankOnly,
+    }: { windows?: WindowInfo[]; treeView: boolean; hostOnly: boolean; blankOnly: boolean },
   ) {
     const model = buildManagerModel(tabs, {
+      windows,
       filterState,
       hostOnly,
       blankOnly,

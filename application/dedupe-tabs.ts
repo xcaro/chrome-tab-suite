@@ -2,7 +2,7 @@
 // application/dedupe-tabs.ts
 // =============================================================
 
-import type { Tab, ReviewedTab, TabTarget, FilterState } from '@core/types';
+import type { ReviewedTab, TabTarget } from '@core/types';
 import {
   duplicateKey,
   getDuplicateGroups,
@@ -12,14 +12,6 @@ import {
 import { hasPendingNavigation } from '@core/tab-actions';
 import { getTabOpeningOrder, TabsService } from '@platform';
 import { closeMatchingTabs } from './tab-actions.ts';
-
-export function buildDuplicateModel(allTabs: Tab[], filterState: FilterState) {
-  const duplicateGroups = getDuplicateGroups(allTabs);
-  const groups = filterState.hasFilters()
-    ? duplicateGroups.filter((tabs) => filterState.shouldProcess(tabs[0].url))
-    : duplicateGroups;
-  return { allTabs, groups };
-}
 
 // Close only copies selected by both the reviewed and the live duplicate plans.
 export async function closeDuplicateGroups(groups: ReviewedTab[][], { keepNewest }: { keepNewest: boolean }) {
