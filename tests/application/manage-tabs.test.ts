@@ -14,10 +14,10 @@ import {
   type MoveOptions,
   type TestTab,
   type WindowOptions,
-} from './helpers/fixtures.ts';
-import { mockDocument, mockElement } from './helpers/dom.ts';
-import { snapshotOf } from './helpers/snapshot.ts';
-import { settle } from './helpers/extension.ts';
+} from '../helpers/fixtures.ts';
+import { mockDocument, mockElement } from '../helpers/dom.ts';
+import { snapshotOf } from '../helpers/snapshot.ts';
+import { settle } from '../helpers/extension.ts';
 
 const tabs = [
   makeTab({ id: 1, url: 'https://older.example.com/a', windowId: 2, lastAccessed: 10 }),

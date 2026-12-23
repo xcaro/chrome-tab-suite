@@ -8,9 +8,9 @@ import { init as initVault } from '@popup/features/vault/panel';
 import { init as initRecommendations } from '@popup/features/recommendations/panel';
 import type { ManagerView } from '@platform/contracts';
 import { buildTabGroup } from '@popup/ui/lists/tab-group';
-import { installChrome, makeTab, required, type TestTab } from './helpers/fixtures.ts';
-import { snapshotOf } from './helpers/snapshot.ts';
-import { mockDocument, mockElement } from './helpers/dom.ts';
+import { installChrome, makeTab, required, type TestTab } from '../helpers/fixtures.ts';
+import { snapshotOf } from '../helpers/snapshot.ts';
+import { mockDocument, mockElement } from '../helpers/dom.ts';
 
 const tab = (id: number, overrides: Partial<TestTab> = {}) =>
   makeTab({ id, windowId: 1, index: id, url: 'https://site.test/' + id, ...overrides });

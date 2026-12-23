@@ -13,7 +13,7 @@ import {
   type Changes,
   type TestTab,
   type Values,
-} from './helpers/fixtures.ts';
+} from '../helpers/fixtures.ts';
 
 const url = 'https://example.com/work';
 

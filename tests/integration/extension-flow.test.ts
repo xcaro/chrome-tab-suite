@@ -4,8 +4,8 @@ import test from 'node:test';
 import { registerWindowActions } from '@background/features/window-actions';
 import { registerTabActions } from '@background/features/tab-actions';
 import { registerTabSort } from '@background/features/sort-tabs';
-import { required, type TestTab } from './helpers/fixtures.ts';
-import { extension, settle, tab } from './helpers/extension.ts';
+import { required, type TestTab } from '../helpers/fixtures.ts';
+import { extension, settle, tab } from '../helpers/extension.ts';
 
 async function open(t: TestContext, tabs: TestTab[]) {
   const view = extension(t, tabs);

@@ -1,0 +1,4 @@
+/* ─── EMPTY STATE ────────────────────────── */
+.empty-state { text-align: center; color: var(--muted); font-size: 11px; }
+.empty-state .e-icon { font-size: 22px; margin-bottom: 6px; }
+.empty-state .e-title { color: var(--accent); font-weight: 600; font-size: 12px; margin-bottom: 3px; }

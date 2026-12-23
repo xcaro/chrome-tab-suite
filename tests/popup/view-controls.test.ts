@@ -3,8 +3,8 @@ import test from 'node:test';
 import type { ManagerView, RecommendationsView } from '@platform/contracts';
 import { byId } from '@popup/ui/elements';
 import { bindViewControls } from '@popup/ui/view-controls';
-import { extension, settle } from './helpers/extension.ts';
-import { installGlobal, required } from './helpers/fixtures.ts';
+import { extension, settle } from '../helpers/extension.ts';
+import { installGlobal, required } from '../helpers/fixtures.ts';
 
 void test('a sync event before the first preference read wins and the current view does not save again', async (t) => {
   const { get } = extension(t, []);

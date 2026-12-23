@@ -7,7 +7,7 @@ import {
   groupRecommendations,
   reconcileSelection,
 } from '@popup/features/recommendations/state';
-import { makeTab, required } from './helpers/fixtures.ts';
+import { makeTab, required } from '../helpers/fixtures.ts';
 
 function candidate(id: number, host: string, ageDays: number): Recommendation {
   const now = Date.UTC(2026, 0, 1);

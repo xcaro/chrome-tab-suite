@@ -6,7 +6,7 @@ import {
   getDuplicateTabIdsToClose,
   getDuplicateTabsForUrl,
 } from '@core/duplicates';
-import { makeTab, required } from './helpers/fixtures.ts';
+import { makeTab, required } from '../helpers/fixtures.ts';
 
 const tabs = [
   makeTab({ id: 1, url: 'https://example.com/a', lastAccessed: 10 }),

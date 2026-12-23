@@ -13,8 +13,8 @@ import {
   saveTabBranch,
   saveVault,
 } from '@popup/commands';
-import { required } from './helpers/fixtures.ts';
-import { extension, settle, tab } from './helpers/extension.ts';
+import { required } from '../helpers/fixtures.ts';
+import { extension, settle, tab } from '../helpers/extension.ts';
 
 void test('Sort, Merge and moves share reservations including a newly created window, then release them', async (t) => {
   const tabs = [tab(1, 'a.test'), tab(2, 'b.test')];

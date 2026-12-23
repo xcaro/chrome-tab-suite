@@ -6,9 +6,9 @@ import { init as initDedup } from '@popup/features/dedup/panel';
 import { init as initManager } from '@popup/features/manager/panel';
 import { createTabSnapshot } from '@popup/state/live-tab-refresh';
 import { renderGlobalStats } from '@popup/ui/stats';
-import { mockDocument } from './helpers/dom.ts';
-import { installChrome, makeTab, required, type TestTab } from './helpers/fixtures.ts';
-import { snapshotOf } from './helpers/snapshot.ts';
+import { mockDocument } from '../helpers/dom.ts';
+import { installChrome, makeTab, required, type TestTab } from '../helpers/fixtures.ts';
+import { snapshotOf } from '../helpers/snapshot.ts';
 
 void test('only published reads group duplicates, once for Stats and every Dedup render', async (t) => {
   const get = mockDocument(t);

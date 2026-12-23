@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { createTabSnapshot, type SnapshotData } from '@popup/state/live-tab-refresh';
-import { installGlobal, makeTab, mockEvent, required, type TestTab } from './helpers/fixtures.ts';
+import { installGlobal, makeTab, mockEvent, required, type TestTab } from '../helpers/fixtures.ts';
 
 void test('tab and window events coalesce and activation refreshes the latest snapshot', async (t) => {
   const tabs = {

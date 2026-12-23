@@ -12,8 +12,8 @@ import {
   type MessageListener,
   type TestTab,
   type Values,
-} from './helpers/fixtures.ts';
-import { extension, tab } from './helpers/extension.ts';
+} from '../helpers/fixtures.ts';
+import { extension, tab } from '../helpers/extension.ts';
 
 function sendSort(listener: MessageListener, windowId: number, undo?: SortUndo | null) {
   return new Promise<{ result: SortResult }>((resolve, reject) => {

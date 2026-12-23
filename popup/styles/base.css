@@ -1,0 +1,44 @@
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #0A0A0A;
+  --surface:     #121212;
+  --surface2:    #1A1A1A;
+  --border:      #282828;
+
+  --accent:      #caa060;
+  --accent-dim:  #a88b60;
+  --accent-bg:   rgba(194, 161, 111, 0.10);
+
+  --text:        #F4F4F4;
+  --muted:       #B3B3B3;
+
+  --danger:      #FF6B6B;
+  --warn:        #FFBD4D;
+  --success:     #4ADE80;
+
+  --radius:      0px;
+}
+
+/* ─── LIGHT MODE ─────────────────────────── */
+body.light-mode {
+  --bg:          #F8F9FA;
+  --surface:     #FFFFFF;
+  --surface2:    #F1F3F5;
+  --border:      #E0E0E0;
+
+  --accent:      #caa060;
+  --accent-dim:  #a88b60;
+  --accent-bg:   rgba(194, 161, 111, 0.08);
+
+  --text:        #212121;
+  --muted:       #666666;
+
+  --danger:      #EF4444;
+  --warn:        #F59E0B;
+  --success:     #10B981;
+}
+
+::-webkit-scrollbar {
+  display: none;
+}

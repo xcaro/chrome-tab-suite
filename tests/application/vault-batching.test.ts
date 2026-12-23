@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createFilterState } from '@core/filters';
 import { saveVault, saveSelectedVaultTabs } from '@application/save-vault';
-import { installChrome, makeTab, required, type Bookmark } from './helpers/fixtures.ts';
+import { installChrome, makeTab, required, type Bookmark } from '../helpers/fixtures.ts';
 
 const tab = (id: number) => makeTab({ id, title: 'Page ' + id, url: 'https://site.test/' + id });
 const tick = () => new Promise<void>((resolve) => setImmediate(resolve));

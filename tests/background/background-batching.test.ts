@@ -10,7 +10,7 @@ import {
   required,
   type TestTab,
   type Values,
-} from './helpers/fixtures.ts';
+} from '../helpers/fixtures.ts';
 
 function mockWorker(t: TestContext) {
   const data: { tabSortOpenedOrder?: { last: number } } = {};

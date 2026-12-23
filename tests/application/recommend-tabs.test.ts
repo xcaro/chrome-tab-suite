@@ -15,7 +15,7 @@ import {
   required,
   type Bookmark,
   type TestTab,
-} from './helpers/fixtures.ts';
+} from '../helpers/fixtures.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const now = Date.now();

@@ -3,14 +3,14 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { posix as path } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import manifest from '../manifest.json' with { type: 'json' };
-import sharedConfig from '../tsconfig.json' with { type: 'json' };
+import manifest from '../../manifest.json' with { type: 'json' };
+import sharedConfig from '../../tsconfig.json' with { type: 'json' };
 import type { Commands } from '@platform/command-types';
 import { build } from 'esbuild';
 import ts from 'typescript';
-import { bundleOptions, firefoxManifest } from '../scripts/bundles.ts';
+import { bundleOptions, firefoxManifest } from '../../scripts/bundles.ts';
 
-const root = new URL('../', import.meta.url);
+const root = new URL('../../', import.meta.url);
 const chromeFiles = [
   'action',
   'bookmarks',
@@ -356,7 +356,7 @@ void test('platform imports respect the direction of the driver, shared code and
 });
 
 void test('the shared build accepts an in-memory driver without either browser adapter', async () => {
-  const entryPoints = ['background/index.ts', 'popup/app.ts', 'popup/inactive.ts'];
+  const entryPoints = ['background/index.ts', 'popup/app.ts', 'popup/inactive.ts', 'popup/styles/app.css'];
   const { metafile } = await build({
     entryPoints,
     bundle: true,
@@ -421,9 +421,22 @@ void test('each real build resolves only its own driver and all three extension 
       Object.values(metafile.outputs)
         .map((file) => file.entryPoint)
         .sort(),
-      ['background/index.ts', 'popup/app.ts', 'popup/inactive.ts'],
+      ['background/index.ts', 'popup/app.ts', 'popup/inactive.ts', 'popup/styles/app.css'],
     );
-    for (const file of outputFiles) assert.deepEqual(ts.preProcessFile(file.text).importedFiles, []);
+    assert.deepEqual(Object.keys(metafile.outputs).sort(), [
+      'dist/background/index.js',
+      'dist/popup/app.js',
+      'dist/popup/inactive.js',
+      'dist/popup/styles/app.css',
+    ]);
+    for (const file of outputFiles) {
+      if (file.path.endsWith('.css')) {
+        assert.doesNotMatch(file.text, /@import/);
+        for (const rule of ['.manager-header', '.recommendation-marker', '.setting-row', '@media']) {
+          assert.ok(file.text.includes(rule), rule);
+        }
+      } else assert.deepEqual(ts.preProcessFile(file.text).importedFiles, []);
+    }
   }
   assert.deepEqual(firefoxManifest.permissions, ['tabs', 'bookmarks', 'storage']);
   assert.deepEqual(firefoxManifest.background, { scripts: ['dist/background/index.js'], type: 'module' });

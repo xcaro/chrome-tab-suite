@@ -11,8 +11,8 @@ import {
   WindowsService,
 } from '@platform';
 import { createTabSnapshot } from '@popup/state/live-tab-refresh';
-import { installChrome, required, type MessageListener } from './helpers/fixtures.ts';
-import { extension, settle, tab } from './helpers/extension.ts';
+import { installChrome, required, type MessageListener } from '../helpers/fixtures.ts';
+import { extension, settle, tab } from '../helpers/extension.ts';
 
 void test('single moves require the requested ID and bulk moves report each returned requested tab once', async (t) => {
   const seven = { id: 7, windowId: 1, index: 2 };

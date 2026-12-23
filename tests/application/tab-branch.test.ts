@@ -2,7 +2,7 @@ import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { closeTabBranch, saveTabBranch } from '@application/tab-branch';
-import { installChrome, makeTab, required, type Bookmark, type TestTab } from './helpers/fixtures.ts';
+import { installChrome, makeTab, required, type Bookmark, type TestTab } from '../helpers/fixtures.ts';
 
 const branch = [
   { id: 1, active: true },

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { WindowChoice } from '@core/types';
 import { selectMergeWindows } from '@popup/features/manager/merge-state';
-import { required } from './helpers/fixtures.ts';
+import { required } from '../helpers/fixtures.ts';
 
 function choice(id: number, tabIds: number[], incognito = false): WindowChoice {
   return { id, tabIds, incognito, label: 'Window ' + id, title: '', hue: 0, hasGroups: false };

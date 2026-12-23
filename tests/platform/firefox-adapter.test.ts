@@ -7,9 +7,9 @@ import { getRecommendations } from '@core/recommendations';
 import { getSearchTabChildren } from '@core/search-tabs';
 import { createFilterState } from '@core/filters';
 import { buildTabTree } from '@core/tab-tree';
-import { invalidTab, makeTab, required, type MoveOptions } from './helpers/fixtures.ts';
-import { tab } from './helpers/extension.ts';
-import { checkAdapter, fixture } from './helpers/adapter-contracts.ts';
+import { invalidTab, makeTab, required, type MoveOptions } from '../helpers/fixtures.ts';
+import { tab } from '../helpers/extension.ts';
+import { checkAdapter, fixture } from '../helpers/adapter-contracts.ts';
 
 // Use the packaging config before loading any module that imports the platform.
 const unregister = register({ tsconfig: 'tsconfig.firefox.json' });

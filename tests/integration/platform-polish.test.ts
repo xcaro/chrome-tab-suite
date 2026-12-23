@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import manifest from '../manifest.json' with { type: 'json' };
+import manifest from '../../manifest.json' with { type: 'json' };
 import ts from 'typescript';
 import { registerActionMode } from '@background/action-mode';
 import { createFilterState } from '@core/filters';
 import { parseDomainLevels } from '@core/urls';
-import { installChrome, installGlobal, required, type Changes } from './helpers/fixtures.ts';
+import { installChrome, installGlobal, required, type Changes } from '../helpers/fixtures.ts';
 
 void test('pasted addresses keep the path and optional query or fragment', () => {
   const filter = createFilterState();
@@ -60,12 +60,12 @@ void test('the declared Chrome baseline has valid extension entry points', () =>
     manifest.side_panel.default_path,
     ...Object.values(manifest.icons),
   ]) {
-    assert.ok(readFileSync(new URL('../' + entry, import.meta.url)).length);
+    assert.ok(readFileSync(new URL('../../' + entry, import.meta.url)).length);
   }
 });
 
 void test('Chrome loads self-contained popup, inactive and service worker bundles', () => {
-  const manifestUrl = new URL('../manifest.json', import.meta.url);
+  const manifestUrl = new URL('../../manifest.json', import.meta.url);
   const panelUrl = new URL(manifest.side_panel.default_path, manifestUrl);
   const html = readFileSync(panelUrl, 'utf8');
   const script = html.match(/<script\b[^>]*\bsrc="([^"]+)"/);
@@ -73,6 +73,18 @@ void test('Chrome loads self-contained popup, inactive and service worker bundle
   assert.equal(manifest.background.type, 'module');
   const worker = new URL(manifest.background.service_worker, manifestUrl);
   const inactive = new URL('inactive.html', panelUrl);
+  for (const entry of [panelUrl, inactive]) {
+    const styles = [
+      ...readFileSync(entry, 'utf8').matchAll(/<link\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"/g),
+    ];
+    assert.deepEqual(
+      styles.map((match) => match[1]),
+      ['../dist/popup/styles/app.css'],
+    );
+    const css = readFileSync(new URL(required(styles[0]?.[1]), entry), 'utf8');
+    assert.ok(css.length);
+    assert.doesNotMatch(css, /@import/);
+  }
   const inactiveScript = readFileSync(inactive, 'utf8').match(/<script\b[^>]*\bsrc="([^"]+)"/);
   assert.equal(script[1], '../dist/popup/app.js');
   assert.equal(inactiveScript?.[1], '../dist/popup/inactive.js');
@@ -85,8 +97,8 @@ void test('Chrome loads self-contained popup, inactive and service worker bundle
 });
 
 void test('the popup element types match every static ID and tag in the shared document', () => {
-  const html = readFileSync(new URL('../popup/app.html', import.meta.url), 'utf8');
-  const types = readFileSync(new URL('../popup/ui/element-types.d.ts', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../../popup/app.html', import.meta.url), 'utf8');
+  const types = readFileSync(new URL('../../popup/ui/element-types.d.ts', import.meta.url), 'utf8');
   const elements = new Map<string, string>();
   for (const [, tag, id] of html.matchAll(/<([\w-]+)[^>]*?\sid=["']([^"']+)["']/g)) {
     assert.ok(id && tag);

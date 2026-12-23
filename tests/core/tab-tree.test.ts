@@ -13,8 +13,8 @@ import {
   type Changes,
   type TestTab,
   type Values,
-} from './helpers/fixtures.ts';
-import { mockDocument, mockElement } from './helpers/dom.ts';
+} from '../helpers/fixtures.ts';
+import { mockDocument, mockElement } from '../helpers/dom.ts';
 
 function tab(id: number, openerTabId?: number, overrides: Partial<TestTab> = {}) {
   return makeTab({ id, index: id, windowId: 1, url: 'https://site.test/' + id, openerTabId, ...overrides });

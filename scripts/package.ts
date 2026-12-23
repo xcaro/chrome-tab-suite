@@ -27,7 +27,7 @@ async function packageExtension(target: Target) {
     await mkdir(dirname(file.path), { recursive: true });
     await writeFile(file.path, file.contents);
   }
-  for (const path of ['icons', 'popup/styles', 'popup/inactive.html']) {
+  for (const path of ['icons', 'popup/inactive.html']) {
     await cp(path, join(root, path), { recursive: true });
   }
   if (target === 'chrome') {

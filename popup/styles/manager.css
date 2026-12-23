@@ -1,0 +1,68 @@
+/* ─── MANAGER TREE ───────────────────────── */
+.manager-group.tree-window { overflow: clip; }
+.tree-window .manager-header { position: sticky; top: 0; z-index: 1; }
+.tree-window-icon {
+  height: 12px;
+  border: 1.5px solid hsl(var(--w-hue), 58%, 62%);
+  border-top-width: 4px;
+  border-radius: 2px;
+}
+body.light-mode .tree-window-icon { border-color: hsl(var(--w-hue), 52%, 45%); }
+.tab-tree > :is(.manager-tab-row, .tree-context) {
+  --indent: calc(12px * var(--tree-depth));
+  --guide: hsl(var(--w-hue), 35%, 52%, 0.6);
+  position: relative;
+  padding-left: calc(26px + var(--indent));
+  gap: 5px;
+}
+.tab-tree .tree-child::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--indent) - 1px);
+  height: 50%;
+  width: 6px;
+  border: solid var(--guide);
+  border-width: 0 0 1px 1px;
+}
+.tree-guide {
+  position: absolute;
+  inset-block: 0 -1px;
+  left: calc(12px * var(--level) - 1px);
+  border-left: 1px solid var(--guide);
+  pointer-events: none;
+}
+.tree-toggle {
+  position: absolute;
+  left: calc(3px + var(--indent));
+  color: var(--muted);
+  font-size: 13px;
+}
+.tree-toggle:hover { color: var(--text); background: var(--accent-bg); }
+.tab-tree .manager-tab-row > .bookmark-ribbon { left: calc(29px + var(--indent)); }
+.tab-tree .manager-tab-row:is(:hover, :focus-within) .tree-actions { opacity: 1; }
+.tree-context {
+  padding-block: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#branchTabs {
+  list-style: none;
+  margin-top: 10px;
+  max-height: 38vh;
+  overflow-y: auto;
+  font-size: 11px;
+}
+#branchTabs li {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.branch-buttons { display: grid; gap: 6px; }
+.branch-buttons .btn { padding: 8px; }
+#branchClose { color: var(--danger); }
