@@ -5,7 +5,7 @@ import { createFilterState } from '@core/filters';
 import { buildTabTree } from '@core/tab-tree';
 import { StorageService } from '@platform';
 import { renderTabTree } from '@popup/features/manager/tab-tree';
-import { buildManagerModel } from '@application/manage-tabs';
+import { buildManagerModel } from '@core/manager-model';
 import {
   installChrome,
   makeTab,

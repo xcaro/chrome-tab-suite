@@ -1,19 +1,15 @@
+import { initDuplicateList } from './list.ts';
 import { handleAsync, reportUiError } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
-import type { NodeState } from '@popup/ui/lists/keyed-list';
-import type { Tab, WindowNames } from '@core/types';
+import type { Tab } from '@core/types';
 import { byId } from '@popup/ui/elements';
 import { StorageService, TabsService } from '@platform';
 import { closeMatchingTabs } from '@application/tab-actions';
-import { duplicateKey } from '@core/duplicates';
 import { createFilterState } from '@core/filters';
 import { buildWindowContext } from '@core/windows';
 import { bindBulkAction, withButtonLock } from '@popup/ui/buttons';
 import { confirmCloseDuplicates, confirmCloseTabs } from '@popup/ui/close-tabs-dialog';
 import { createDomainFilter } from '@popup/ui/domain-filter';
-import { buildTabGroup } from '@popup/ui/lists/tab-group';
-import { renderKeyedList } from '@popup/ui/lists/keyed-list';
-import { renderEmptyState } from '@popup/ui/empty-state';
 import { showActionResult } from '@popup/ui/action-result';
 import { errorMessage, showToast } from '@popup/ui/toast';
 import { buildDuplicateModel } from '@application/dedupe-tabs';
@@ -21,7 +17,26 @@ import { closeDuplicateGroups, closeEntireDuplicateGroup } from '@popup/commands
 
 export function init(snapshot: TabSnapshot) {
   const filterState = createFilterState();
-  const expandedGroups = new Set<string | null>();
+  const renderList = initDuplicateList({
+    focus: handleAsync(TabsService.focus),
+    async closeGroup(tabs, button) {
+      await withButtonLock(button, async () => {
+        try {
+          if (!(await confirmCloseTabs(tabs.length, 'in this duplicate group'))) return;
+          showActionResult(await closeEntireDuplicateGroup(tabs));
+          await snapshot.refresh();
+        } catch (err) {
+          showToast('Could not close the duplicate group: ' + errorMessage(err), 'error');
+        }
+      });
+    },
+    async closeTab(tab, removeTabRow) {
+      const result = await closeMatchingTabs([tab]);
+      if (result.closed) removeTabRow();
+      showActionResult(result);
+      await snapshot.refresh();
+    },
+  });
   let keepNewest = true;
   let visibleGroups: Tab[][] = [];
 
@@ -30,85 +45,8 @@ export function init(snapshot: TabSnapshot) {
     if (!allTabs) return;
     const { groups } = buildDuplicateModel(allTabs, filterState);
     visibleGroups = groups;
-    const list = byId('dupList');
-    const badge = byId('dupBadge');
     enableClose(groups.length > 0);
-    const { windowNames } = buildWindowContext(allTabs);
-
-    if (!groups.length) {
-      badge.style.display = 'none';
-      const msg = filterState.hasFilters() ? 'No duplicates in filtered domains' : 'No duplicate tabs!';
-      renderEmptyState(list, { icon: '✓', title: msg, subtitle: 'All tabs are unique' });
-      return;
-    }
-
-    badge.style.display = '';
-    badge.textContent = String(groups.length);
-    renderKeyedList(
-      list,
-      groups,
-      (tabs) => duplicateKey(tabs[0]),
-      (tabs, state) => buildDuplicateGroup(tabs, windowNames, state),
-    );
-  }
-
-  function buildDuplicateGroup(
-    tabs: [Tab, Tab, ...Tab[]],
-    windowNames: WindowNames,
-    state: NodeState & { key: string | null },
-  ) {
-    const key = state.key;
-    const first = tabs[0];
-    return buildTabGroup(
-      {
-        classPrefix: 'dedup',
-        title: first.cookieStoreId
-          ? first.cookieStoreId + ' · ' + (first.title || first.url)
-          : (first.title ?? ''),
-        tabs,
-        windowNames,
-        removeGroupWhenSingle: true,
-        onFocus: handleAsync(TabsService.focus),
-        initiallyExpanded: expandedGroups.has(key),
-        onExpandedChange: (expanded) => {
-          if (expanded) expandedGroups.add(key);
-          else expandedGroups.delete(key);
-        },
-        headerActions: [
-          {
-            label: '✕',
-            className: 'close-tab-btn',
-            title: 'Close all tabs in this duplicate group',
-            opensDialog: true,
-            onClick: handleAsync(({ event }) =>
-              withButtonLock(event.currentTarget as HTMLButtonElement, async () => {
-                try {
-                  if (!(await confirmCloseTabs(tabs.length, 'in this duplicate group'))) return;
-                  showActionResult(await closeEntireDuplicateGroup(tabs));
-                  await snapshot.refresh();
-                } catch (err) {
-                  showToast('Could not close the duplicate group: ' + errorMessage(err), 'error');
-                }
-              }),
-            ),
-          },
-        ],
-        rowActions: (tab) => [
-          {
-            label: '✕',
-            className: 'close-tab-btn',
-            title: 'Close this tab',
-            onClick: handleAsync(async ({ removeTabRow }) => {
-              const result = await closeMatchingTabs([tab]);
-              if (result.closed) removeTabRow();
-              showActionResult(result);
-              await snapshot.refresh();
-            }),
-          },
-        ],
-      },
-      state,
-    );
+    renderList(groups, buildWindowContext(allTabs).windowNames, filterState.hasFilters());
   }
 
   async function closeAll() {

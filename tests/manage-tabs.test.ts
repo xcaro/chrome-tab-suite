@@ -1,14 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  buildManagerModel,
-  closeManagerGroup,
-  groupTabsByDomain,
-  moveTabsToNewWindow,
-  moveTabsToWindowEdge,
-  sortedRoots,
-  sortGroups,
-} from '@application/manage-tabs';
+import { buildManagerModel, groupTabsByDomain, sortedRoots, sortGroups } from '@core/manager-model';
+import { closeManagerGroup, moveTabsToNewWindow, moveTabsToWindowEdge } from '@application/manage-tabs';
 import { buildMergeWindows, buildWindowChoices, buildWindowContext } from '@core/windows';
 import { mergeWindowsInto } from '@application/tab-actions';
 import { initMergeDialog } from '@popup/features/manager/merge-dialog';

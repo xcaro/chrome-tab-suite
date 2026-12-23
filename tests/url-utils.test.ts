@@ -1,12 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {
-  isHttpTab,
-  isProcessableUrl,
-  matchesDomainFilter,
-  normalizeUrl,
-  parseDomainLevels,
-} from '@core/urls';
+import { matchesDomainFilter } from '@core/domain-filter';
+import { isHttpTab, isProcessableUrl, normalizeUrl, parseDomainLevels } from '@core/urls';
 
 void test('normalizeUrl rejects browser-internal protocols', () => {
   assert.equal(normalizeUrl('chrome://extensions'), null);

@@ -2,14 +2,8 @@
 // core/filters.ts — filter state + matching pipeline
 // =============================================================
 
-import {
-  compileDomainFilter,
-  normalizeUrl,
-  normalizeUrlScope,
-  isHttpTab,
-  isDomainToken,
-  normDomain,
-} from './urls.ts';
+import { compileDomainFilter, normalizeUrlScope } from './domain-filter.ts';
+import { normalizeUrl, isHttpTab, isDomainToken, normDomain } from './urls.ts';
 
 // Each view owns its filter list. Initial tokens are copied so later edits stay local.
 export function createFilterState(initialFilters: readonly string[] = []) {

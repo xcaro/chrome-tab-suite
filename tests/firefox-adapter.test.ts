@@ -192,7 +192,7 @@ void test('Firefox recommendations and tree follow only openers in the same know
 });
 
 void test('Firefox internal pages stay out of filtered results, recommendations and opener branches', async () => {
-  const { buildManagerModel } = await import('@application/manage-tabs');
+  const { buildManagerModel } = await import('@core/manager-model');
   const pages = [
     'about:blank',
     'about:newtab',

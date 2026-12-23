@@ -1,5 +1,5 @@
 import type { Tab, FilterState } from '@core/types';
-import { buildManagerModel } from '@application/manage-tabs';
+import { buildManagerModel } from '@core/manager-model';
 
 export type ManagerState = ReturnType<typeof createManagerState>;
 export type ManagerModel = ReturnType<ManagerState['update']>;

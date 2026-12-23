@@ -1,3 +1,4 @@
+import { selectMergeWindows } from './merge-state.ts';
 import { handleAsync } from '@popup/ui/async';
 import type { TabSnapshot } from '@popup/state/live-tab-refresh';
 import type { WindowChoice, WindowNames } from '@core/types';
@@ -21,7 +22,7 @@ export function initMergeDialog(snapshot: TabSnapshot): (windowNames: WindowName
   let destination: WindowChoice | undefined;
   let sources: WindowChoice[] = [];
   let busy = false;
-  const selected = new Set<number>();
+  let selected = new Set<number>();
 
   function updateSummary() {
     if (!destination) return;
@@ -44,30 +45,14 @@ export function initMergeDialog(snapshot: TabSnapshot): (windowNames: WindowName
   }
 
   function showDestination(id: number, refresh = false) {
-    destination = windows.find((win) => win.id === id);
-    if (!destination) {
+    const next = selectMergeWindows(windows, id, refresh ? { sources, selected } : undefined);
+    if (!next) {
       dialog.close();
       showToast('The destination is no longer available for merging.', 'info');
       return;
     }
-    const previous = sources;
-    sources = windows.filter((win) => win.id !== id && win.incognito === destination?.incognito);
-    let needsReview = false;
-    if (refresh) {
-      // A live update must never add unreviewed tabs to a pending move.
-      for (const source of previous) {
-        if (!selected.has(source.id)) continue;
-        const current = sources.find((win) => win.id === source.id);
-        const reviewed = new Set(source.tabIds);
-        if (!current || current.tabIds.some((tabId) => !reviewed.has(tabId))) {
-          selected.delete(source.id);
-          needsReview = true;
-        }
-      }
-    } else {
-      selected.clear();
-      if (sources.length === 1 && sources[0]) selected.add(sources[0].id);
-    }
+    ({ destination, sources, selected } = next);
+    const { needsReview } = next;
     target.replaceChildren(
       ...windows.map(
         (win) =>
