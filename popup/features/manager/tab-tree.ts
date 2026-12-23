@@ -157,7 +157,7 @@ export function renderTabTree(
 
   function buildWindowGroup(windowId: number, state: WindowState) {
     const rows = tree.get(windowId) ?? [];
-    const tabs = rows.filter((row) => !row.contextOnly).map((row) => row.tab);
+    const count = rows.reduce((total, row) => (row.contextOnly ? total : total + 1), 0);
     if (!state.icon) {
       state.icon = document.createElement('span');
       state.icon.className = 'manager-favicon tree-window-icon';
@@ -170,7 +170,7 @@ export function renderTabTree(
         title: (windowNames.get(windowId) ?? 'W?').replace('WINDOW', 'Window'),
         headerIcon: state.icon,
         items: rows,
-        countLabel: formatTabCount(tabs.length, windowTabCounts.get(windowId) ?? tabs.length),
+        countLabel: formatTabCount(count, windowTabCounts.get(windowId) ?? count),
         // Expose all matches while filtering without altering the saved expansion.
         collapsible: !filtered,
         initiallyExpanded: expandedWindows.has(windowId),

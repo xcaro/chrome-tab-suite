@@ -47,6 +47,7 @@ export function initMergeDialog(snapshot: TabSnapshot): (choices: WindowChoice[]
   function showDestination(id: number, refresh = false) {
     const next = selectMergeWindows(windows, id, refresh ? { sources, selected } : undefined);
     if (!next) {
+      destination = undefined;
       dialog.close();
       showToast('The destination is no longer available for merging.', 'info');
       return;

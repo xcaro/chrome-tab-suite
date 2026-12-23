@@ -8,7 +8,6 @@ import { renderEmptyState } from '@popup/ui/empty-state';
 import { renderKeyedList } from '@popup/ui/lists/keyed-list';
 import { formatTabCount } from '@popup/ui/stats';
 import { renderTabTree, type TreeOptions } from './tab-tree.ts';
-
 import { createBookmarkRenderer } from './bookmarks.ts';
 import { createGroupActions, type ManagerActions } from './group-actions.ts';
 

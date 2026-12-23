@@ -84,7 +84,7 @@ export function buildManagerModel(
     totalTabs: windowTabs.length,
     visibleTabs,
     windowContext,
-    windowChoices: windows ? buildWindowChoices(allTabs, windows, windowContext.windowNames) : [],
+    windowChoices: windows?.length ? buildWindowChoices(allTabs, windows, windowContext.windowNames) : [],
     tree: filtered || !groupByDomain ? null : sortGroups(groupTabsByDomain(visibleTabs)),
   };
 }

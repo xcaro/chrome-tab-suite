@@ -38,9 +38,7 @@ export function initRecommendationList({
       const built = buildRecommendationRow(item, isSelected(item.id), {
         onFocus: handleAsync(jumpToTab),
         childrenExpanded: expandedParents.has(item.id),
-        onChange: (checked) => {
-          onSelect(item, checked);
-        },
+        onChange: (checked) => onSelect(item, checked),
         onClose: () => onClose(item),
       });
       rowState.checkbox = built.checkbox;
@@ -51,6 +49,7 @@ export function initRecommendationList({
     checkboxes.set(item.id, rowState.checkbox);
     return row;
   }
+
   function showCandidates(view: RecommendationsView, next: Recommendation[], emptyTitle: string) {
     const badge = byId('recommendationsBadge');
     badge.textContent = String(next.length);
@@ -92,9 +91,7 @@ export function initRecommendationList({
                   container,
                   items,
                   (item) => item.id,
-                  (item, rowState: RowState) => {
-                    return renderRow(item, rowState, expandedParents);
-                  },
+                  (item, rowState) => renderRow(item, rowState, expandedParents),
                 );
               },
             },

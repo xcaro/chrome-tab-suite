@@ -427,6 +427,13 @@ void test('an open Merge preview tracks both windows without silently selecting 
   assert.equal(required(source()[0]).checked, false);
   assert.equal(get('mergeSubmit').disabled, true);
   assert.equal(get('mergeTotal').textContent, 'WINDOW 1 will have 2 tabs.');
+
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  windows.shift();
+  refresh();
+  assert.equal(get('mergeDialog').open, false);
+  assert.equal(get('openMerge').hidden, true);
+  assert.match(get('toast').textContent, /destination is no longer available/);
 });
 
 void test('merge choices include internal tabs and keep Manager labels, excluding incompatible window types and modes', () => {

@@ -3,6 +3,7 @@ import type { TabGroup, WindowAction } from './list-types.d.ts';
 import { actionInputs, buildActionButton } from './action-button.ts';
 import { groupTabsByWindow, windowHueForId } from '@core/windows';
 import { memoizeNode, renderKeyedList, type NodeState } from './keyed-list.ts';
+
 type WindowSection = { id: number; hue: number; label: string; members?: Tab[] };
 type SectionState = NodeState & { actions?: WindowAction[] };
 

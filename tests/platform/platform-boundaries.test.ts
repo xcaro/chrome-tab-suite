@@ -158,6 +158,10 @@ function allowed(file: string, name: string, typeOnly: boolean) {
   if (file.startsWith('core/')) return target.startsWith('core/');
   if (file.startsWith('application/') && /^(popup|background)\//.test(target)) return false;
   if (file.startsWith('popup/') && target.startsWith('background/')) return false;
+  if (target.startsWith('popup/features/')) {
+    if (file.startsWith('popup/ui/')) return false;
+    if (file.startsWith('popup/features/') && file.split('/')[2] !== target.split('/')[2]) return false;
+  }
   if (file.startsWith('background/') && target.startsWith('popup/')) return false;
   if (!file.startsWith('platform/')) {
     if (!/^platform(?:[/?#]|$)/.test(target) && !name.startsWith('@platform/')) return true;
@@ -198,7 +202,7 @@ function typeOnly(node: ts.ImportDeclaration | ts.ExportDeclaration | ts.JSDocIm
   );
 }
 
-function violations(file: string, source: string) {
+function violations(file: string, source: string, record?: (name: string, typeOnly: boolean) => void) {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const errors: string[] = [];
   const testCode = /^(tests|scripts)\//.test(file);
@@ -209,6 +213,7 @@ function violations(file: string, source: string) {
       : null;
 
   function checkImport(name: string, types = false) {
+    record?.(name, types);
     if (!allowed(file, name, types)) errors.push(name);
   }
 
@@ -230,6 +235,11 @@ function violations(file: string, source: string) {
       !testCode &&
       (ts.isIdentifier(node) || (ts.isStringLiteralLike(node) && ts.isElementAccessExpression(node.parent)))
     ) {
+      if (
+        file.startsWith('core/') &&
+        ['document', 'window', 'navigator', 'localStorage', 'sessionStorage'].includes(node.text)
+      )
+        errors.push(node.text);
       if ((node.text === 'chrome' || node.text === 'browser') && node.text !== nativeGlobal)
         errors.push(node.text);
     }
@@ -274,6 +284,11 @@ void test('core stays independent and extension code only uses the public platfo
 
 void test('boundary check covers types, JSDoc, relative paths, re-exports and globals', () => {
   assert.deepEqual(violations('core/test.ts', "import '@platform/tabs'"), ['@platform/tabs']);
+  assert.deepEqual(violations('core/test.ts', "document.body; globalThis['window']; navigator.locks;"), [
+    'document',
+    'window',
+    'navigator',
+  ]);
   assert.deepEqual(violations('popup/test.ts', "import type { X } from '@platform/driver'"), [
     '@platform/driver',
   ]);
@@ -324,6 +339,19 @@ void test('platform imports respect the direction of the driver, shared code and
     ['popup/app.ts', "import '@background/operations'", '@background/operations'],
     ['background/index.ts', "import '@popup/commands'", '@popup/commands'],
     ['application/test.ts', "import '@popup/ui/elements'", '@popup/ui/elements'],
+    ['application/test.ts', "import type { T } from '@background/actions'", '@background/actions'],
+    [
+      'popup/ui/lists/types.d.ts',
+      "import type { T } from '@popup/features/manager/tab-tree'",
+      '@popup/features/manager/tab-tree',
+    ],
+    ['popup/ui/test.ts', "export * from '@popup/features/dedup/list'", '@popup/features/dedup/list'],
+    ['popup/features/dedup/list.ts', "import '@popup/features/manager/list'", '@popup/features/manager/list'],
+    [
+      'popup/features/vault/panel.ts',
+      "type T = import('@popup/features/dedup/list').T",
+      '@popup/features/dedup/list',
+    ],
     ['application/test.ts', "import '../core/filters.ts'", '../core/filters.ts'],
     ['popup/app.ts', "import '@core/urls.ts'", '@core/urls.ts'],
     ['core/test.ts', "import './urls.js'", './urls.js'],
@@ -399,7 +427,7 @@ void test('the shared build accepts an in-memory driver without either browser a
   );
 });
 
-void test('each real build resolves only its own driver and all three extension entries', async () => {
+void test('each build uses its own driver and emits three scripts and one shared stylesheet', async () => {
   for (const target of ['chrome', 'firefox'] as const) {
     const options = bundleOptions(target);
     const { metafile, outputFiles } = await build({
@@ -449,3 +477,59 @@ void test('each real build resolves only its own driver and all three extension 
   }
   assert.ok(firefoxManifest.browser_specific_settings.gecko.id);
 });
+
+type Dependency = { target: string; types: boolean };
+
+function assertAcyclic(graph: Map<string, Dependency[]>, includeTypes: boolean) {
+  const done = new Set<string>();
+  const stack = new Set<string>();
+  function visit(file: string) {
+    if (done.has(file)) return;
+    assert.ok(!stack.has(file), 'Cycle: ' + [...stack, file].join(' -> '));
+    stack.add(file);
+    for (const { target, types } of graph.get(file) ?? []) {
+      if (includeTypes || !types) visit(target);
+    }
+    stack.delete(file);
+    done.add(file);
+  }
+  for (const file of graph.keys()) visit(file);
+}
+
+void test('cycle detection includes mixed runtime and type edges', () => {
+  const graph = new Map([
+    ['a', [{ target: 'b', types: true }]],
+    ['b', [{ target: 'a', types: false }]],
+  ]);
+  assertAcyclic(graph, false);
+  assert.throws(() => assertAcyclic(graph, true), /a -> b -> a/);
+  graph.set('a', [{ target: 'b', types: false }]);
+  assert.throws(() => assertAcyclic(graph, false), /a -> b -> a/);
+});
+
+for (const configFile of [
+  'tsconfig.json',
+  bundleOptions('chrome').tsconfig,
+  bundleOptions('firefox').tsconfig,
+]) {
+  void test(configFile + ' has no cycles in runtime or combined type and runtime dependencies', () => {
+    const base = fileURLToPath(root).replaceAll('\\', '/');
+    const config = ts.readConfigFile(base + configFile, ts.sys.readFile);
+    assert.equal(config.error, undefined);
+    const { options, fileNames, errors } = ts.parseJsonConfigFileContent(config.config, ts.sys, base);
+    assert.deepEqual(errors, []);
+    const graph = new Map<string, Dependency[]>();
+    for (const source of fileNames) {
+      const file = path.relative(base, source);
+      const edges: Dependency[] = [];
+      graph.set(file, edges);
+      violations(file, readFileSync(source, 'utf8'), (name, types) => {
+        const { resolvedModule } = ts.resolveModuleName(name, source, options, ts.sys);
+        assert.ok(resolvedModule, file + ' cannot resolve ' + name);
+        edges.push({ target: path.relative(base, resolvedModule.resolvedFileName), types });
+      });
+    }
+    assertAcyclic(graph, false);
+    assertAcyclic(graph, true);
+  });
+}

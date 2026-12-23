@@ -247,6 +247,7 @@ void test('unchanged group and divider buttons operate on the latest tabs even a
               label: 'Remove',
               className: 'remove',
               onClick({ removeTabRow }) {
+                calls.push(required(tabs[1]).id);
                 calls.push(item.id);
                 removeTabRow();
               },
@@ -270,7 +271,7 @@ void test('unchanged group and divider buttons operate on the latest tabs even a
   close.click();
   move.click();
   remove.click();
-  assert.deepEqual(calls, [4, 4, 1]);
+  assert.deepEqual(calls, [4, 4, 4, 1]);
   assert.equal(group.find('.window-block').children.length, 1);
 });
 
